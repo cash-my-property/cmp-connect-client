@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
+import { CreditCostNote } from '../../components/common/CreditCost';
 import {
   MapPin,
   FileText,
@@ -937,6 +938,8 @@ export default function EnterPropertyPage() {
 
       {/* Pehli 5 muft — slot pehli submit par. Sent-back property ka resubmit muft. */}
       {propertyStatus === 'DRAFT' && <FreeAllowanceNote kind="RTO" />}
+      {/* Plan wale: submit par location ke Sale rate se credits */}
+      {propertyStatus === 'DRAFT' && <CreditCostNote kind="RTO" location={formData.propertyLocation} style={{ marginBottom: '16px' }} />}
 
       {/* Global Alerts */}
       {stepError && (

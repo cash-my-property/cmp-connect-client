@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { publicAuctionUrl } from '../../utils/publicLinks';
 import PropertyGallery from '../../components/common/PropertyGallery';
+import { CreditCostNote } from '../../components/common/CreditCost';
 import {
   ArrowLeft,
   Clock,
@@ -518,6 +519,11 @@ export default function RtoDetailPage() {
           )}
         </div>
       </div>
+
+      {/* Plan wale: pehli dafa submit par credits (resubmit muft) */}
+      {canSubmit && !property?.submittedAt && (
+        <CreditCostNote kind="RTO" location={propertyLocation} style={{ marginBottom: '16px' }} />
+      )}
 
       {/* Agency Action Feedback */}
       {agencyActionError && (

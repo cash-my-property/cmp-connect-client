@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useParams, NavLink } from 'react-router-dom';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
+import { CreditCostNote, listingWasLive } from '../../components/common/CreditCost';
 import { useApp } from '../../context/AppContext';
 import { rateOf, fmtDate } from '../../utils/billing';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -1090,6 +1091,10 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
 
       {/* Muft listings khatam — sirf tab jab listing abhi live nahi */}
       {listingData && listingData.status !== 'LIVE' && <FreeAllowanceNote kind="LISTING" onlyWhenOut />}
+      {/* Plan wale: pehli dafa live hone par credits (GET /listings/:id/price) */}
+      {listingData?.id && !listingWasLive(listingData) && (canActions.publish || canActions.submit || canActions.approve) && (
+        <CreditCostNote kind="LISTING" listingId={listingData.id} location={listingData.propertyLocation || listingData.location} style={{ marginBottom: '16px' }} />
+      )}
 
       {/* Error / Success Toast Alerts */}
       {errorBanner && (

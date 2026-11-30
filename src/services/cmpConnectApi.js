@@ -570,6 +570,16 @@ export const cmpConnectApi = {
   async premiumListing(id, options = {}) {
     return apiRequest(`/api/cmpConnect/listings/${id}/premium`, { method: 'POST', ...options });
   },
+  // Kitne credits lagenge — wahi engine jo publish par kaatta hai.
+  // { location, offering: SALE|RENT } → { location{name}, match, net, vat, total, credits, rate{credits, aedPerCredit} }
+  // 409 = is location ka price set nahi (admin fallback BLOCK)
+  async getPricingQuote({ location, offering }, options = {}) {
+    return apiRequest(`/api/cmpConnect/pricing/quote${toQuery({ location, offering })}`, { method: 'GET', _silent: true, ...options });
+  },
+  // Bani hui listing ka daam (uski location + purpose se)
+  async getListingPrice(id, options = {}) {
+    return apiRequest(`/api/cmpConnect/listings/${id}/price`, { method: 'GET', _silent: true, ...options });
+  },
   // Credit return requests (credits.return_request): { data, counts{PENDING,APPROVED,REJECTED,CANCELLED}, pagination }
   async listCreditReturns(params = {}, options = {}) {
     return apiRequest(`/api/cmpConnect/billing/refunds${toQuery(params)}`, { method: 'GET', ...options });

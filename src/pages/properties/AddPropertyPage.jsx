@@ -6,6 +6,7 @@ import { buildListingDocuments } from '../../utils/listingDocuments';
 import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
 import DescriptionCounter from '../../components/common/DescriptionCounter';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
+import { CreditCostNote } from '../../components/common/CreditCost';
 import {
   Check,
   Building,
@@ -1625,6 +1626,9 @@ export default function AddPropertyPage() {
                   </div>
                 </div>
               )}
+
+              {/* Plan wale: live hone par kitne credits lagenge (GET /pricing/quote) */}
+              <CreditCostNote kind="LISTING" location={formData.propertyLocation} offering={formData.listingPurpose} style={{ margin: 0 }} />
 
               {/* Property Summary Card */}
               <div className="card" style={{ padding: '18px', background: 'var(--cmp-surface-sunken)', display: 'grid', gap: '10px' }}>

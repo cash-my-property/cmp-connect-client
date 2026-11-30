@@ -149,6 +149,15 @@ const LEDGER_REASON = {
   CREDIT_RETURN: 'Credits returned by CMP'
 };
 
+// Quote → credits (backend creditsFor jaisa: rate ke credits, warna net ÷ AED per credit)
+export function quoteCredits(q) {
+  if (!q) return null;
+  if (q.rate?.credits != null) return Math.max(0, Math.round(Number(q.rate.credits)));
+  const per = Number(q.rate?.aedPerCredit);
+  if (per > 0 && q.net != null) return Math.max(0, Math.ceil(Number(q.net) / per));
+  return q.credits != null ? Math.max(0, Math.round(Number(q.credits))) : null;
+}
+
 // Ledger entry kis cheez ki hai → link (ref.listingId RTO/project ke liye unka id hota hai)
 export function ledgerLink(e) {
   const id = e?.ref?.listingId;

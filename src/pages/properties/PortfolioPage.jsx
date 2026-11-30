@@ -12,6 +12,7 @@ import { useDebounce } from '../../hooks';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { publicListingUrl } from '../../utils/publicLinks';
 import CardCarousel from '../../components/common/CardCarousel';
+import { publishCostConfirm } from '../../components/common/CreditCost';
 
 import {
   Grid,
@@ -67,7 +68,7 @@ const STATUS_TABS = [
 ];
 
 export default function PortfolioPage() {
-  const { authToken, can, account, creditRates, hasActivePlan } = useApp();
+  const { authToken, can, account, creditRates, hasActivePlan, walletBalance } = useApp();
   // Credits rate card (GET /billing/rates) — Feature / Premium / Refresh ke daam
   const featureRate = rateOf(creditRates, 'featured');
   const premiumRate = rateOf(creditRates, 'premium');
@@ -329,7 +330,12 @@ export default function PortfolioPage() {
     }
   };
 
-  const handlePublish = (listing) => {
+  const handlePublish = async (listing) => {
+    // Plan wale: pehli dafa live → credits lagenge, pehle batao (GET /listings/:id/price)
+    setActionLoadingId(listing.id);
+    const ask = await publishCostConfirm(listing, { hasActivePlan, walletBalance });
+    setActionLoadingId(null);
+    if (ask && !window.confirm(ask)) return;
     runListingAction(
       listing.id,
       () => cmpConnectApi.publishListing(listing.id, authToken),
