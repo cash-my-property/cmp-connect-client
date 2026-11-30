@@ -2,18 +2,31 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { RangeSlider } from '../../components/ui';
+import { useApp } from '../../context/AppContext';
+import { rateOf } from '../../utils/billing';
 
-// Credit Calculator — marketing upgrades ke liye kitne credits chahiye (rate card: Wallet page wala)
-const RATES = { featured: 60, premium: 150, refresh: 5 };
+// Credit Calculator — marketing upgrades ke liye kitne credits chahiye.
+// Rates GET /billing/rates se (admin badal sakta hai); na milen to purane default.
+const DEFAULT_RATES = { featured: 60, premium: 150, refresh: 5 };
 
 export default function CreditCalculatorModal({ balance = null, onClose }) {
+  const { creditRates } = useApp();
+  const RATES = {
+    featured: rateOf(creditRates, 'featured')?.credits ?? DEFAULT_RATES.featured,
+    premium: rateOf(creditRates, 'premium')?.credits ?? DEFAULT_RATES.premium,
+    refresh: rateOf(creditRates, 'refresh')?.credits ?? DEFAULT_RATES.refresh
+  };
+  const days = {
+    featured: rateOf(creditRates, 'featured')?.durationDays ?? 7,
+    premium: rateOf(creditRates, 'premium')?.durationDays ?? 7
+  };
   const [featured, setFeatured] = useState(2);
   const [premium, setPremium] = useState(1);
   const [refresh, setRefresh] = useState(4);
 
   const total = useMemo(
     () => featured * RATES.featured + premium * RATES.premium + refresh * RATES.refresh,
-    [featured, premium, refresh]
+    [featured, premium, refresh, RATES.featured, RATES.premium, RATES.refresh]
   );
 
   return (
@@ -41,14 +54,14 @@ export default function CreditCalculatorModal({ balance = null, onClose }) {
         <div style={{ display: 'grid', gap: '14px', marginBottom: '20px' }}>
           <div>
             <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-              <span>Featured placements ({RATES.featured} credits / 7d)</span>
+              <span>Featured placements ({RATES.featured} credits / {days.featured}d)</span>
               <strong>{featured}</strong>
             </label>
             <RangeSlider min={0} max={10} value={featured} onChange={(e) => setFeatured(Number(e.target.value))} />
           </div>
           <div>
             <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-              <span>Premium placements ({RATES.premium} credits / 7d)</span>
+              <span>Premium placements ({RATES.premium} credits / {days.premium}d)</span>
               <strong>{premium}</strong>
             </label>
             <RangeSlider min={0} max={5} value={premium} onChange={(e) => setPremium(Number(e.target.value))} />

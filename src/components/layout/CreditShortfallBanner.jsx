@@ -20,13 +20,16 @@ export default function CreditShortfallBanner() {
         <Coins size={15} aria-hidden="true" />
         <span className="pay-overdue-title">Not enough credits:</span>
         <span className="pay-overdue-msg">
-          {text} {canChangePackage ? 'Upgrade the package to get more credits.' : 'Ask the account owner to upgrade the package.'}
+          {text} {canChangePackage ? 'Buy a credit top-up or upgrade the package.' : 'Ask the account owner to add credits.'}
         </span>
       </div>
       <div className="pay-overdue-actions">
-        <NavLink to={canChangePackage ? '/pricing' : '/wallet'} onClick={clearCreditShortfall}>
-          {canChangePackage ? 'Upgrade package' : 'View wallet'}
+        <NavLink to="/wallet" onClick={clearCreditShortfall}>
+          {canChangePackage ? 'Buy credits' : 'View wallet'}
         </NavLink>
+        {canChangePackage && (
+          <NavLink to="/pricing" onClick={clearCreditShortfall}>Upgrade package</NavLink>
+        )}
         <button type="button" onClick={clearCreditShortfall} aria-label="Dismiss">
           <X size={14} />
         </button>

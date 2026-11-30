@@ -98,6 +98,17 @@ export async function goToCheckout(key) {
   window.location.assign(url);
 }
 
+// Top-up pack kharido → Stripe (ek dafa ki payment). Wapas /billing/success?topup=success&session_id=…
+export async function goToTopupCheckout(key) {
+  const res = await cmpConnectApi.startTopupCheckout(key, { successPath: '/billing/success', cancelPath: '/wallet' }, { _silent: true });
+  const url = res?.data?.url;
+  if (!url) throw new Error('Could not open the payment page. Please try again.');
+  window.location.assign(url);
+}
+
+// Rate card se ek cheez ({ key, credits, durationDays })
+export const rateOf = (rates, key) => (Array.isArray(rates) ? rates.find((r) => r.key === key) : null) || null;
+
 // Stripe billing portal.
 //   goToPortal()                    card, invoices (plan picker ab aam portal mein nahi)
 //   goToPortal({ changeTo: key })   seedha us plan ka confirm page → /billing/success?change=success&key=…
@@ -115,7 +126,8 @@ export const LEDGER_TYPE = {
   GRANT: { label: 'Added', tone: 'success' },
   DEDUCT: { label: 'Used', tone: 'neutral' },
   REVERSAL: { label: 'Reversed', tone: 'warning' },
-  ADJUST: { label: 'Adjusted', tone: 'accent' }
+  ADJUST: { label: 'Adjusted', tone: 'accent' },
+  EXPIRE: { label: 'Expired', tone: 'danger' }
 };
 
 const LEDGER_REASON = {
@@ -124,7 +136,13 @@ const LEDGER_REASON = {
   LISTING_PUBLISH: 'Listing published',
   REFUND: 'Refund',
   DISPUTE_LOST: 'Payment dispute',
-  ADMIN: 'Adjustment by CMP'
+  ADMIN: 'Adjustment by CMP',
+  TOPUP: 'Credits top-up',
+  LISTING_REFRESH: 'Listing refreshed',
+  LISTING_FEATURED: 'Featured placement',
+  LISTING_PREMIUM: 'Premium placement',
+  PLAN_EXPIRE: 'Unused plan credits expired',
+  EXPIRE: 'Unused plan credits expired'
 };
 
 export function ledgerTitle(e) {

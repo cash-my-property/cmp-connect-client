@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { rateOf, fmtDate } from '../../utils/billing';
 import {
   CountBadge,
   SearchInput,
@@ -46,7 +47,9 @@ import {
   CheckSquare,
   Square,
   X,
-  ExternalLink
+  ExternalLink,
+  Star,
+  Crown
 } from 'lucide-react';
 
 const STATUS_TABS = [
@@ -64,7 +67,12 @@ const STATUS_TABS = [
 ];
 
 export default function PortfolioPage() {
-  const { authToken, can, account } = useApp();
+  const { authToken, can, account, creditRates, hasActivePlan } = useApp();
+  // Credits rate card (GET /billing/rates) — Feature / Premium / Refresh ke daam
+  const featureRate = rateOf(creditRates, 'featured');
+  const premiumRate = rateOf(creditRates, 'premium');
+  const refreshRate = rateOf(creditRates, 'refresh');
+  const refreshCost = hasActivePlan ? Number(refreshRate?.credits) || 0 : 0;
 
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
@@ -438,6 +446,25 @@ export default function PortfolioPage() {
       listing.id,
       () => cmpConnectApi.refreshListing(listing.id, authToken),
       `Listing ${listing.listingRef || ''} refreshed to top of search.`
+    );
+  };
+
+  // Paid placement (credits): Featured / Premium — live listing; chal raha ho to muddat barhti hai
+  const handlePlacement = (listing, kind) => {
+    const r = kind === 'PREMIUM' ? premiumRate : featureRate;
+    const label = kind === 'PREMIUM' ? 'Premium' : 'Featured';
+    const days = r?.durationDays || 7;
+    const extend = listing.placement === kind;
+    const ok = window.confirm(
+      `${extend ? 'Extend' : 'Turn on'} ${label} placement for ${listing.listingRef || 'this listing'} for ${days} days?
+
+This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`
+    );
+    if (!ok) return;
+    runListingAction(
+      listing.id,
+      () => (kind === 'PREMIUM' ? cmpConnectApi.premiumListing(listing.id) : cmpConnectApi.featureListing(listing.id)),
+      `${label} placement is on for ${listing.listingRef || 'the listing'} (${days} days).`
     );
   };
 
@@ -1290,6 +1317,17 @@ export default function PortfolioPage() {
                       {statusDisplay}
                     </span>
 
+                    {/* Paid placement badge */}
+                    {listing.placement && (
+                      <span
+                        className="badge"
+                        title={`Until ${fmtDate(listing.placement === 'PREMIUM' ? listing.premiumUntil : listing.featuredUntil) || '—'}`}
+                        style={{ background: listing.placement === 'PREMIUM' ? 'var(--cmp-accent)' : 'var(--cmp-info)', color: '#FFFFFF', fontWeight: 700 }}
+                      >
+                        {listing.placement === 'PREMIUM' ? 'Premium' : 'Featured'}
+                      </span>
+                    )}
+
                     {/* Expiry Badge */}
                     {status === 'LIVE' && listing.expiresAt && (
                       <span
@@ -1421,7 +1459,31 @@ export default function PortfolioPage() {
                                 onClick={() => handleRefresh(listing)}
                               >
                                 <RotateCw size={14} />
-                                <span>Refresh (Bump listing)</span>
+                                <span>Refresh (Bump listing){refreshCost > 0 ? ` · ${refreshCost} credits` : ''}</span>
+                              </button>
+                            )}
+
+                            {/* Paid placement (credits) */}
+                            {listing.can?.feature && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ justifyContent: 'flex-start', borderRadius: 0, width: '100%', padding: '8px 14px', color: 'var(--cmp-info)' }}
+                                onClick={() => handlePlacement(listing, 'FEATURED')}
+                              >
+                                <Star size={14} />
+                                <span>{listing.placement === 'FEATURED' ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits / ${featureRate.durationDays || 7}d` : ''}</span>
+                              </button>
+                            )}
+                            {listing.can?.premium && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ justifyContent: 'flex-start', borderRadius: 0, width: '100%', padding: '8px 14px', color: 'var(--cmp-accent)' }}
+                                onClick={() => handlePlacement(listing, 'PREMIUM')}
+                              >
+                                <Crown size={14} />
+                                <span>{listing.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits / ${premiumRate.durationDays || 7}d` : ''}</span>
                               </button>
                             )}
 
@@ -2086,6 +2148,11 @@ export default function PortfolioPage() {
                     <td style={{ minWidth: '220px' }}>
                       <div style={{ fontWeight: 600 }}>{title}</div>
                       <div className="faint" style={{ fontSize: '12px' }}>{location}</div>
+                      {listing.placement && (
+                        <span className={`badge ${listing.placement === 'PREMIUM' ? 'badge-accent' : 'badge-neutral'}`} style={{ marginTop: 4 }}>
+                          {listing.placement === 'PREMIUM' ? 'Premium' : 'Featured'} until {fmtDate(listing.placement === 'PREMIUM' ? listing.premiumUntil : listing.featuredUntil) || '—'}
+                        </span>
+                      )}
                     </td>
                     <td>
                       <span className="badge badge-neutral">
@@ -2226,7 +2293,31 @@ export default function PortfolioPage() {
                                   onClick={() => handleRefresh(listing)}
                                 >
                                   <RotateCw size={14} />
-                                  <span>Refresh (Bump listing)</span>
+                                  <span>Refresh (Bump listing){refreshCost > 0 ? ` · ${refreshCost} credits` : ''}</span>
+                                </button>
+                              )}
+
+                              {/* Paid placement (credits) */}
+                              {listing.can?.feature && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  style={{ justifyContent: 'flex-start', borderRadius: 0, width: '100%', padding: '8px 14px', color: 'var(--cmp-info)' }}
+                                  onClick={() => handlePlacement(listing, 'FEATURED')}
+                                >
+                                  <Star size={14} />
+                                  <span>{listing.placement === 'FEATURED' ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits / ${featureRate.durationDays || 7}d` : ''}</span>
+                                </button>
+                              )}
+                              {listing.can?.premium && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  style={{ justifyContent: 'flex-start', borderRadius: 0, width: '100%', padding: '8px 14px', color: 'var(--cmp-accent)' }}
+                                  onClick={() => handlePlacement(listing, 'PREMIUM')}
+                                >
+                                  <Crown size={14} />
+                                  <span>{listing.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits / ${premiumRate.durationDays || 7}d` : ''}</span>
                                 </button>
                               )}
 

@@ -1,11 +1,12 @@
-import React, { useState, useMemo } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import React, { useEffect, useState, useMemo } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { fmtDate, fmtDateTime, isManagedPlan, ledgerDetail, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel } from '../../utils/billing';
+import { billingErrorText, fmtAed, fmtDate, fmtDateTime, goToTopupCheckout, isManagedPlan, ledgerDetail, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel } from '../../utils/billing';
+import { cmpConnectApi } from '../../services/cmpConnectApi';
 import useWallet from './useWallet';
-import { ArrowUpDown, Check, Send, X } from 'lucide-react';
+import { ArrowUpDown, Loader2, Mail, Phone } from 'lucide-react';
 
-// Credits kis kaam aate hain + top-up packs — rate card (backend API aane tak yahin se)
+// Rate card / top-up packs — asal data GET /billing/rates + /billing/topups se; ye sirf tab jab API na chale
 const CREDIT_USES = [
   { title: 'Featured placement, 7 days', desc: 'Above standard listings in search', credits: 60 },
   { title: 'Premium placement, 7 days', desc: 'Top of search and the community page', credits: 150 },
@@ -34,8 +35,42 @@ export default function WalletPage() {
   return <WalletContent />;
 }
 
+// Stripe top-up se wapsi: success → confirmation page, cancelled → yahin chhota note
+function TopupReturn() {
+  const { search } = useLocation();
+  const q = new URLSearchParams(search);
+  const [hidden, setHidden] = useState(false);
+  if (q.get('topup') === 'success' && q.get('session_id')) {
+    return <Navigate to={`/billing/success?topup=success&session_id=${encodeURIComponent(q.get('session_id'))}`} replace />;
+  }
+  if (q.get('topup') !== 'cancelled' || hidden) return null;
+  return (
+    <div className="bill-banner neutral" role="status" style={{ marginBottom: 16 }}>
+      <div><b>Top-up cancelled.</b><p>You have not been charged.</p></div>
+      <button type="button" className="bill-x" onClick={() => setHidden(true)} aria-label="Dismiss">×</button>
+    </div>
+  );
+}
+
 function WalletContent() {
-  const { agency, canChangePackage, subscription, walletBalance } = useApp();
+  const { agency, canChangePackage, subscription, walletBalance, creditRates } = useApp();
+  // Top-up packs (GET /billing/topups) — API na chale to upar wale constants
+  const [topups, setTopups] = useState(null);
+  const [buying, setBuying] = useState('');
+  const [buyError, setBuyError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    cmpConnectApi.getTopupPacks({ _silent: true })
+      .then((res) => { if (alive) setTopups(Array.isArray(res?.data) ? res.data.filter((p) => p.isActive !== false) : null); })
+      .catch(() => { if (alive) setTopups(null); });
+    return () => { alive = false; };
+  }, []);
+  const buyTopup = async (pkg) => {
+    setBuyError('');
+    setBuying(pkg.id);
+    try { await goToTopupCheckout(pkg.id); }
+    catch (err) { setBuying(''); setBuyError(billingErrorText(err, 'Could not open the payment page.')); }
+  };
   // Is period mein kitne credits aaye / kharch hue (GET /billing/wallet)
   // Pichli 5 harkatein bhi — "Credit history" (poori list Wallet → Activity mein)
   const wallet = useWallet({ limit: 5 });
@@ -54,10 +89,7 @@ function WalletContent() {
     renewalDate: subEnds || '—',
     balance: agency.credits || 0,
     monthlyAllowance: 0,
-    accountManager: {
-      name: "Support Desk",
-      email: "support@cashmyproperty.com"
-    },
+    accountManager: wallet.data?.accountManager || subscription?.accountManager || { name: 'Support Desk', email: null, phone: null },
     meters: [
       {
         id: "live_slots",
@@ -87,8 +119,12 @@ function WalletContent() {
         unit: "slots left"
       }
     ],
-    pricingCatalog: CREDIT_USES,
-    topUpPackages: TOP_UP_PACKAGES,
+    pricingCatalog: creditRates.length
+      ? creditRates.map((r) => ({ title: r.durationDays ? `${r.title}, ${r.durationDays} days` : r.title, desc: r.desc, credits: r.credits }))
+      : CREDIT_USES,
+    topUpPackages: topups && topups.length
+      ? topups.map((p) => ({ id: p.key, credits: p.credits, priceAED: p.priceAed, rateDisplay: `${Number(p.aedPerCredit).toFixed(2)} AED per credit`, priceDisplay: fmtAed(p.priceAed), live: true }))
+      : TOP_UP_PACKAGES,
     creditHistory: (wallet.data?.history || []).map((e) => ({
       id: e.id,
       date: fmtDateTime(e.at),
@@ -97,28 +133,12 @@ function WalletContent() {
       balance: e.balanceAfter != null ? Number(e.balanceAfter).toLocaleString('en-US') : '—',
       status: LEDGER_TYPE[e.type]?.label || e.type
     }))
-  }), [agency.credits, sub, subEnds, wallet.data]);
+  }), [agency.credits, sub, subEnds, wallet.data, subscription?.accountManager, creditRates, topups]);
 
   const planData = liveWalletPlan;
-  const [requestModal, setRequestModal] = useState(null); // package object when opened
-  const [requestSuccess, setRequestSuccess] = useState(false);
-
-  // Handle requesting extra credits
-  const handleRequestCredits = (pkg) => {
-    setRequestModal(pkg);
-    setRequestSuccess(false);
-  };
-
-  const confirmRequest = () => {
-    setRequestSuccess(true);
-    setTimeout(() => {
-      setRequestModal(null);
-      setRequestSuccess(false);
-    }, 1800);
-  };
-
   return (
     <div>
+      <TopupReturn />
       <h1 style={{ fontSize: '26px' }}>Balance &amp; plan</h1>
       <p className="muted" style={{ margin: '6px 0 20px', fontSize: '14px' }}>
         What your agency’s plan includes, what is used, and where the credits went.
@@ -193,7 +213,11 @@ function WalletContent() {
                 ? 'Choose a package to get monthly credits'
                 : [
                   planMonthly ? `${sub.plan?.name || 'Package'} adds ${planMonthly.toLocaleString('en-US')} a month${planBonus && planBonusMonths ? ` (+${planBonus.toLocaleString('en-US')} bonus for ${planBonusMonths} months)` : ''}` : null,
-                  period ? `This period: +${Number(period.granted || 0).toLocaleString('en-US')} added · ${Number(period.used || 0).toLocaleString('en-US')} used` : null
+                  period ? `This period: +${Number(period.granted || 0).toLocaleString('en-US')} added · ${Number(period.used || 0).toLocaleString('en-US')} used` : null,
+                  // Plan credits mahine ke aakhir par expire, top-up kabhi nahi
+                  Number(wallet.data?.topupBalance) > 0
+                    ? `Plan ${Number(wallet.data.planBalance || 0).toLocaleString('en-US')}${subEnds ? ` (expire ${subEnds})` : ''} · Top-up ${Number(wallet.data.topupBalance).toLocaleString('en-US')} (no expiry)`
+                    : (subEnds && !subCancels ? `Unused plan credits expire ${subEnds}` : null)
                 ].filter(Boolean).join(' · ') || 'Credits are added when your package is paid'}
           </p>
         </div>
@@ -213,6 +237,16 @@ function WalletContent() {
           <p style={{ margin: '6px 0 0', fontSize: '16px', fontWeight: 700 }}>
             {planData.accountManager.name}
           </p>
+          {planData.accountManager.email && (
+            <a href={`mailto:${planData.accountManager.email}`} className="muted" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '4px 0 0', fontSize: '13px' }}>
+              <Mail size={13} /> {planData.accountManager.email}
+            </a>
+          )}
+          {planData.accountManager.phone && (
+            <a href={`tel:${String(planData.accountManager.phone).replace(/s+/g, '')}`} className="muted" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '4px 0 0', fontSize: '13px' }}>
+              <Phone size={13} /> {planData.accountManager.phone}
+            </a>
+          )}
         </div>
       </section>
 
@@ -329,9 +363,10 @@ function WalletContent() {
         <section className="card" style={{ padding: '20px' }}>
           <h2 style={{ fontSize: '17px' }}>Add credits</h2>
           <p className="muted" style={{ margin: '6px 0 14px', fontSize: '13px' }}>
-            Your account manager invoices the agency, and the credits appear once it is paid.
+            Pay by card. Top-up credits are added straight away and do not expire.
           </p>
 
+          {buyError && <p style={{ color: 'var(--cmp-danger)', fontSize: '13px', margin: '0 0 10px' }}>{buyError}</p>}
           <div style={{ display: 'grid', gap: '10px' }}>
             {planData.topUpPackages.map((pkg) => (
               <div
@@ -353,13 +388,19 @@ function WalletContent() {
                     {pkg.priceDisplay} · {pkg.rateDisplay}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => handleRequestCredits(pkg)}
-                >
-                  Request
-                </button>
+                {canChangePackage ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => buyTopup(pkg)}
+                    disabled={!!buying || !pkg.live}
+                    title={pkg.live ? undefined : 'Top-ups are not available yet'}
+                  >
+                    {buying === pkg.id && <Loader2 size={14} className="bill-spin" />} Buy
+                  </button>
+                ) : (
+                  <span className="faint" style={{ fontSize: '12px' }}>Owner only</span>
+                )}
               </div>
             ))}
           </div>
@@ -422,114 +463,6 @@ function WalletContent() {
         </div>
       </section>
 
-      {/* Credit request dialog modal */}
-      {requestModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'var(--cmp-overlay)',
-            zIndex: 100,
-            display: 'grid',
-            placeItems: 'center',
-            padding: '20px'
-          }}
-          onClick={() => setRequestModal(null)}
-        >
-          <div
-            className="card"
-            style={{
-              width: 'min(440px, 100%)',
-              padding: '24px',
-              position: 'relative'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="icon-button"
-              style={{ position: 'absolute', top: '14px', right: '14px' }}
-              onClick={() => setRequestModal(null)}
-            >
-              <X size={18} />
-            </button>
-
-            {requestSuccess ? (
-              <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                <div
-                  style={{
-                    width: '48px',
-                    height: '48px',
-                    borderRadius: '50%',
-                    background: 'var(--cmp-brand-subtle)',
-                    color: 'var(--cmp-brand)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    margin: '0 auto 14px'
-                  }}
-                >
-                  <Check size={26} />
-                </div>
-                <h3 style={{ fontSize: '18px', marginBottom: '6px' }}>Request Dispatched</h3>
-                <p className="muted" style={{ fontSize: '13.5px', margin: 0 }}>
-                  {planData.accountManager.name} has been notified. An invoice for {requestModal.priceDisplay} will be added to your Invoices tab.
-                </p>
-              </div>
-            ) : (
-              <>
-                <h2 style={{ fontSize: '18px', marginBottom: '8px' }}>
-                  Request Credit Package
-                </h2>
-                <p className="muted" style={{ fontSize: '13.5px', margin: '0 0 16px' }}>
-                  Confirm your request for <strong>{requestModal.credits.toLocaleString()} credits</strong> at <strong>{requestModal.priceDisplay}</strong> ({requestModal.rateDisplay}).
-                </p>
-
-                <div
-                  style={{
-                    background: 'var(--cmp-surface-sunken)',
-                    border: '1px solid var(--cmp-border)',
-                    borderRadius: 'var(--cmp-radius-md)',
-                    padding: '12px 14px',
-                    marginBottom: '18px',
-                    fontSize: '13px'
-                  }}
-                >
-                  <div className="row" style={{ justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span className="muted">Agency:</span>
-                    <strong>{agency.name}</strong>
-                  </div>
-                  <div className="row" style={{ justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span className="muted">Account Manager:</span>
-                    <span>{planData.accountManager.name}</span>
-                  </div>
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <span className="muted">Billing Mode:</span>
-                    <span>Monthly Consolidated Invoice</span>
-                  </div>
-                </div>
-
-                <div className="row" style={{ gap: '10px', justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => setRequestModal(null)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={confirmRequest}
-                  >
-                    <Send size={14} />
-                    <span>Send Request</span>
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

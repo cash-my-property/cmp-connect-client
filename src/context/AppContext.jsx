@@ -274,6 +274,15 @@ export function AppProvider({ children }) {
     refreshSubscription();
   }, [canLoadAllowance, account?.id, refreshSubscription]);
 
+  // Rate card (featured / premium / refresh credits) — ek dafa, Wallet / listings / calculator sab yahi parhte hain
+  const [creditRates, setCreditRates] = useState([]);
+  useEffect(() => {
+    if (!canLoadAllowance) { setCreditRates([]); return; }
+    cmpConnectApi.getCreditRates({ _silent: true })
+      .then((res) => setCreditRates(Array.isArray(res?.data) ? res.data : []))
+      .catch(() => setCreditRates([]));
+  }, [canLoadAllowance, account?.id]);
+
   // Credits kam pade (402 INSUFFICIENT_CREDITS) — banner ke liye { needed, balance, location }
   const [creditShortfall, setCreditShortfall] = useState(null);
   const clearCreditShortfall = useCallback(() => setCreditShortfall(null), []);
@@ -523,6 +532,7 @@ export function AppProvider({ children }) {
         allowancePlan,
         paymentGrace,
         walletBalance,
+        creditRates,
         creditShortfall,
         clearCreditShortfall,
         isPublishingBlocked,

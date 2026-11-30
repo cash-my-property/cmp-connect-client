@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CalendarX2, Check, Clock, CreditCard, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarX2, Check, Clock, Coins, CreditCard, Loader2, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { billingErrorText, fmtAed, fmtDate, periodLabel, subEndsAt } from '../../utils/billing';
@@ -23,6 +23,9 @@ export default function PaymentSuccessPage() {
   const sessionId = params.get('session_id');
   const isChange = params.get('change') === 'success';
   const isCancel = params.get('change') === 'cancelled';
+  // Top-up pack (ek dafa ki payment): ?topup=success&session_id=…
+  const isTopup = params.get('topup') === 'success';
+  const [topup, setTopup] = useState(null); // { credits, balance }
   const wantKey = params.get('key');
 
   // 'checking' | 'done' | 'pending' | 'error'
@@ -41,6 +44,34 @@ export default function PaymentSuccessPage() {
     (async () => {
       setState('checking');
       setError('');
+
+      // Top-up — Stripe se seedha poochho, credits turant wallet mein
+      if (isTopup && sessionId) {
+        for (let i = 0; i < TRIES && !stop; i += 1) {
+          try {
+            const res = await cmpConnectApi.verifyTopup(sessionId, { _silent: true });
+            const d = res?.data || {};
+            if (d.checkout === 'expired') {
+              setState('error'); setExpired(true);
+              setError('This payment session expired before it was completed. Nothing was charged.');
+              return;
+            }
+            if (d.paid) {
+              setTopup({ credits: Number(d.credits) || 0, balance: d.wallet?.balance ?? null });
+              setState('topup');
+              refreshSubscription();
+              return;
+            }
+            setState('pending');
+          } catch (err) {
+            setState('error');
+            setError(billingErrorText(err, 'We could not confirm the payment.'));
+            return;
+          }
+          await sleep(GAP_MS);
+        }
+        return;
+      }
 
       // Portal se cancel — period ke aakhir tak chalu (cancelAt) ya foran khatam (null / CANCELED)
       if (isCancel) {
@@ -98,7 +129,7 @@ export default function PaymentSuccessPage() {
     })();
 
     return () => { stop = true; };
-  }, [isChange, isCancel, sessionId, wantKey, round, refreshSubscription]);
+  }, [isChange, isCancel, isTopup, sessionId, wantKey, round, refreshSubscription]);
 
   useEffect(() => {
     const prev = document.title;
@@ -157,6 +188,25 @@ export default function PaymentSuccessPage() {
                 <Link to="/pricing" className="btn btn-primary btn-lg">See packages</Link>
                 <Link to="/billing" className="btn btn-outline btn-lg">View billing</Link>
               </div>
+            </>
+          )}
+
+          {state === 'topup' && (
+            <>
+              <div className="pay-ok-icon ok"><Coins size={36} /></div>
+              <p className="pay-ok-eyebrow">Payment successful</p>
+              <h1>{topup?.credits ? `${topup.credits.toLocaleString('en-US')} credits added` : 'Credits added'}</h1>
+              <p className="pay-ok-sub">Thank you. Top-up credits are in your wallet now and do not expire.</p>
+              <dl className="pay-ok-summary">
+                {topup?.credits > 0 && <div><dt>Credits added</dt><dd>+{topup.credits.toLocaleString('en-US')}</dd></div>}
+                {topup?.balance != null && <div><dt>New balance</dt><dd>{Number(topup.balance).toLocaleString('en-US')} credits</dd></div>}
+                {ref && <div><dt>Payment reference</dt><dd className="pay-ok-ref">…{ref}</dd></div>}
+              </dl>
+              <div className="pay-ok-actions">
+                <Link to="/wallet" className="btn btn-primary btn-lg">Go to wallet <ArrowRight size={17} /></Link>
+                <Link to="/wallet/activity" className="btn btn-outline btn-lg">Credit activity</Link>
+              </div>
+              <p className="pay-ok-note">The invoice is in Wallet → Invoices.</p>
             </>
           )}
 

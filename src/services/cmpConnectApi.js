@@ -150,7 +150,7 @@ async function executeTokenRefresh() {
  */
 // "Pehli 5 muft" — in calls ke baad free-allowance counter badal sakta hai
 export const QUOTA_EVENT = 'cmp_connect_quota_changed';
-const QUOTA_ENDPOINT = /\/api\/cmpConnect\/(listings\/[^/]+\/(publish|approve|submit)|rto\/properties\/[^/]+\/submit|developer\/projects(\/[^/]+)?)$/;
+const QUOTA_ENDPOINT = /\/api\/cmpConnect\/(listings\/[^/]+\/(publish|approve|submit|feature|premium|refresh)|billing\/topups\/verify|rto\/properties\/[^/]+\/submit|developer\/projects(\/[^/]+)?)$/;
 
 async function apiRequest(endpoint, options = {}) {
   const url = resolveApiUrl(endpoint);
@@ -541,7 +541,30 @@ export const cmpConnectApi = {
   async getSubscriptionWithInvoices(limit = 24, options = {}) {
     return apiRequest(`/api/cmpConnect/billing/subscription?include=invoices&limit=${limit}`, { method: 'GET', ...options });
   },
-  // Credits ka khata: balance, is period ka jama/kharch, history (GRANT/DEDUCT/REVERSAL/ADJUST)
+  // Rate card: featured / premium / refresh kitne credits ({ key, title, desc, credits, durationDays })
+  async getCreditRates(options = {}) {
+    return apiRequest('/api/cmpConnect/billing/rates', { method: 'GET', ...options });
+  },
+  // Top-up packs (ek dafa ki kharidari, credits kabhi expire nahi)
+  async getTopupPacks(options = {}) {
+    return apiRequest('/api/cmpConnect/billing/topups', { method: 'GET', ...options });
+  },
+  // Owner: top-up kharido → Stripe Checkout (mode=payment) → { url }
+  async startTopupCheckout(key, paths = {}, options = {}) {
+    return apiRequest('/api/cmpConnect/billing/topups/checkout', { method: 'POST', body: JSON.stringify({ key, ...paths }), ...options });
+  },
+  // Top-up ke baad: { checkout, paid, credits, wallet: { balance } }
+  async verifyTopup(sessionId, options = {}) {
+    return apiRequest('/api/cmpConnect/billing/topups/verify', { method: 'POST', body: JSON.stringify({ sessionId }), ...options });
+  },
+  // Paid placement (credits): FEATURED / PREMIUM — live listing par, 402 INSUFFICIENT_CREDITS
+  async featureListing(id, options = {}) {
+    return apiRequest(`/api/cmpConnect/listings/${id}/feature`, { method: 'POST', ...options });
+  },
+  async premiumListing(id, options = {}) {
+    return apiRequest(`/api/cmpConnect/listings/${id}/premium`, { method: 'POST', ...options });
+  },
+  // Credits ka khata: balance, is period ka jama/kharch, history (GRANT/DEDUCT/REVERSAL/ADJUST/EXPIRE)
   async getWallet({ page = 1, limit = 50 } = {}, options = {}) {
     return apiRequest(`/api/cmpConnect/billing/wallet?page=${page}&limit=${limit}`, { method: 'GET', ...options });
   },

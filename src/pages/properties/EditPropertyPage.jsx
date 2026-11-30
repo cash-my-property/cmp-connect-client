@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useParams, NavLink } from 'react-router-dom';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { useApp } from '../../context/AppContext';
+import { rateOf, fmtDate } from '../../utils/billing';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
 import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
@@ -44,7 +45,9 @@ const STEPS = [
 ];
 
 export default function EditPropertyPage() {
-  const { authToken, can, account } = useApp();
+  const { authToken, can, account, creditRates } = useApp();
+  const featureRate = rateOf(creditRates, 'featured');
+  const premiumRate = rateOf(creditRates, 'premium');
   const navigate = useNavigate();
   const { id } = useParams();
 
@@ -750,6 +753,21 @@ export default function EditPropertyPage() {
     );
   };
 
+  // Paid placement (credits) — Featured / Premium
+  const handlePlacement = (kind) => {
+    const r = kind === 'PREMIUM' ? premiumRate : featureRate;
+    const label = kind === 'PREMIUM' ? 'Premium' : 'Featured';
+    const days = r?.durationDays || 7;
+    const extend = listingData?.placement === kind;
+    if (!window.confirm(`${extend ? 'Extend' : 'Turn on'} ${label} placement for ${days} days?
+
+This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`)) return;
+    handleAction(
+      () => (kind === 'PREMIUM' ? cmpConnectApi.premiumListing(listingData.id) : cmpConnectApi.featureListing(listingData.id)),
+      `${label} placement is on for ${days} days.`
+    );
+  };
+
   const handleArchive = () => {
     handleAction(
       () => cmpConnectApi.archiveListing(listingData.id, authToken),
@@ -917,6 +935,23 @@ export default function EditPropertyPage() {
             >
               <XCircle size={14} />
               <span>Unpublish</span>
+            </button>
+          )}
+
+          {/* Paid placement (credits) */}
+          {listingData?.placement && (
+            <span className={`badge ${listingData.placement === 'PREMIUM' ? 'badge-accent' : 'badge-neutral'}`} style={{ alignSelf: 'center' }}>
+              {listingData.placement === 'PREMIUM' ? 'Premium' : 'Featured'} until {fmtDate(listingData.placement === 'PREMIUM' ? listingData.premiumUntil : listingData.featuredUntil) || '—'}
+            </span>
+          )}
+          {canActions.feature && !onHold && (
+            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('FEATURED')}>
+              <span>{listingData?.placement === 'FEATURED' ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits` : ''}</span>
+            </button>
+          )}
+          {canActions.premium && !onHold && (
+            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('PREMIUM')}>
+              <span>{listingData?.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits` : ''}</span>
             </button>
           )}
 
