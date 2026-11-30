@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Coins, Download, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coins, Download, Plus, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { exportToCsv } from '../../utils';
 import {
   LEDGER_TYPE, fmtCredits, fmtDate, fmtDateTime, isManagedPlan, ledgerDetail, ledgerTitle, periodLabel
 } from '../../utils/billing';
 import useWallet from './useWallet';
+import CreditCalculatorModal from './CreditCalculatorModal';
 import './billing.css';
 
 // Wallet → Activity (Live): credits ka khata — GET /billing/wallet
@@ -24,8 +25,9 @@ function Stat({ label, value, hint, tone }) {
 }
 
 export default function WalletActivityLive() {
-  const { subscription } = useApp();
+  const { subscription, walletBalance } = useApp();
   const [page, setPage] = useState(1);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
   const { loading, error, data, reload } = useWallet({ page, limit: PAGE_SIZE });
 
   const rows = data?.history || [];
@@ -57,6 +59,12 @@ export default function WalletActivityLive() {
           <p className="muted" style={{ marginTop: 4 }}>Every credit added to and used from your wallet.</p>
         </div>
         <div className="bill-actions">
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setCalculatorOpen(true)}>
+            <Coins size={15} /> Calculate credits
+          </button>
+          <Link to="/wallet" className="btn btn-accent btn-sm">
+            <Plus size={15} /> Add credits
+          </Link>
           <button type="button" className="btn btn-outline btn-sm" onClick={reload} disabled={loading}>
             <RefreshCw size={15} className={loading ? 'bill-spin' : ''} /> Refresh
           </button>
@@ -163,6 +171,10 @@ export default function WalletActivityLive() {
           </div>
         )}
       </section>
+
+      {calculatorOpen && (
+        <CreditCalculatorModal balance={data?.balance ?? walletBalance} onClose={() => setCalculatorOpen(false)} />
+      )}
     </div>
   );
 }

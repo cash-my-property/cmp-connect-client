@@ -5,6 +5,18 @@ import { fmtDate, fmtDateTime, isManagedPlan, ledgerDetail, ledgerTitle, LEDGER_
 import useWallet from './useWallet';
 import { ArrowUpDown, Check, Send, X } from 'lucide-react';
 
+// Credits kis kaam aate hain + top-up packs — rate card (backend API aane tak yahin se)
+const CREDIT_USES = [
+  { title: 'Featured placement, 7 days', desc: 'Above standard listings in search', credits: 60 },
+  { title: 'Premium placement, 7 days', desc: 'Top of search and the community page', credits: 150 },
+  { title: 'Manual refresh', desc: 'Moves a listing back to the top of Newest', credits: 5 }
+];
+const TOP_UP_PACKAGES = [
+  { id: 'pack_500', credits: 500, priceAED: 1250, rateDisplay: '2.50 AED per credit', priceDisplay: 'AED 1,250' },
+  { id: 'pack_1000', credits: 1000, priceAED: 2300, rateDisplay: '2.30 AED per credit', priceDisplay: 'AED 2,300' },
+  { id: 'pack_2500', credits: 2500, priceAED: 5250, rateDisplay: '2.10 AED per credit', priceDisplay: 'AED 5,250' }
+];
+
 // Permission redirect alag wrapper mein — andar wale component ke hooks hamesha ek hi order mein chalen
 export default function WalletPage() {
   const { account, can, hasAny } = useApp();
@@ -75,9 +87,8 @@ function WalletContent() {
         unit: "slots left"
       }
     ],
-    // Rate card / top-up ki API abhi nahi — khali (sections chhupe rehte hain)
-    pricingCatalog: [],
-    topUpPackages: [],
+    pricingCatalog: CREDIT_USES,
+    topUpPackages: TOP_UP_PACKAGES,
     creditHistory: (wallet.data?.history || []).map((e) => ({
       id: e.id,
       date: fmtDateTime(e.at),
