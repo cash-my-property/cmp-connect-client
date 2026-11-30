@@ -45,7 +45,7 @@ const PURPOSE_OPTIONS = [
 ];
 
 export default function AddPropertyPage() {
-  const { addListing, isLiveData, authToken, can, team, account } = useApp();
+  const { authToken, can, account } = useApp();
   const navigate = useNavigate();
 
   const [currentStep, setCurrentStep] = useState(1);
@@ -128,42 +128,40 @@ export default function AddPropertyPage() {
 
   // Fetch listing options on mount
   useEffect(() => {
-    if (isLiveData && authToken) {
-      setIsOptionsLoading(true);
-      cmpConnectApi.getListingOptions(authToken)
+    setIsOptionsLoading(true);
+    cmpConnectApi.getListingOptions(authToken)
+      .then((res) => {
+        if (res?.data) {
+          setOptions(res.data);
+        }
+      })
+      .catch((err) => {
+        console.error('[AddProperty] Options load error:', err);
+      })
+      .finally(() => {
+        setIsOptionsLoading(false);
+      });
+
+    // Fetch team members if user has assign permission
+    if (can('listings.assign')) {
+      // limit 100: default 20 pe naye agents list se reh jate the
+      cmpConnectApi.listMembers({ status: 'ACTIVE', limit: 100 }, authToken)
         .then((res) => {
-          if (res?.data) {
-            setOptions(res.data);
+          if (Array.isArray(res?.data)) {
+            setActiveMembers(res.data);
           }
+          setMembersError(null);
         })
         .catch((err) => {
-          console.error('[AddProperty] Options load error:', err);
+          setMembersError(
+            err?.status === 403
+              ? 'You do not have permission to view team members, so agents cannot be listed here. Ask your owner to add "View all users" to your role.'
+              : err?.message || 'Could not load agents. Please refresh and try again.'
+          );
         })
-        .finally(() => {
-          setIsOptionsLoading(false);
-        });
-
-      // Fetch team members if user has assign permission
-      if (can('listings.assign')) {
-        // limit 100: default 20 pe naye agents list se reh jate the
-        cmpConnectApi.listMembers({ status: 'ACTIVE', limit: 100 }, authToken)
-          .then((res) => {
-            if (Array.isArray(res?.data)) {
-              setActiveMembers(res.data);
-            }
-            setMembersError(null);
-          })
-          .catch((err) => {
-            setMembersError(
-              err?.status === 403
-                ? 'You do not have permission to view team members, so agents cannot be listed here. Ask your owner to add "View all users" to your role.'
-                : err?.message || 'Could not load agents. Please refresh and try again.'
-            );
-          })
-          .finally(() => setMembersLoaded(true));
-      }
+        .finally(() => setMembersLoaded(true));
     }
-  }, [isLiveData, authToken, can, account]);
+  }, [authToken, can, account]);
 
   // For agents without listings.assign permission, auto-bind listedBy to current account
   useEffect(() => {
@@ -350,7 +348,7 @@ export default function AddPropertyPage() {
 
   // Load review step details
   const loadReviewDetails = useCallback(async () => {
-    if (!isLiveData || !authToken || !listingId) return;
+    if (!authToken || !listingId) return;
     try {
       const res = await cmpConnectApi.getListing(listingId, authToken);
       if (res?.data) {
@@ -359,7 +357,7 @@ export default function AddPropertyPage() {
     } catch (err) {
       console.warn('[AddProperty] Failed to load review detail:', err);
     }
-  }, [isLiveData, authToken, listingId]);
+  }, [authToken, listingId]);
 
   // Each step saves the draft before moving on, so re-read the server's score + tips on every step
   // (the quality panel then always matches the score on the portfolio card)
@@ -465,7 +463,7 @@ export default function AddPropertyPage() {
   const handleRemoveImage = async (indexToRemove) => {
     const updatedPhotos = formData.propertyImages.filter((_, i) => i !== indexToRemove);
     setFormData((prev) => ({ ...prev, propertyImages: updatedPhotos }));
-    if (listingId && isLiveData && authToken) {
+    if (listingId && authToken) {
       try {
         await cmpConnectApi.updateListing(listingId, { propertyImages: updatedPhotos }, authToken);
       } catch (err) {
@@ -522,7 +520,7 @@ export default function AddPropertyPage() {
     delete updatedDocs[docKey];
     setFormData((prev) => ({ ...prev, documents: updatedDocs }));
 
-    if (listingId && isLiveData && authToken) {
+    if (listingId && authToken) {
       try {
         await cmpConnectApi.updateListing(listingId, { documents: { [docKey]: null } }, authToken);
       } catch (err) {
@@ -534,14 +532,6 @@ export default function AddPropertyPage() {
   // Save current step data and advance
   const handleContinue = async () => {
     setStepError(null);
-
-    // Mock Mode fallback
-    if (!isLiveData || !authToken) {
-      if (currentStep < 7) {
-        setCurrentStep((prev) => prev + 1);
-      }
-      return;
-    }
 
     setIsStepSaving(true);
     try {
@@ -689,36 +679,6 @@ export default function AddPropertyPage() {
     setStepError(null);
     setIsSubmitting(true);
 
-    if (!isLiveData || !authToken) {
-      // Mock submit
-      const newProp = {
-        id: `CMP-S-00${Math.floor(Math.random() * 8999 + 1000)}`,
-        title: formData.propertyTitle || 'Untitled Property',
-        community: formData.propertyLocation,
-        purpose: formData.listingPurpose === 'SALE' ? 'Sale' : 'Rent',
-        type: formData.propertyType,
-        category: formData.propertyCategory,
-        beds: Number(formData.propertyBedrooms) || 2,
-        baths: Number(formData.propertyBathrooms) || 2,
-        areaSqft: Number(formData.propertyArea) || 1200,
-        price: Number(formData.propertyPrice) || 2500000,
-        priceLabel: `AED ${(Number(formData.propertyPrice || 2500000) / 1000000).toFixed(2)}M`,
-        leads: 0,
-        views: 0,
-        qualityScore: 88,
-        status: 'Live',
-        agent: 'Karim Saleh',
-        agentInitials: 'KS',
-        permitNumber: formData.permitNumber || 'DLD-712839',
-        permitStatus: 'Valid',
-        image: formData.propertyImages[0]?.url || 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=900&q=70',
-        attentionCount: 0
-      };
-      addListing(newProp);
-      navigate('/properties');
-      return;
-    }
-
     try {
       if (!listingId) throw new Error('Listing ID is missing.');
       const res = await cmpConnectApi.submitListing(listingId, authToken);
@@ -737,21 +697,8 @@ export default function AddPropertyPage() {
     }
   };
 
-  // Live: the server's score only (same number as the portfolio card); "—" until the first draft save.
-  // Mock: a local estimate.
-  const qualityScore = useMemo(() => {
-    if (reviewDetail?.qualityScore !== undefined && reviewDetail?.qualityScore !== null) {
-      return reviewDetail.qualityScore;
-    }
-    if (isLiveData) return null;
-    let score = 20;
-    if (formData.propertyTitle.length > 15) score += 15;
-    if (formData.propertyDescription.length > 50) score += 15;
-    if (formData.permitNumber.length > 4) score += 20;
-    if (formData.propertyArea && Number(formData.propertyArea) > 0) score += 15;
-    if (formData.propertyImages.length >= 8) score += 15;
-    return Math.min(100, score);
-  }, [reviewDetail, formData, isLiveData]);
+  // The server's score only (same number as the portfolio card); "—" until the first draft save.
+  const qualityScore = reviewDetail?.qualityScore ?? null;
 
   const submitIssues = reviewDetail?.submitIssues || [];
   const qualityTips = reviewDetail?.qualityTips || [];
@@ -805,7 +752,7 @@ export default function AddPropertyPage() {
               <li key={st.num}>
                 <button
                   type="button"
-                  disabled={isStepSaving || (st.num > 1 && !listingId && isLiveData)}
+                  disabled={isStepSaving || (st.num > 1 && !listingId)}
                   onClick={() => setCurrentStep(st.num)}
                   style={{
                     width: '100%',
@@ -815,8 +762,8 @@ export default function AddPropertyPage() {
                     padding: '9px 12px',
                     borderRadius: 'var(--cmp-radius-md)',
                     border: 'none',
-                    cursor: st.num > 1 && !listingId && isLiveData ? 'not-allowed' : 'pointer',
-                    opacity: st.num > 1 && !listingId && isLiveData ? 0.5 : 1,
+                    cursor: st.num > 1 && !listingId ? 'not-allowed' : 'pointer',
+                    opacity: st.num > 1 && !listingId ? 0.5 : 1,
                     font: 'inherit',
                     fontSize: '13px',
                     textAlign: 'start',
@@ -939,10 +886,10 @@ export default function AddPropertyPage() {
                       ? 'As an agency administrator without a broker licence (BRN), you must assign this listing to an agent.'
                       : 'Agent must have an in-date, CMP-verified BRN to publish live.'}
                   </p>
-                  {isLiveData && membersError && (
+                  {membersError && (
                     <p style={{ fontSize: '12px', margin: '6px 0 0', color: 'var(--cmp-danger)' }}>{membersError}</p>
                   )}
-                  {isLiveData && membersLoaded && !membersError && brnEligibleMembers.length === 0 && (
+                  {membersLoaded && !membersError && brnEligibleMembers.length === 0 && (
                     <p style={{ fontSize: '12px', margin: '6px 0 0', color: 'var(--cmp-warning)' }}>
                       No active agent with a BRN in your team yet. Agents appear here once they have accepted their invite and have a BRN on their profile.{' '}
                       <NavLink to="/team/members">Go to Members</NavLink>
@@ -1746,7 +1693,7 @@ export default function AddPropertyPage() {
               <button
                 type="button"
                 className="btn btn-accent"
-                disabled={isSubmitting || (submitIssues.length > 0 && isLiveData)}
+                disabled={isSubmitting || submitIssues.length > 0}
                 onClick={handleFinalSubmit}
               >
                 {isSubmitting ? (

@@ -1,15 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { initialWalletPlan } from '../../data/mockData';
 import { useApp } from '../../context/AppContext';
-import { fmtDate, isManagedPlan, periodLabel, subEndsAt } from '../../utils/billing';
+import { fmtDate, fmtDateTime, isManagedPlan, ledgerDetail, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel } from '../../utils/billing';
+import useWallet from './useWallet';
 import { ArrowUpDown, Check, Send, X } from 'lucide-react';
 
 // Permission redirect alag wrapper mein — andar wale component ke hooks hamesha ek hi order mein chalen
 export default function WalletPage() {
-  const { isMockData, account, can, hasAny } = useApp();
+  const { account, can, hasAny } = useApp();
 
-  if (!isMockData && account && !hasAny('contracts.view', 'credits.calculator')) {
+  if (account && !hasAny('contracts.view', 'credits.calculator')) {
     if (can('credits.history_view')) {
       return <Navigate to="/wallet/activity" replace />;
     }
@@ -23,7 +23,11 @@ export default function WalletPage() {
 }
 
 function WalletContent() {
-  const { agency, isLiveData, canChangePackage, subscription } = useApp();
+  const { agency, canChangePackage, subscription, walletBalance } = useApp();
+  // Is period mein kitne credits aaye / kharch hue (GET /billing/wallet)
+  // Pichli 5 harkatein bhi — "Credit history" (poori list Wallet → Activity mein)
+  const wallet = useWallet({ limit: 5 });
+  const period = wallet.data?.period || null;
   // Live: asal package Stripe subscription se (GET /billing/subscription)
   const sub = isManagedPlan(subscription) ? subscription : null;
   const subCancels = fmtDate(subEndsAt(sub));
@@ -71,12 +75,20 @@ function WalletContent() {
         unit: "slots left"
       }
     ],
-    pricingCatalog: initialWalletPlan.pricingCatalog,
-    topUpPackages: initialWalletPlan.topUpPackages,
-    creditHistory: []
-  }), [agency.credits, sub, subEnds]);
+    // Rate card / top-up ki API abhi nahi — khali (sections chhupe rehte hain)
+    pricingCatalog: [],
+    topUpPackages: [],
+    creditHistory: (wallet.data?.history || []).map((e) => ({
+      id: e.id,
+      date: fmtDateTime(e.at),
+      description: [ledgerTitle(e), ledgerDetail(e)].filter(Boolean).join(' · '),
+      credits: Number(e.credits) || 0,
+      balance: e.balanceAfter != null ? Number(e.balanceAfter).toLocaleString('en-US') : '—',
+      status: LEDGER_TYPE[e.type]?.label || e.type
+    }))
+  }), [agency.credits, sub, subEnds, wallet.data]);
 
-  const planData = isLiveData ? liveWalletPlan : initialWalletPlan;
+  const planData = liveWalletPlan;
   const [requestModal, setRequestModal] = useState(null); // package object when opened
   const [requestSuccess, setRequestSuccess] = useState(false);
 
@@ -128,14 +140,14 @@ function WalletContent() {
             {planData.planName}
           </p>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
-            {isLiveData && !sub
+            {!sub
               ? 'Using free listings'
               : `${subCancels ? 'Ends' : 'Renews'} ${planData.renewalDate}`}
           </p>
           {/* Upgrade / downgrade — sirf Owner (Agency/Developer). Plans pricing page par. */}
           {canChangePackage && (
             <Link to="/pricing" className="btn btn-primary btn-sm" style={{ marginTop: '10px' }}>
-              <ArrowUpDown size={14} /> {isLiveData && !sub ? 'Choose a package' : 'Change package'}
+              <ArrowUpDown size={14} /> {!sub ? 'Choose a package' : 'Change package'}
             </Link>
           )}
           <Link to="/billing" className="btn btn-ghost btn-sm" style={{ marginTop: '10px', marginLeft: canChangePackage ? 6 : 0 }}>
@@ -153,7 +165,7 @@ function WalletContent() {
               letterSpacing: '0.05em'
             }}
           >
-            {isLiveData ? 'Monthly credits' : 'Credit balance'}
+            Credit balance
           </p>
           <p
             style={{
@@ -163,16 +175,15 @@ function WalletContent() {
               color: 'var(--cmp-brand)'
             }}
           >
-            {isLiveData ? (planMonthly ? planMonthly.toLocaleString('en-US') : '—') : planData.balance.toLocaleString()}
+            {sub && (wallet.data?.balance ?? walletBalance) != null ? Number(wallet.data?.balance ?? walletBalance).toLocaleString('en-US') : '—'}
           </p>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
-            {!isLiveData
-              ? `${planData.monthlyAllowance.toLocaleString()} added on the 1st of each month`
-              : !sub
+            {!sub
                 ? 'Choose a package to get monthly credits'
-                : planBonus && planBonusMonths
-                  ? `Included in ${sub.plan?.name || 'your package'} · +${planBonus.toLocaleString('en-US')} bonus a month for the first ${planBonusMonths} months`
-                  : `Included in ${sub.plan?.name || 'your package'} every month`}
+                : [
+                  planMonthly ? `${sub.plan?.name || 'Package'} adds ${planMonthly.toLocaleString('en-US')} a month${planBonus && planBonusMonths ? ` (+${planBonus.toLocaleString('en-US')} bonus for ${planBonusMonths} months)` : ''}` : null,
+                  period ? `This period: +${Number(period.granted || 0).toLocaleString('en-US')} added · ${Number(period.used || 0).toLocaleString('en-US')} used` : null
+                ].filter(Boolean).join(' · ') || 'Credits are added when your package is paid'}
           </p>
         </div>
 
@@ -260,6 +271,7 @@ function WalletContent() {
       </div>
 
       {/* What credits buy & Add credits */}
+      {(planData.pricingCatalog.length > 0 || planData.topUpPackages.length > 0) && (
       <div
         style={{
           display: 'grid',
@@ -342,11 +354,13 @@ function WalletContent() {
           </div>
         </section>
       </div>
+      )}
 
-      {/* Credit history table */}
+      {/* Credit history table — pichli 5 (GET /billing/wallet) */}
       <section style={{ marginTop: '24px' }}>
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: '12px' }}>
           <h2 style={{ fontSize: '18px' }}>Credit history</h2>
+          <Link to="/wallet/activity" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--cmp-brand)' }}>View all</Link>
         </div>
 
         <div className="card table-scroll">

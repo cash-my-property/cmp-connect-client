@@ -64,7 +64,7 @@ const STATUS_TABS = [
 ];
 
 export default function PortfolioPage() {
-  const { listings: mockListings, isLiveData, authToken, can, account } = useApp();
+  const { authToken, can, account } = useApp();
 
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
@@ -187,7 +187,7 @@ export default function PortfolioPage() {
 
   // Load team members for assign dropdown if user has listings.assign permission
   useEffect(() => {
-    if (isLiveData && authToken && can('listings.assign')) {
+    if (authToken && can('listings.assign')) {
       // limit 100: default 20 pe naye agents list se reh jate the
       cmpConnectApi.listMembers({ status: 'ACTIVE', limit: 100 }, authToken)
         .then((res) => {
@@ -197,7 +197,7 @@ export default function PortfolioPage() {
         })
         .catch(() => {});
     }
-  }, [isLiveData, authToken, can]);
+  }, [authToken, can]);
 
   // Map active filter label to API status
   const currentApiStatus = useMemo(() => {
@@ -207,7 +207,7 @@ export default function PortfolioPage() {
 
   // Fetch live listings
   const fetchLiveListings = useCallback(async () => {
-    if (!isLiveData || !authToken) return;
+    if (!authToken) return;
     setIsLoading(true);
     setApiError(null);
 
@@ -236,64 +236,19 @@ export default function PortfolioPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isLiveData, authToken, currentApiStatus, debouncedSearch, sortBy]);
+  }, [authToken, currentApiStatus, debouncedSearch, sortBy]);
 
   useEffect(() => {
     fetchLiveListings();
   }, [fetchLiveListings]);
 
   // Filter tabs with dynamic counts
-  const filterTabs = useMemo(() => {
-    if (isLiveData) {
-      return STATUS_TABS.map((tab) => ({
-        label: tab.label,
-        count: liveCounts[tab.key] ?? 0
-      }));
-    }
+  const filterTabs = useMemo(() => STATUS_TABS.map((tab) => ({
+    label: tab.label,
+    count: liveCounts[tab.key] ?? 0
+  })), [liveCounts]);
 
-    // Mock fallback counts
-    return [
-      { label: 'All', count: mockListings.length },
-      { label: 'Live', count: mockListings.filter((l) => l.status === 'Live').length },
-      { label: 'In review', count: mockListings.filter((l) => l.status === 'In review').length },
-      { label: 'Drafts', count: mockListings.filter((l) => l.status === 'Draft').length },
-      { label: 'Unpublished', count: 0 },
-      { label: 'Rejected', count: mockListings.filter((l) => l.status === 'Rejected').length },
-      { label: 'On hold', count: 0 },
-      { label: 'Archive', count: 0 }
-    ];
-  }, [isLiveData, liveCounts, mockListings]);
-
-  // Filtered listings in mock mode
-  const filteredMockListings = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase();
-    return mockListings.filter((item) => {
-      const matchesFilter =
-        activeFilter === 'All'
-          ? true
-          : activeFilter === 'Drafts'
-          ? item.status === 'Draft'
-          : activeFilter === 'In review'
-          ? item.status === 'In review'
-          : activeFilter === 'Live'
-          ? item.status === 'Live'
-          : activeFilter === 'Rejected'
-          ? item.status === 'Rejected'
-          : false;
-
-      if (!matchesFilter) return false;
-      if (q) {
-        return (
-          item.title.toLowerCase().includes(q) ||
-          item.id.toLowerCase().includes(q) ||
-          item.community?.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [mockListings, activeFilter, debouncedSearch]);
-
-  const baseListings = isLiveData ? liveListings : filteredMockListings;
+  const baseListings = liveListings;
 
   const displayListings = useMemo(() => {
     return baseListings.filter((l) => {
@@ -333,10 +288,10 @@ export default function PortfolioPage() {
   }, [advancedFilters]);
 
   const pendingList = useMemo(() => {
-    return (isLiveData ? liveListings : mockListings)
+    return liveListings
       .map((l) => ({ l, actions: getListingPendingActions(l) }))
       .filter((x) => x.actions.length > 0);
-  }, [isLiveData, liveListings, mockListings, getListingPendingActions]);
+  }, [liveListings, getListingPendingActions]);
 
   const pendingCount = useMemo(() => {
     return pendingList.reduce((sum, item) => sum + item.actions.length, 0);
@@ -506,54 +461,8 @@ export default function PortfolioPage() {
     runListingAction(
       listing.id,
       async () => {
-        if (isLiveData) {
-          // Backend khud PENDING_CONTRACT transaction banata hai — local cache nahi chahiye
-          await cmpConnectApi.markListingSold(listing.id, closedDate, authToken);
-          return;
-        }
-
-        // Mock mode: UNCLAIMED local storage mein taake Transactions page dikhaye
-        try {
-          const txItem = {
-            id: listing.listingRef || listing.id,
-            listingId: listing.id,
-            listing: {
-              id: listing.id,
-              listingRef: listing.listingRef || listing.id,
-              title: listing.title || 'Untitled Property',
-              location: listing.location || listing.community || 'Dubai',
-              purpose: listing.purpose || (isRent ? 'RENT' : 'SALE'),
-              category: listing.category || 'RESIDENTIAL',
-              propertyType: listing.typeLabel || listing.propertyType || 'Apartment',
-              bedrooms: listing.bedrooms ?? listing.beds,
-              area: listing.area ?? listing.areaSqft,
-              askingPrice: listing.price,
-              coverImage: listing.coverImageWatermarked || listing.coverImage || listing.image
-            },
-            agent: {
-              id: listing.listedBy?.id || listing.agentId || account?.id,
-              fullName: listing.listedBy?.fullName || listing.agent || account?.fullName || 'Agent',
-              brn: listing.listedBy?.compliance?.brn || listing.agentBrn || account?.compliance?.brn || ''
-            },
-            finalPrice: listing.price || 0,
-            priceDisplay: formatPrice(listing.price, listing.rentalPeriod),
-            badge: isRent ? 'Residential rent' : 'Residential sale',
-            propertyType: listing.typeLabel || listing.propertyType || 'Apartment',
-            status: 'PENDING_CONTRACT',
-            claimStatus: 'Pending contract',
-            claimable: true,
-            closedAt: closedDate,
-            completedDate: new Date(closedDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-            transactionDate: closedDate,
-            createdAt: new Date().toISOString()
-          };
-
-          const stored = JSON.parse(localStorage.getItem('cmp_unclaimed_transactions') || '[]');
-          const remaining = stored.filter((t) => t.listingId !== listing.id && t.id !== txItem.id);
-          localStorage.setItem('cmp_unclaimed_transactions', JSON.stringify([txItem, ...remaining]));
-        } catch (e) {
-          console.error('[Portfolio] Failed to cache unclaimed transaction:', e);
-        }
+        // Backend khud PENDING_CONTRACT transaction banata hai — local cache nahi chahiye
+        await cmpConnectApi.markListingSold(listing.id, closedDate, authToken);
       },
       `${listing.listingRef || listing.title} marked as ${isRent ? 'rented' : 'sold'}.`,
       { to: '/transactions', label: 'Submit contract now →' }
@@ -744,12 +653,10 @@ export default function PortfolioPage() {
             }}
           >
             Portfolio{' '}
-            <CountBadge count={isLiveData ? (liveCounts.all || liveListings.length) : mockListings.length} />
+            <CountBadge count={liveCounts.all || liveListings.length} />
           </h1>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
-            {isLiveData
-              ? 'Real-time property inventory synced with Dubai portals and DLD compliance.'
-              : 'Interactive portfolio mockup demonstrating live listing states.'}
+            Real-time property inventory synced with Dubai portals and DLD compliance.
           </p>
         </div>
 
@@ -793,7 +700,7 @@ export default function PortfolioPage() {
                     className="menu-item"
                     onClick={() => handleExportCsv()}
                   >
-                    <span>All listings ({isLiveData ? (liveCounts.all || liveListings.length) : mockListings.length})</span>
+                    <span>All listings ({liveCounts.all || liveListings.length})</span>
                   </button>
                   <button
                     type="button"
@@ -1200,9 +1107,7 @@ export default function PortfolioPage() {
             No properties found
           </p>
           <p className="muted" style={{ margin: '6px 0 16px', fontSize: '13.5px' }}>
-            {isLiveData
-              ? `No properties matched the "${activeFilter}" filter.`
-              : 'No mock listings matched your filter criteria.'}
+            {`No properties matched the "${activeFilter}" filter.`}
           </p>
           {can('listings.create') && (
             <NavLink to="/properties/new" className="btn btn-primary btn-sm">
@@ -1220,7 +1125,7 @@ export default function PortfolioPage() {
           }}
         >
           {displayListings.map((listing) => {
-            const isLiveProp = isLiveData;
+            const isLiveProp = true;
             const refText = isLiveProp ? listing.listingRef : listing.id;
             const coverImg = isLiveProp
               ? (listing.coverImageWatermarked || listing.coverImage || 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=70')
@@ -2126,7 +2031,7 @@ export default function PortfolioPage() {
             </thead>
             <tbody>
               {displayListings.map((listing) => {
-                const isLiveProp = isLiveData;
+                const isLiveProp = true;
                 const refText = isLiveProp ? listing.listingRef : listing.id;
                 const title = isLiveProp ? (listing.title || 'Untitled Property') : listing.title;
                 const location = isLiveProp ? (listing.location || 'Dubai') : listing.community;

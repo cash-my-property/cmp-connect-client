@@ -23,7 +23,6 @@ const STAGES = [
 // Backend stages uppercase hain, UI mein title case
 const STAGE_TO_UI = { NEW: 'New', CONTACTED: 'Contacted', QUALIFIED: 'Qualified', UNQUALIFIED: 'Unqualified' };
 const UI_TO_STAGE = { New: 'NEW', Contacted: 'CONTACTED', Qualified: 'QUALIFIED', Unqualified: 'UNQUALIFIED' };
-const MOCK_AGENTS = ['All agents', 'Layla Haddad', 'Karim Saleh', 'Emma Clarke', 'Arjun Mehta'];
 
 const getInitials = (name) =>
   (name || '')
@@ -47,7 +46,7 @@ const mapLeadToCard = (lead) => ({
 });
 
 export default function PipelinePage() {
-  const { clients, moveClientStage, isLiveData, authToken, can } = useApp();
+  const { authToken, can } = useApp();
   const canManage = can('leads.manage');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -68,7 +67,6 @@ export default function PipelinePage() {
   const requestIdRef = useRef(0);
 
   const loadLeads = useCallback(async () => {
-    if (!isLiveData) return;
     const reqId = ++requestIdRef.current;
     setLoading(true);
     setLoadError('');
@@ -86,7 +84,7 @@ export default function PipelinePage() {
     } finally {
       if (reqId === requestIdRef.current) setLoading(false);
     }
-  }, [isLiveData, authToken, debouncedSearch, selectedAgentId]);
+  }, [authToken, debouncedSearch, selectedAgentId]);
 
   useEffect(() => {
     loadLeads();
@@ -94,7 +92,6 @@ export default function PipelinePage() {
 
   // Live mode: agent dropdown ke liye members (team.view nahi hai to filter hide)
   useEffect(() => {
-    if (!isLiveData) return;
     let cancelled = false;
     cmpConnectApi
       .listMembers({ status: 'ACTIVE', limit: 100 }, authToken)
@@ -109,7 +106,7 @@ export default function PipelinePage() {
     return () => {
       cancelled = true;
     };
-  }, [isLiveData, authToken]);
+  }, [authToken]);
 
   // Drag and Drop state
   const [draggedClientId, setDraggedClientId] = useState(null);
@@ -118,13 +115,9 @@ export default function PipelinePage() {
   // Active popover move menu
   const [activeMenuId, setActiveMenuId] = useState(null);
 
-  // Stage change: mock mein context, live mein optimistic + revert
+  // Stage change: optimistic + fail par revert
   const moveStage = useCallback(
     async (clientId, stageKey) => {
-      if (!isLiveData) {
-        moveClientStage(clientId, stageKey);
-        return;
-      }
       if (!canManage) return;
       const lead = liveLeads.find((l) => l.id === clientId);
       if (!lead || lead.stage === stageKey) return;
@@ -147,42 +140,17 @@ export default function PipelinePage() {
         setActionError(err?.message || 'Could not move the lead. Please try again.');
       }
     },
-    [isLiveData, moveClientStage, canManage, liveLeads, authToken]
+    [canManage, liveLeads, authToken]
   );
 
-  // Filtered clients
-  const filteredClients = useMemo(() => {
-    // Live mode: search/agent filter backend pe already lag chuka
-    if (isLiveData) return liveLeads;
-
-    let result = clients;
-
-    if (debouncedSearch.trim()) {
-      const q = debouncedSearch.toLowerCase().trim();
-      result = result.filter(
-        (c) =>
-          c.name.toLowerCase().includes(q) ||
-          c.propertyRef.toLowerCase().includes(q) ||
-          c.propertyTitle.toLowerCase().includes(q) ||
-          (c.phone && c.phone.includes(q))
-      );
-    }
-
-    if (selectedAgent !== 'All agents') {
-      result = result.filter((c) => c.agent === selectedAgent);
-    }
-
-    return result;
-  }, [isLiveData, liveLeads, clients, debouncedSearch, selectedAgent]);
+  // Search/agent filter backend pe already lag chuka
+  const filteredClients = liveLeads;
 
   // Conversion Metric Calculation (live: counts.stages company-wide hain)
   const liveTotal =
     (stageCounts.NEW || 0) + (stageCounts.CONTACTED || 0) + (stageCounts.QUALIFIED || 0) + (stageCounts.UNQUALIFIED || 0);
-  const totalClientsCount = isLiveData ? liveTotal : clients.length;
-  const qualifiedCount = useMemo(() => {
-    if (isLiveData) return stageCounts.QUALIFIED || 0;
-    return clients.filter((c) => c.stage === 'Qualified').length;
-  }, [isLiveData, stageCounts, clients]);
+  const totalClientsCount = liveTotal;
+  const qualifiedCount = stageCounts.QUALIFIED || 0;
 
   const conversionPercentage = useMemo(() => {
     if (totalClientsCount === 0) return 0;
@@ -320,7 +288,7 @@ export default function PipelinePage() {
         </div>
 
         {/* Agent Filter Dropdown (live mein members se; permission nahi to hide) */}
-        {!(isLiveData && membersFailed) && (
+        {!membersFailed && (
         <div style={{ position: 'relative', width: '220px' }}>
           <button
             type="button"
@@ -358,11 +326,8 @@ export default function PipelinePage() {
                 boxShadow: 'var(--cmp-shadow-md)'
               }}
             >
-              {(isLiveData
-                ? [{ id: '', name: 'All agents' }, ...members.map((m) => ({ id: m.id, name: m.fullName }))]
-                : MOCK_AGENTS.map((n) => ({ id: n, name: n }))
-              ).map((opt) => {
-                const isSelected = isLiveData ? selectedAgentId === opt.id : selectedAgent === opt.name;
+              {[{ id: '', name: 'All agents' }, ...members.map((m) => ({ id: m.id, name: m.fullName }))].map((opt) => {
+                const isSelected = selectedAgentId === opt.id;
                 return (
                   <button
                     key={opt.id || 'all'}
@@ -375,7 +340,7 @@ export default function PipelinePage() {
                     }}
                     onClick={() => {
                       setSelectedAgent(opt.name);
-                      if (isLiveData) setSelectedAgentId(opt.id);
+                      setSelectedAgentId(opt.id);
                       setIsAgentMenuOpen(false);
                     }}
                   >
@@ -394,16 +359,16 @@ export default function PipelinePage() {
         </span>
       </div>
 
-      {/* Live mode: loading / error / action error */}
-      {isLiveData && actionError && (
+      {/* Loading / error / action error */}
+      {actionError && (
         <p role="alert" style={{ color: 'var(--cmp-danger, #c0392b)', fontSize: '13px', margin: '0 0 12px' }}>
           {actionError}
         </p>
       )}
-      {isLiveData && loading && liveLeads.length === 0 && !loadError && (
+      {loading && liveLeads.length === 0 && !loadError && (
         <p className="muted" style={{ fontSize: '14px', margin: '0 0 12px' }}>Loading…</p>
       )}
-      {isLiveData && loadError ? (
+      {loadError ? (
         <div className="card" style={{ padding: '24px', textAlign: 'center' }}>
           <p className="muted" style={{ margin: '0 0 12px', fontSize: '14px' }}>{loadError}</p>
           <button type="button" className="btn btn-outline btn-sm" onClick={loadLeads}>
@@ -417,8 +382,8 @@ export default function PipelinePage() {
           const colClients = filteredClients.filter((c) => c.stage === stage.key);
           const isOver = dragOverColumn === stage.key;
           // Live: column count backend counts.stages se
-          const colCount = isLiveData ? stageCounts[UI_TO_STAGE[stage.key]] || 0 : colClients.length;
-          const canDrag = !isLiveData || canManage;
+          const colCount = stageCounts[UI_TO_STAGE[stage.key]] || 0;
+          const canDrag = canManage;
 
           return (
             <section

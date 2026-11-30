@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
-import { teamMembers } from '../../data/mockData';
 
 function formatVolume(amount) {
   if (!amount || amount === 0) return 'AED 0';
@@ -35,7 +34,7 @@ export default function AgentSummaryPage() {
   const { id } = useParams();
   const location = useLocation();
   const isRtoContext = location.pathname.startsWith('/rto');
-  const { authToken, account, isLiveData, isMockData } = useApp();
+  const { authToken, account } = useApp();
   const [activeTab, setActiveTab] = useState('Overview');
   const [isAwayMode, setIsAwayMode] = useState(false);
   const [isTogglingAway, setIsTogglingAway] = useState(false);
@@ -70,76 +69,8 @@ export default function AgentSummaryPage() {
   });
 
   useEffect(() => {
-    // 1. Mock Data Mode: populate rich demo data
-    if (isMockData) {
-      let found = null;
-      if (id) {
-        found = teamMembers.find((m) => m.id === id || String(m.id) === String(id));
-      }
-      if (!found && account) {
-        found = {
-          name: account.fullName || account.name || 'Agent',
-          email: account.email || 'agent@example.com',
-          role: account.role?.name || account.role || 'Agent',
-          brn: account.compliance?.brn || account.brn || '50318',
-          verified: true
-        };
-      }
-      const agentName = found?.name || found?.fullName || 'Moiz Mmm';
-      const initials = agentName
-        .split(' ')
-        .map((n) => n[0])
-        .filter(Boolean)
-        .slice(0, 2)
-        .join('')
-        .toUpperCase() || 'MM';
 
-      setAgent({
-        id: id || 'mock-agent',
-        name: agentName,
-        initials,
-        email: found?.email || 'moiz@example.com',
-        phone: found?.phone || '+971 50 123 4567',
-        role: found?.role || 'Agent',
-        brn: found?.brn || '50318',
-        verificationStatus: 'VERIFIED',
-        isVerified: true,
-        tier: 'Elite',
-        score: 750,
-        rating: 5.0,
-        reviewsCount: 2,
-        unattended: 0,
-        responseRate: 100,
-        liveListings: 4,
-        claimedDeals: 1,
-        unclaimedDeals: 6,
-        totalDeals: 7,
-        closedSalesVolume: 18400000,
-        avgResponseTime: '11 mins',
-        leadsHandled: 142,
-        realTimeOffer: {
-          entered: 4,
-          live: 1,
-          scheduled: 1,
-          sold: 1,
-          unsold: 1,
-          soldValue: 2350000,
-          sellThrough: 50
-        },
-        reviews: [
-          {
-            author: 'Tareq Al-Hashemi',
-            date: '14 Sep 2026',
-            rating: 5,
-            comment: `Very prompt and professional. ${agentName} answered within 5 minutes and arranged the viewing the same day.`
-          }
-        ]
-      });
-      setIsLoading(false);
-      return;
-    }
-
-    // 2. Live Data Mode: fetch real member summary
+    // Member summary API se
     setIsLoading(true);
     const targetId = id || account?.id || account?._id;
 
@@ -306,7 +237,7 @@ export default function AgentSummaryPage() {
   }).finally(() => {
     setIsLoading(false);
   });
-  }, [id, authToken, account, isLiveData, isMockData]);
+  }, [id, authToken, account]);
 
   // Compute transactions donut stroke lengths
   const total = agent.totalDeals || 0;
@@ -636,7 +567,7 @@ export default function AgentSummaryPage() {
                     alignItems: 'center'
                   }}
                 >
-                  {isLiveData ? (
+                  {(
                     <div style={{ flex: '1 1 240px' }}>
                       <div className="row" style={{ gap: '8px', alignItems: 'center', marginBottom: '4px' }}>
                         <h2 style={{ fontSize: '20px', margin: 0 }}>
@@ -706,48 +637,6 @@ export default function AgentSummaryPage() {
                         </div>
                       </div>
                     </div>
-                  ) : (
-                    <div style={{ flex: '1 1 240px' }}>
-                      <h2 style={{ fontSize: '20px', margin: 0 }}>
-                        Congratulations {agent.name}!
-                      </h2>
-                      <p className="muted" style={{ margin: '4px 0 14px', fontSize: '14px' }}>
-                        Well done! You are currently at <strong>Elite level</strong>.
-                      </p>
-                      <div className="row" style={{ gap: '16px', alignItems: 'center' }}>
-                        <div>
-                          <span style={{ fontSize: '28px', fontWeight: 800, color: 'var(--cmp-brand)' }}>
-                            {agent.score}
-                          </span>
-                          <span className="faint" style={{ display: 'block', fontSize: '12px' }}>
-                            Agent score / 1000
-                          </span>
-                        </div>
-                        <div style={{ flex: '1 1' }}>
-                          <p className="faint" style={{ margin: '0 0 4px', fontSize: '12px' }}>
-                            Great job! Keep it up
-                          </p>
-                          <div
-                            className="meter"
-                            style={{
-                              height: '8px',
-                              borderRadius: '999px',
-                              background: 'var(--cmp-surface-sunken)',
-                              border: '1px solid var(--cmp-border)',
-                              overflow: 'hidden'
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: `${(agent.score / 1000) * 100}%`,
-                                height: '100%',
-                                background: 'var(--cmp-brand)'
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
                   )}
 
                   {/* Avatar Badge */}
@@ -780,7 +669,7 @@ export default function AgentSummaryPage() {
                         {agent.initials}
                       </div>
                     )}
-                    {isLiveData ? (
+                    {(
                       agent.isVerified && (
                         <span
                           title="CMP Verified Broker"
@@ -801,25 +690,6 @@ export default function AgentSummaryPage() {
                           <CheckCircle size={18} />
                         </span>
                       )
-                    ) : (
-                      <span
-                        title="Elite agent"
-                        style={{
-                          position: 'absolute',
-                          top: '-4px',
-                          right: '-4px',
-                          width: '32px',
-                          height: '32px',
-                          borderRadius: '50%',
-                          background: 'var(--cmp-accent)',
-                          color: 'var(--cmp-text-on-accent)',
-                          display: 'grid',
-                          placeItems: 'center',
-                          border: '2px solid var(--cmp-surface)'
-                        }}
-                      >
-                        <Award size={18} />
-                      </span>
                     )}
                   </div>
                 </section>
@@ -835,7 +705,7 @@ export default function AgentSummaryPage() {
                     </span>
                     <span className="muted" style={{ fontSize: '13px' }}>Unattended enquiry</span>
                   </p>
-                  {isLiveData ? (
+                  {(
                     <p className="muted" style={{ margin: '6px 0 0', fontSize: '13.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Star size={14} style={{ color: 'var(--cmp-text-faint)' }} />
                       <span>
@@ -843,11 +713,6 @@ export default function AgentSummaryPage() {
                           ? `${agent.rating} rating · ${agent.reviewsCount || 0} verified reviews`
                           : 'Rating: N/A · No verified client reviews yet'}
                       </span>
-                    </p>
-                  ) : (
-                    <p className="muted" style={{ margin: '6px 0 0', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Star size={14} style={{ fill: 'var(--cmp-warning)', color: 'var(--cmp-warning)' }} />
-                      <span><strong>5.0</strong> rating · 2 verified client reviews</span>
                     </p>
                   )}
                 </section>
@@ -869,7 +734,7 @@ export default function AgentSummaryPage() {
                       <line x1="48" x2="744" y1="20" y2="20" stroke="var(--cmp-border)" strokeWidth="1" />
                       <text x="40" y="24" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">100%</text>
 
-                      {(!isLiveData || agent.responseRate != null) ? (
+                      {agent.responseRate != null ? (
                         <>
                           {/* Gradient Area */}
                           <path
@@ -897,12 +762,10 @@ export default function AgentSummaryPage() {
 
                   <div className="row" style={{ justifyContent: 'space-between', marginTop: '6px', fontSize: '13.5px' }}>
                     <span>Overall agent response rate: <strong>{agent.responseRate != null ? `${agent.responseRate}%` : 'N/A'}</strong></span>
-                    {isLiveData ? (
+                    {(
                       <span className="badge badge-neutral">
                         {agent.score != null ? `Agent score: ${agent.score}` : 'Agent score: N/A'}
                       </span>
-                    ) : (
-                      <span className="badge badge-success">Top 5% in Dubai</span>
                     )}
                   </div>
 
@@ -920,9 +783,7 @@ export default function AgentSummaryPage() {
                   >
                     <Zap size={16} style={{ color: 'var(--cmp-accent)', flexShrink: 0 }} />
                     <span>
-                      {isLiveData
-                        ? 'Quick response times improve lead conversion and portal reach.'
-                        : 'Great job! Your quick response time drives higher portal conversions.'}
+                      Quick response times improve lead conversion and portal reach.
                     </span>
                   </div>
                 </section>
@@ -955,18 +816,18 @@ export default function AgentSummaryPage() {
                   <ul className="row" style={{ listStyle: 'none', margin: 0, padding: 0, gap: '10px', flexWrap: 'wrap', fontSize: '12px', justifyContent: 'center' }}>
                     <li className="row" style={{ gap: '4px', alignItems: 'center' }}>
                       <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: 'var(--cmp-accent)' }} />
-                      <span className="muted">Standard: <strong>{isLiveData ? (agent.standardListings != null ? agent.standardListings : 'N/A') : agent.liveListings}</strong></span>
+                      <span className="muted">Standard: <strong>{agent.standardListings != null ? agent.standardListings : 'N/A'}</strong></span>
                     </li>
                     <li className="row" style={{ gap: '4px', alignItems: 'center' }}>
                       <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: 'var(--cmp-brand)' }} />
-                      <span className="muted">Featured: <strong>{isLiveData ? (agent.featuredListings != null ? agent.featuredListings : 'N/A') : 0}</strong></span>
+                      <span className="muted">Featured: <strong>{agent.featuredListings != null ? agent.featuredListings : 'N/A'}</strong></span>
                     </li>
                     <li className="row" style={{ gap: '4px', alignItems: 'center' }}>
                       <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: 'var(--cmp-text-faint)' }} />
-                      <span className="muted">Premium: <strong>{isLiveData ? (agent.premiumListings != null ? agent.premiumListings : 'N/A') : 0}</strong></span>
+                      <span className="muted">Premium: <strong>{agent.premiumListings != null ? agent.premiumListings : 'N/A'}</strong></span>
                     </li>
                   </ul>
-                  {isLiveData && (
+                  {(
                     <p className="faint" style={{ margin: 0, fontSize: '11.5px', textAlign: 'center' }}>
                       Listing quality: <strong>{agent.listingQuality != null ? `${agent.listingQuality}%` : 'N/A'}</strong>
                     </p>
@@ -1048,9 +909,9 @@ export default function AgentSummaryPage() {
                 <div className="card" style={{ padding: '16px', background: 'var(--cmp-surface-sunken)' }}>
                   <span className="faint" style={{ fontSize: '12px' }}>Avg response time</span>
                   <p style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 800, color: 'var(--cmp-brand)' }}>
-                    {isLiveData ? (agent.avgResponseTime || '—') : '11 mins'}
+                    {agent.avgResponseTime || '—'}
                   </p>
-                  {isLiveData && (
+                  {(
                     <span className="faint" style={{ fontSize: '11px', display: 'block', marginTop: '4px' }}>
                       Portal tracking active
                     </span>
@@ -1059,9 +920,9 @@ export default function AgentSummaryPage() {
                 <div className="card" style={{ padding: '16px', background: 'var(--cmp-surface-sunken)' }}>
                   <span className="faint" style={{ fontSize: '12px' }}>Total leads handled</span>
                   <p style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 800 }}>
-                    {isLiveData ? (agent.leadsHandled != null ? agent.leadsHandled : '—') : '142'}
+                    {agent.leadsHandled != null ? agent.leadsHandled : '—'}
                   </p>
-                  {isLiveData && (
+                  {(
                     <span className="faint" style={{ fontSize: '11px', display: 'block', marginTop: '4px' }}>
                       All portal enquiries
                     </span>
@@ -1070,9 +931,9 @@ export default function AgentSummaryPage() {
                 <div className="card" style={{ padding: '16px', background: 'var(--cmp-surface-sunken)' }}>
                   <span className="faint" style={{ fontSize: '12px' }}>Closed sales volume</span>
                   <p style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 800 }}>
-                    {isLiveData ? formatVolume(agent.closedSalesVolume) : 'AED 18.4M'}
+                    {formatVolume(agent.closedSalesVolume)}
                   </p>
-                  {isLiveData && (
+                  {(
                     <span className="faint" style={{ fontSize: '11px', display: 'block', marginTop: '4px' }}>
                       Approved & recorded deals
                     </span>

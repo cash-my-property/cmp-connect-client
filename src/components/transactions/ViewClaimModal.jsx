@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { formatAED } from '../../utils';
 import cmpConnectApi from '../../services/cmpConnectApi';
-import { useApp } from '../../context/AppContext';
 
 export default function ViewClaimModal({
   isOpen,
@@ -27,7 +26,6 @@ export default function ViewClaimModal({
   onClaim = null,
   onSendBack = null
 }) {
-  const { isLiveData } = useApp();
   const [deal, setDeal] = useState(initialDeal);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -35,20 +33,16 @@ export default function ViewClaimModal({
   useEffect(() => {
     if (!isOpen || !dealId) return;
 
-    if (isLiveData) {
-      setLoading(true);
-      cmpConnectApi.getTransaction(dealId)
-        .then((res) => {
-          if (res?.data) setDeal(res.data);
-        })
-        .catch(() => {
-          if (initialDeal) setDeal(initialDeal);
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setDeal(initialDeal);
-    }
-  }, [isOpen, dealId, isLiveData, initialDeal]);
+    setLoading(true);
+    cmpConnectApi.getTransaction(dealId)
+      .then((res) => {
+        if (res?.data) setDeal(res.data);
+      })
+      .catch(() => {
+        if (initialDeal) setDeal(initialDeal);
+      })
+      .finally(() => setLoading(false));
+  }, [isOpen, dealId, initialDeal]);
 
   if (!isOpen || !deal) return null;
 

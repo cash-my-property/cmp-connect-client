@@ -108,3 +108,43 @@ export async function goToPortal(body = {}) {
   if (!url) throw new Error('Could not open billing. Please try again.');
   window.location.assign(url);
 }
+
+// ── Credit wallet (GET /billing/wallet) ──
+// Ledger ki har row: type GRANT/DEDUCT/REVERSAL/ADJUST, reason, credits (+ jama / − kharch)
+export const LEDGER_TYPE = {
+  GRANT: { label: 'Added', tone: 'success' },
+  DEDUCT: { label: 'Used', tone: 'neutral' },
+  REVERSAL: { label: 'Reversed', tone: 'warning' },
+  ADJUST: { label: 'Adjusted', tone: 'accent' }
+};
+
+const LEDGER_REASON = {
+  PLAN_INVOICE: 'Package credits',
+  PLAN_UPGRADE: 'Upgrade credits',
+  LISTING_PUBLISH: 'Listing published',
+  REFUND: 'Refund',
+  DISPUTE_LOST: 'Payment dispute',
+  ADMIN: 'Adjustment by CMP'
+};
+
+export function ledgerTitle(e) {
+  return LEDGER_REASON[e?.reason] || LEDGER_TYPE[e?.type]?.label || 'Credits';
+}
+
+// "Dubai Marina · SALE · AED 450" jaisa note, warna location / package
+export function ledgerDetail(e) {
+  if (!e) return '';
+  if (e.note) return e.note;
+  return e.ref?.location || e.ref?.packageKey || '';
+}
+
+export const fmtCredits = (n) => {
+  const v = Number(n) || 0;
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('en-US')}`;
+};
+
+export const fmtDateTime = (d) => {
+  if (!d) return '';
+  const x = new Date(d);
+  return Number.isNaN(x.getTime()) ? '' : x.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};

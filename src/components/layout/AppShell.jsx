@@ -9,6 +9,7 @@ import NotificationsDrawer from './NotificationsDrawer';
 
 import BrnComplianceBanner from './BrnComplianceBanner';
 import PaymentOverdueBanner from './PaymentOverdueBanner';
+import CreditShortfallBanner from './CreditShortfallBanner';
 import '../../pages/wallet/billing.css';
 
 export default function AppShell({ children }) {
@@ -69,6 +70,7 @@ export default function AppShell({ children }) {
       />
       <div className="portal-column">
         <PaymentOverdueBanner />
+        <CreditShortfallBanner />
         <BrnComplianceBanner />
         <HubBar />
         <main className="portal-main">

@@ -4,128 +4,13 @@ import { Search, Check, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 
-const mockLeaderboardAgents = [
-  {
-    id: 'lb-1',
-    name: 'Layla Haddad',
-    initials: 'LH',
-    isElite: true,
-    criteriaMet: '4/4',
-    verified: true,
-    liveProperties: 14,
-    claimedDeals12m: 4,
-    avgRating: 4.9,
-    ratingsCount: 32,
-    agentScore: 96,
-    waResponseTime: '< 2 mins',
-    waScore: 98,
-    responseRate: 99,
-    responseScore: 99,
-    listingQuality: 95,
-    qualityScore: 95,
-    realTimeOffer: {
-      entered: 6,
-      live: 2,
-      scheduled: 1,
-      sold: 3,
-      unsold: 0,
-      soldValue: 8450000,
-      sellThrough: 100
-    }
-  },
-  {
-    id: 'lb-2',
-    name: 'Karim Saleh',
-    initials: 'KS',
-    isElite: true,
-    criteriaMet: '4/4',
-    verified: true,
-    liveProperties: 9,
-    claimedDeals12m: 2,
-    avgRating: 4.8,
-    ratingsCount: 24,
-    agentScore: 92,
-    waResponseTime: '< 5 mins',
-    waScore: 94,
-    responseRate: 96,
-    responseScore: 96,
-    listingQuality: 92,
-    qualityScore: 92,
-    realTimeOffer: {
-      entered: 4,
-      live: 1,
-      scheduled: 1,
-      sold: 1,
-      unsold: 1,
-      soldValue: 2350000,
-      sellThrough: 50
-    }
-  },
-  {
-    id: 'lb-3',
-    name: 'Emma Clarke',
-    initials: 'EC',
-    isElite: false,
-    criteriaMet: '3/4',
-    verified: false,
-    liveProperties: 7,
-    claimedDeals12m: 1,
-    avgRating: 4.6,
-    ratingsCount: 18,
-    agentScore: 84,
-    waResponseTime: '< 8 mins',
-    waScore: 86,
-    responseRate: 91,
-    responseScore: 91,
-    listingQuality: 88,
-    qualityScore: 88,
-    realTimeOffer: {
-      entered: 2,
-      live: 0,
-      scheduled: 0,
-      sold: 1,
-      unsold: 1,
-      soldValue: 1800000,
-      sellThrough: 50
-    }
-  },
-  {
-    id: 'lb-4',
-    name: 'Arjun Mehta',
-    initials: 'AM',
-    isElite: true,
-    criteriaMet: '4/4',
-    verified: true,
-    liveProperties: 11,
-    claimedDeals12m: 3,
-    avgRating: 4.9,
-    ratingsCount: 29,
-    agentScore: 94,
-    waResponseTime: '< 3 mins',
-    waScore: 95,
-    responseRate: 97,
-    responseScore: 97,
-    listingQuality: 93,
-    qualityScore: 93,
-    realTimeOffer: {
-      entered: 3,
-      live: 1,
-      scheduled: 0,
-      sold: 1,
-      unsold: 1,
-      soldValue: 3100000,
-      sellThrough: 50
-    }
-  }
-];
-
 // Permission redirect alag wrapper mein — andar wale component ke hooks hamesha ek hi order mein chalen
 export default function TeamPage() {
-  const { isMockData, account, can } = useApp();
+  const { account, can } = useApp();
   const location = useLocation();
   const isRto = location.pathname.startsWith('/rto');
 
-  if (!isMockData && account && !can('insights.agents_view')) {
+  if (account && !can('insights.agents_view')) {
     if (can('roles.view')) {
       return <Navigate to={isRto ? '/rto/team/roles' : '/team/roles'} replace />;
     }
@@ -139,7 +24,7 @@ export default function TeamPage() {
 }
 
 function TeamContent() {
-  const { authToken, isMockData } = useApp();
+  const { authToken } = useApp();
   const location = useLocation();
   const isRto = location.pathname.startsWith('/rto');
 
@@ -149,12 +34,6 @@ function TeamContent() {
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    if (isMockData) {
-      setAgents(mockLeaderboardAgents);
-      setIsLoading(false);
-      return;
-    }
-
     if (!authToken) {
       setAgents([]);
       setIsLoading(false);
@@ -238,7 +117,7 @@ function TeamContent() {
       .finally(() => {
         setIsLoading(false);
       });
-  }, [authToken, isMockData, isRto]);
+  }, [authToken, isRto]);
 
   const filteredAgents = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();

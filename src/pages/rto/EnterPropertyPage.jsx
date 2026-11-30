@@ -151,7 +151,7 @@ export default function EnterPropertyPage() {
   const [searchParams] = useSearchParams();
   const initialPropertyId = routeId || searchParams.get('id') || null;
 
-  const { isLiveData, authToken, can, account } = useApp();
+  const { authToken, can, account } = useApp();
   const token = authToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('cmp_connect_auth_token') : null);
 
   const [propertyId, setPropertyId] = useState(initialPropertyId);
@@ -287,7 +287,7 @@ export default function EnterPropertyPage() {
 
   // Load existing draft/property if editing
   useEffect(() => {
-    if (!initialPropertyId || !isLiveData || !token) {
+    if (!initialPropertyId || !token) {
       setIsLoadingInitial(false);
       return;
     }
@@ -311,12 +311,12 @@ export default function EnterPropertyPage() {
     return () => {
       active = false;
     };
-  }, [initialPropertyId, isLiveData, token, applyDetailToState]);
+  }, [initialPropertyId, token, applyDetailToState]);
 
   // Fetch RTO options and rules
   useEffect(() => {
     async function loadOptions() {
-      if (!isLiveData || !token) return;
+      if (!token) return;
       try {
         const res = await cmpConnectApi.getRtoOptions(token);
         if (res?.data) {
@@ -330,12 +330,12 @@ export default function EnterPropertyPage() {
       }
     }
     loadOptions();
-  }, [isLiveData, token, initialPropertyId]);
+  }, [token, initialPropertyId]);
 
   // Fetch active team members if user has assign permission
   useEffect(() => {
     async function loadMembers() {
-      if (!isLiveData || !token || !can('listings.assign')) return;
+      if (!token || !can('listings.assign')) return;
       try {
         const res = await cmpConnectApi.listMembers({ status: 'ACTIVE', limit: 100 }, token);
         if (Array.isArray(res?.data)) {
@@ -346,7 +346,7 @@ export default function EnterPropertyPage() {
       }
     }
     loadMembers();
-  }, [isLiveData, token, can]);
+  }, [token, can]);
 
   // Available types for selected category and plan
   const availableTypes = useMemo(() => {
@@ -573,7 +573,7 @@ export default function EnterPropertyPage() {
 
   // Save current step to server (Step 1: POST /rto/properties -> DRAFT; Steps 2-6: PATCH /rto/properties/:id)
   const saveStepToServer = async (stepNum) => {
-    if (!isLiveData || !token) return true;
+    if (!token) return true;
     const stepPayload = buildStepPayload(stepNum);
 
     setIsSavingStep(true);

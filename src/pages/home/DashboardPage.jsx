@@ -14,6 +14,9 @@ import {
   Loader2
 } from 'lucide-react';
 
+// Data na ho to stable khali array (memo deps na badlen)
+const EMPTY = [];
+
 // ── Pure helpers (component ke bahar — har render pe dobara nahi bante) ──
 
 // "Finish setting up" step key (from /home) → page that completes it
@@ -73,14 +76,12 @@ const resolveSeverityInfo = (severity) => {
 
 export default function DashboardPage() {
   const {
-    isLiveData,
     authToken,
     agency,
-    listings: mockListings,
-    clients: mockClients,
-    needsYou: mockNeedsYou,
     account,
-    can
+    can,
+    walletBalance,
+    subscription
   } = useApp();
 
   const [setupHidden, setSetupHidden] = useState(false);
@@ -90,7 +91,7 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (isLiveData && authToken) {
+    if (authToken) {
       setIsLoading(true);
       cmpConnectApi.getHomeDashboard(authToken)
         .then((res) => {
@@ -105,7 +106,7 @@ export default function DashboardPage() {
           setIsLoading(false);
         });
     }
-  }, [isLiveData, authToken]);
+  }, [authToken]);
 
   const todayFormatted = new Date().toLocaleDateString('en-GB', {
     weekday: 'long',
@@ -118,43 +119,40 @@ export default function DashboardPage() {
   // Stats calculation
   const stats = homeData?.stats;
   const teamStats = homeData?.team;
-  const liveListingsCount = isLiveData && stats ? stats.live : mockListings.filter((l) => l.status === 'Live').length;
-  const totalListingsCount = isLiveData && stats ? stats.total : mockListings.length;
-  const qualifiedClientsCount = mockClients.filter((c) => c.stage === 'Qualified').length;
+  const liveListingsCount = stats?.live ?? 0;
+  const totalListingsCount = stats?.total ?? 0;
 
   // Needs you feed
-  const needsYouList = isLiveData && homeData?.needsYou ? homeData.needsYou : mockNeedsYou;
+  const needsYouList = Array.isArray(homeData?.needsYou) ? homeData.needsYou : EMPTY;
 
   // Setup Progress
   const setupProgress = homeData?.setup;
-  const setupDone = setupProgress ? setupProgress.done : 4;
-  const setupTotal = setupProgress ? setupProgress.total : 5;
-  const setupPct = setupTotal > 0 ? Math.round((setupDone / setupTotal) * 100) : 80;
+  // Setup ka data na ho to card chhupa rehta hai (0/0)
+  const setupDone = setupProgress?.done ?? 0;
+  const setupTotal = setupProgress?.total ?? 0;
+  const setupPct = setupTotal > 0 ? Math.round((setupDone / setupTotal) * 100) : 0;
 
   // Top Properties
-  const topProperties = isLiveData && homeData?.topListings && homeData.topListings.length > 0
-    ? homeData.topListings
-    : mockListings.slice(0, 4);
+  const topProperties = Array.isArray(homeData?.topListings) ? homeData.topListings : EMPTY;
 
   // User display name
-  const userFullName = account?.fullName || agency?.currentUser?.name || (isLiveData ? '' : 'Layla');
+  const userFullName = account?.fullName || agency?.currentUser?.name || '';
   const userFirstName = userFullName.split(' ')[0];
 
-  // Demo numbers sirf mock mode mein. Live mein backend na de to null → "—" (jhoote number nahi)
-  const demo = (value) => (isLiveData ? null : value);
-
   // Enquiries 30d
-  const enquiries30d = homeData?.leads30d ?? demo(34);
-  const enquiriesPrev30d = homeData?.leadsPrev30d ?? demo(28);
+  const enquiries30d = homeData?.leads30d ?? null;
+  const enquiriesPrev30d = homeData?.leadsPrev30d ?? null;
   const enquiriesChangePct =
     enquiries30d != null && enquiriesPrev30d
       ? Math.round(Math.abs((enquiries30d - enquiriesPrev30d) / enquiriesPrev30d) * 100)
       : null;
-  const newEnquiries = homeData?.newEnquiries ?? (isLiveData ? null : mockClients.filter((c) => c.stage === 'New').length);
+  const newEnquiries = homeData?.newEnquiries ?? null;
 
   // Credits info
-  const creditsBalance = homeData?.credits?.balance ?? demo(agency?.credits ?? 850);
-  const creditsDaysLeft = homeData?.credits?.daysLeft ?? demo(42);
+  // Wallet (Stripe plan) ka asal balance pehle; home API ka purana field fallback
+  const creditsBalance = walletBalance ?? homeData?.credits?.balance ?? null;
+  const planMonthly = Number(subscription?.plan?.monthlyCredits) || 0;
+  const creditsDaysLeft = homeData?.credits?.daysLeft ?? null;
 
   // Setup items. Server steps carry a `key` but no link, so each key is mapped to its page here
   // (without this every live step opened /account — e.g. "Add brand photo watermark").
@@ -330,7 +328,7 @@ export default function DashboardPage() {
           <span style={{ display: 'grid', gap: 2 }}>
             <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Qualified clients</span>
             <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--cmp-text)' }}>
-              {homeData?.qualifiedClients ?? (isLiveData ? '—' : qualifiedClientsCount)}
+              {homeData?.qualifiedClients ?? '—'}
             </span>
             <span className="faint" style={{ fontSize: 12 }}>
               {newEnquiries != null ? `${newEnquiries} new enquiries waiting` : 'Enquiries'}
@@ -348,7 +346,11 @@ export default function DashboardPage() {
               {creditsBalance != null ? Number(creditsBalance).toLocaleString('en-AE') : '—'}
             </span>
             <span className="faint" style={{ fontSize: 12 }}>
-              {creditsDaysLeft != null ? `Expire in ${creditsDaysLeft} days` : 'Wallet coming soon'}
+              {creditsDaysLeft != null
+                ? `Expire in ${creditsDaysLeft} days`
+                : walletBalance != null
+                  ? (planMonthly ? `${subscription?.plan?.name || 'Package'} adds ${planMonthly.toLocaleString('en-AE')} a month` : 'Credit balance')
+                  : 'Choose a package to get credits'}
             </span>
           </span>
         </NavLink>
@@ -424,11 +426,14 @@ export default function DashboardPage() {
         </div>
 
         <div className="top-properties">
+          {topProperties.length === 0 && !isLoading && (
+            <p className="muted" style={{ fontSize: 13, margin: 0 }}>No published properties yet. Your best performers will show here.</p>
+          )}
           {topProperties.slice(0, 4).map((l, i) => {
             const photoUrl = l.coverImageWatermarked || l.coverImage || l.image || l.photo;
             const price = l.price;
-            const leads = l.leads30d ?? l.leads ?? demo(14);
-            const views = l.views30d ?? l.views ?? demo(1240);
+            const leads = l.leads30d ?? l.leads ?? null;
+            const views = l.views30d ?? l.views ?? null;
 
             return (
               <NavLink
@@ -467,9 +472,9 @@ export default function DashboardPage() {
       </section>
 
       {/* Footer Team info */}
-      {(homeData?.teamAgents?.length > 0 || !isLiveData) && (
+      {homeData?.teamAgents?.length > 0 && (
         <p className="faint" style={{ fontSize: 12, marginTop: 20 }}>
-          Agents on your team: {homeData?.teamAgents?.length > 0 ? homeData.teamAgents.join(', ') : 'Layla, Karim Saleh, Arjun Mehta, Emma Clarke'}.
+          Agents on your team: {homeData.teamAgents.join(', ')}.
         </p>
       )}
     </>

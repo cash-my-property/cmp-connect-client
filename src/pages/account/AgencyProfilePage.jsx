@@ -15,7 +15,7 @@ import {
 
 // ── Form helpers ──
 
-// Mock agency mein khali field "—" hota hai → form mein ''
+// Agency ka khali field "—" hota hai → form mein ''
 const cleanField = (value) => (value && value !== '—' ? value : '');
 
 // "Layla Haddad" → "LH"
@@ -60,7 +60,7 @@ const companyFormFromProfile = (profile) => {
 
 export default function AgencyProfilePage() {
   const navigate = useNavigate();
-  const { account, setAccount, agency, setAgency, authToken, isLiveData, isMockData, logout, can } = useApp();
+  const { account, setAccount, agency, setAgency, authToken, logout, can } = useApp();
 
   // 1. Organization & Agency Form State
   const [orgForm, setOrgForm] = useState(() => ({
@@ -117,7 +117,7 @@ export default function AgencyProfilePage() {
   const [companyForm, setCompanyForm] = useState(() => companyFormFromProfile(null));
 
   useEffect(() => {
-    if (!isLiveData || !authToken) return undefined;
+    if (!authToken) return undefined;
     let cancelled = false;
     cmpConnectApi
       .getCompanyProfile(authToken)
@@ -131,17 +131,17 @@ export default function AgencyProfilePage() {
         if (!cancelled) setCompanyProfile(null);
       });
     return () => { cancelled = true; };
-  }, [isLiveData, authToken]);
+  }, [authToken]);
 
   // Permission redirect sab hooks ke baad (hooks ka order har render pe same rehna chahiye)
-  if (!isMockData && account && !can('company.view')) {
+  if (account && !can('company.view')) {
     return <Navigate to="/account/security" replace />;
   }
 
-  // Live mein organisation fields CMP manage karta hai → read-only
-  const orgLocked = isLiveData;
+  // Organisation fields CMP manage karta hai → read-only
+  const orgLocked = true;
   // Company profile mila hai → contact fields live editable (company.manage ho to)
-  const companyLive = isLiveData && !!companyProfile;
+  const companyLive = !!companyProfile;
   const contactLocked = !companyLive || !can('company.manage');
   const org = companyProfile?.organisation || {};
 
@@ -206,7 +206,7 @@ export default function AgencyProfilePage() {
       }));
 
       // 2. Persist Owner Account details to backend if live
-      if (isLiveData && (account?.id || account?._id)) {
+      if (account?.id || account?._id) {
         const memberId = account.id || account._id;
         const nameParts = (userForm.fullName || '').trim().split(/\s+/);
         const firstName = nameParts[0] || 'User';

@@ -4,7 +4,6 @@ import { Download, Inbox, Loader2, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import {
-  Avatar,
   Chip,
   CountBadge,
   Dropdown,
@@ -13,69 +12,6 @@ import {
 } from '../../components/ui';
 import { exportToCsv } from '../../utils';
 import { useDebounce } from '../../hooks';
-
-const INITIAL_ACTIVITIES = [
-  {
-    id: 1,
-    dateGroup: 'Today',
-    initials: 'KS',
-    agent: 'Karim Saleh',
-    action: 'Replied to Eden Tesfaye on WhatsApp',
-    time: '09:12 AM',
-    area: 'Clients',
-    link: '/clients'
-  },
-  {
-    id: 2,
-    dateGroup: 'Today',
-    initials: 'LH',
-    agent: 'Layla Haddad',
-    action: 'Boosted CMP-S-001002 to Featured for 15 days (85 credits)',
-    time: '08:40 AM',
-    area: 'Credits',
-    link: '/wallet'
-  },
-  {
-    id: 3,
-    dateGroup: 'Yesterday',
-    initials: 'EC',
-    agent: 'Emma Clarke',
-    action: 'Saved CMP-R-002004 as a draft',
-    time: '05:05 PM',
-    area: 'Properties',
-    link: '/properties'
-  },
-  {
-    id: 4,
-    dateGroup: 'Yesterday',
-    initials: 'LH',
-    agent: 'Layla Haddad',
-    action: 'Moved Aisha Rahman to Contacted',
-    time: '03:20 PM',
-    area: 'Clients',
-    link: '/clients'
-  },
-  {
-    id: 5,
-    dateGroup: 'Tuesday, 15 September',
-    initials: 'AM',
-    agent: 'Arjun Mehta',
-    action: 'Refreshed CMP-S-001005',
-    time: '11:00 AM',
-    area: 'Properties',
-    link: '/properties'
-  },
-  {
-    id: 6,
-    dateGroup: 'Monday, 14 September',
-    initials: 'LH',
-    agent: 'Layla Haddad',
-    action: 'Invited Sara Haddad as an Agent',
-    time: '02:30 PM',
-    area: 'Team',
-    link: '/team'
-  }
-];
 
 const TYPE_TABS = [
   { label: 'All Activity', value: 'ALL' },
@@ -142,7 +78,7 @@ function formatActionText(act, actorName) {
 }
 
 export default function ActivityLogPage() {
-  const { isLiveData, authToken } = useApp();
+  const { authToken } = useApp();
   const [selectedType, setSelectedType] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [liveActivities, setLiveActivities] = useState([]);
@@ -153,7 +89,7 @@ export default function ActivityLogPage() {
 
   // Fetch real activities
   const fetchLiveActivities = useCallback(async () => {
-    if (!isLiveData || !authToken) return;
+    if (!authToken) return;
     setIsLoading(true);
     try {
       const res = await cmpConnectApi.getActivityLog(
@@ -175,7 +111,7 @@ export default function ActivityLogPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isLiveData, authToken, selectedType, pagination.page]);
+  }, [authToken, selectedType, pagination.page]);
 
   useEffect(() => {
     fetchLiveActivities();
@@ -195,20 +131,16 @@ export default function ActivityLogPage() {
     return '/';
   };
 
-  // Mock filtering
-  const filteredMockActivities = useMemo(() => {
+  // Search: loaded page par actor / action / entity se filter
+  const displayList = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
-    return INITIAL_ACTIVITIES.filter((item) => {
-      if (!q) return true;
-      return (
-        item.agent.toLowerCase().includes(q) ||
-        item.action.toLowerCase().includes(q) ||
-        item.area.toLowerCase().includes(q)
-      );
-    });
-  }, [debouncedQuery]);
-
-  const displayList = isLiveData ? liveActivities : filteredMockActivities;
+    if (!q) return liveActivities;
+    return liveActivities.filter((act) =>
+      [act.actor?.name, act.action, act.entity?.label, act.entity?.name, act.summary]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [debouncedQuery, liveActivities]);
 
   return (
     <div>
@@ -235,24 +167,22 @@ export default function ActivityLogPage() {
             }}
           >
             Activity log{' '}
-            <CountBadge count={isLiveData ? (pagination.total || liveActivities.length) : filteredMockActivities.length} />
+            <CountBadge count={pagination.total || liveActivities.length} />
           </h1>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
             Real-time audit log of listings published, team role changes, and compliance updates.
           </p>
         </div>
 
-        {isLiveData && (
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={fetchLiveActivities}
-            disabled={isLoading}
-          >
-            <RefreshCw size={14} className={isLoading ? 'spin' : ''} />
-            <span>Refresh</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={fetchLiveActivities}
+          disabled={isLoading}
+        >
+          <RefreshCw size={14} className={isLoading ? 'spin' : ''} />
+          <span>Refresh</span>
+        </button>
       </div>
 
       {/* Filter Tabs */}
@@ -282,7 +212,7 @@ export default function ActivityLogPage() {
               Events appear as your team creates listings, approves updates, and changes roles.
             </p>
           </div>
-        ) : isLiveData ? (
+        ) : (
           /* Live API Activities List */
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {displayList.map((act) => {
@@ -373,35 +303,6 @@ export default function ActivityLogPage() {
                 </li>
               );
             })}
-          </ul>
-        ) : (
-          /* Mock Activities Fallback */
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {displayList.map((item) => (
-              <li
-                key={item.id}
-                className="row"
-                style={{
-                  gap: '14px',
-                  padding: '14px 20px',
-                  borderBottom: '1px solid var(--cmp-border)',
-                  alignItems: 'center'
-                }}
-              >
-                <Avatar initials={item.initials} size={32} />
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '13.5px' }}>
-                    <strong>{item.agent}</strong> · {item.action}
-                  </span>
-                  <span className="faint" style={{ fontSize: '12px' }}>
-                    {item.dateGroup} · {item.time} · {item.area}
-                  </span>
-                </span>
-                <Link to={item.link} className="btn btn-ghost btn-sm">
-                  View
-                </Link>
-              </li>
-            ))}
           </ul>
         )}
       </div>

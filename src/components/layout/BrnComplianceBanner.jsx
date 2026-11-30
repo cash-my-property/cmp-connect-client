@@ -4,11 +4,10 @@ import { AlertTriangle, AlertCircle, ShieldAlert, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function BrnComplianceBanner() {
-  const { account, isLiveData, theme } = useApp();
+  const { account, theme } = useApp();
   const [isDismissed, setIsDismissed] = useState(false);
 
-  // Only relevant for live data
-  if (!isLiveData || isDismissed || !account) {
+  if (isDismissed || !account) {
     return null;
   }
 

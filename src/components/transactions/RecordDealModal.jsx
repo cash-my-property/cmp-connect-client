@@ -32,7 +32,7 @@ export default function RecordDealModal({
   listing = null,
   initialData = null
 }) {
-  const { account, isLiveData } = useApp();
+  const { account } = useApp();
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -91,7 +91,7 @@ export default function RecordDealModal({
     }
 
     // Load listings if not opened from a specific deal/listing
-    if (!listing && !initialData && isLiveData) {
+    if (!listing && !initialData) {
       cmpConnectApi.listListings({ limit: 50 })
         .then((res) => {
           if (res?.data) {
@@ -103,7 +103,7 @@ export default function RecordDealModal({
         })
         .catch(() => {});
     }
-  }, [isOpen, listing, initialData, isLiveData]);
+  }, [isOpen, listing, initialData]);
 
   if (!isOpen) return null;
 
@@ -183,7 +183,7 @@ export default function RecordDealModal({
       return;
     }
 
-    if (!proofDoc && isLiveData) {
+    if (!proofDoc) {
       setError(`Please upload the required contract document (${docTitle}).`);
       return;
     }
@@ -200,25 +200,19 @@ export default function RecordDealModal({
         finalPrice: Number(finalPrice),
         counterpartyName: counterpartyName.trim() || undefined,
         notes: notes.trim() || undefined,
-        document: proofDoc || {
-          url: 'https://res.cloudinary.com/demo/image/upload/sample.pdf',
-          public_id: 'sample_doc',
-          fileName: 'contract.pdf'
-        },
+        document: proofDoc,
         declared: true
       };
 
-      if (isLiveData) {
-        const txId = initialData?.id || initialData?._id;
-        if (txId) {
-          await cmpConnectApi.submitTransactionContract(txId, payload);
-        } else {
-          // If initiated as a brand new deal, mark listing sold first then submit contract
-          const markRes = await cmpConnectApi.markListingSold(lid, transactionDate);
-          const newTxId = markRes?.data?.transaction?.id;
-          if (newTxId) {
-            await cmpConnectApi.submitTransactionContract(newTxId, payload);
-          }
+      const txId = initialData?.id || initialData?._id;
+      if (txId) {
+        await cmpConnectApi.submitTransactionContract(txId, payload);
+      } else {
+        // If initiated as a brand new deal, mark listing sold first then submit contract
+        const markRes = await cmpConnectApi.markListingSold(lid, transactionDate);
+        const newTxId = markRes?.data?.transaction?.id;
+        if (newTxId) {
+          await cmpConnectApi.submitTransactionContract(newTxId, payload);
         }
       }
 
@@ -679,7 +673,7 @@ export default function RecordDealModal({
             <button
               type="submit"
               className="btn btn-primary btn-sm"
-              disabled={loading || isUploadingProof || !declared || (!proofDoc && isLiveData)}
+              disabled={loading || isUploadingProof || !declared || !proofDoc}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',

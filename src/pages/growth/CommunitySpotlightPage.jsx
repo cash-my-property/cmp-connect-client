@@ -1,88 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Coins, Star, Clock, X, Check } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import OfferingTabs, { matchesOffering } from '../../components/common/OfferingTabs';
 
-const initialSpotlightLots = [
-  {
-    id: 'spot-1',
-    community: 'Dubai Marina',
-    offering: 'Residential sale',
-    monthlySearches: '48,200',
-    leadingBid: 420,
-    minBid: 250,
-    yourBid: null,
-    closingIn: '3 days'
-  },
-  {
-    id: 'spot-2',
-    community: 'Downtown Dubai',
-    offering: 'Residential sale',
-    monthlySearches: '51,800',
-    leadingBid: 510,
-    minBid: 300,
-    yourBid: null,
-    closingIn: '3 days'
-  },
-  {
-    id: 'spot-3',
-    community: 'Palm Jumeirah',
-    offering: 'Residential sale',
-    monthlySearches: '39,500',
-    leadingBid: null,
-    minBid: 350,
-    yourBid: null,
-    closingIn: '5 days'
-  },
-  {
-    id: 'spot-4',
-    community: 'Jumeirah Village Circle',
-    offering: 'Residential rent',
-    monthlySearches: '62,300',
-    leadingBid: 280,
-    minBid: 150,
-    yourBid: null,
-    closingIn: '2 days'
-  },
-  {
-    id: 'spot-5',
-    community: 'Jumeirah Lake Towers',
-    offering: 'Residential rent',
-    monthlySearches: '30,100',
-    leadingBid: null,
-    minBid: 120,
-    yourBid: null,
-    closingIn: '6 days'
-  },
-  {
-    id: 'spot-6',
-    community: 'Business Bay',
-    offering: 'Commercial rent',
-    monthlySearches: '12,400',
-    leadingBid: 190,
-    minBid: 100,
-    yourBid: null,
-    closingIn: '4 days'
-  },
-  {
-    id: 'spot-7',
-    community: 'Dubai Hills Estate',
-    offering: 'Residential sale',
-    monthlySearches: '27,600',
-    leadingBid: null,
-    minBid: 220,
-    yourBid: null,
-    closingIn: '5 days'
-  }
-];
+// Spotlight auctions ki API abhi nahi — list khali (backend aane par yahan data)
 
 export default function CommunitySpotlightPage() {
-  const { agency, isLiveData } = useApp();
-  const [lots, setLots] = useState(() => (isLiveData ? [] : initialSpotlightLots));
-
-  useEffect(() => {
-    setLots(isLiveData ? [] : initialSpotlightLots);
-  }, [isLiveData]);
+  const { agency } = useApp();
+  const [lots, setLots] = useState([]);
 
   const [offering, setOffering] = useState('all');
   const visibleLots = lots.filter((l) => matchesOffering(offering, l.offering));
@@ -160,7 +85,7 @@ export default function CommunitySpotlightPage() {
             <Coins size={16} /> Available credits
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 800 }}>
-            {agency.credits.toLocaleString()}
+            {Number(agency?.credits || 0).toLocaleString()}
           </p>
         </div>
 
@@ -169,10 +94,10 @@ export default function CommunitySpotlightPage() {
             <Star size={16} /> Your active offers
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 800 }}>
-            {isLiveData ? 0 : activeBidsCount}
+            {activeBidsCount}
           </p>
           <p className="faint" style={{ margin: '2px 0 0', fontSize: '12px' }}>
-            {isLiveData ? 0 : creditsHeld} credits held
+            {creditsHeld} credits held
           </p>
         </div>
 
@@ -181,7 +106,7 @@ export default function CommunitySpotlightPage() {
             <Clock size={16} /> Next window closes
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 800 }}>
-            {isLiveData ? '—' : '2 days'}
+            —
           </p>
         </div>
       </div>

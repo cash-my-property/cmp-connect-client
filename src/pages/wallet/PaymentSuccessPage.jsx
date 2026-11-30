@@ -16,16 +16,8 @@ const TRIES = 6;
 const GAP_MS = 2500;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Mock Data mein design dekhne ke liye
-const SAMPLE = {
-  status: 'ACTIVE',
-  packageKey: 'pro-monthly',
-  plan: { name: 'Pro', billingPeriod: 'MONTHLY', priceAed: 7500, monthlyCredits: 7500, bonusCredits: 900, bonusMonths: 3 },
-  currentPeriodEnd: new Date(Date.now() + 30 * 86400e3).toISOString()
-};
-
 export default function PaymentSuccessPage() {
-  const { isLiveData, isDeveloper, refreshSubscription } = useApp();
+  const { isDeveloper, refreshSubscription } = useApp();
   const { search } = useLocation();
   const params = new URLSearchParams(search);
   const sessionId = params.get('session_id');
@@ -34,15 +26,15 @@ export default function PaymentSuccessPage() {
   const wantKey = params.get('key');
 
   // 'checking' | 'done' | 'pending' | 'error'
-  const [state, setState] = useState(isLiveData ? 'checking' : 'done');
-  const [sub, setSub] = useState(isLiveData ? null : SAMPLE);
+  const [state, setState] = useState('checking');
+  const [sub, setSub] = useState(null);
   const [error, setError] = useState('');
   const [expired, setExpired] = useState(false);
   const [round, setRound] = useState(0);
   const started = useRef(-1);
 
   useEffect(() => {
-    if (!isLiveData || started.current === round) return undefined;
+    if (started.current === round) return undefined;
     started.current = round;
     let stop = false;
 
@@ -106,7 +98,7 @@ export default function PaymentSuccessPage() {
     })();
 
     return () => { stop = true; };
-  }, [isLiveData, isChange, isCancel, sessionId, wantKey, round, refreshSubscription]);
+  }, [isChange, isCancel, sessionId, wantKey, round, refreshSubscription]);
 
   useEffect(() => {
     const prev = document.title;

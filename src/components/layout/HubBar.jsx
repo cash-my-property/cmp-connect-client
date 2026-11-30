@@ -15,14 +15,11 @@ import {
   Radio,
   Plus,
   LogOut,
-  Settings,
-  Sparkles
+  Settings
 } from 'lucide-react';
 
 export default function HubBar() {
   const {
-    dataMode,
-    setDataMode,
     platform,
     setPlatform,
     theme,
@@ -30,18 +27,15 @@ export default function HubBar() {
     setIsSearchOpen,
     setIsNotificationsOpen,
     agency,
-    needsYou,
     logout,
     account,
     can,
     hasAny,
-    isLiveData,
-    isMockData,
     authToken,
     isDeveloper,
     workspace,
-    setMockWorkspace,
-    subscription
+    subscription,
+    walletBalance
   } = useApp();
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -49,7 +43,7 @@ export default function HubBar() {
   // Live bell: real unread count — mount pe + har 60s (sirf tab visible ho tab)
   const [liveUnread, setLiveUnread] = useState(0);
   useEffect(() => {
-    if (!isLiveData || !authToken) return undefined;
+    if (!authToken) return undefined;
     let cancelled = false;
     const fetchCount = () => {
       if (document.visibilityState === 'hidden') return;
@@ -73,8 +67,8 @@ export default function HubBar() {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('cmp:notifications-changed', fetchCount);
     };
-  }, [isLiveData, authToken]);
-  const bellCount = isLiveData ? liveUnread : needsYou.length;
+  }, [authToken]);
+  const bellCount = liveUnread;
   const userMenuRef = useRef(null);
 
   const location = useLocation();
@@ -398,28 +392,6 @@ export default function HubBar() {
 
         {/* Actions / Wallet / Notifications / Profile */}
         <div className="row" style={{ gap: '8px', marginInlineStart: 'auto', alignItems: 'center' }}>
-          {/* Data Mode Switcher: Live Data vs Mock Data */}
-          <div className="data-mode-switch" role="group" aria-label="Data Source Mode">
-            <button
-              type="button"
-              className={`data-mode-btn ${dataMode === 'live' ? 'active live' : ''}`}
-              onClick={() => setDataMode('live')}
-              title="Live Data Mode: Only real data from APIs, static data disabled"
-            >
-              <span className={`live-indicator-dot ${dataMode !== 'live' ? 'dormant' : ''}`} />
-              <span>Live Data</span>
-            </button>
-            <button
-              type="button"
-              className={`data-mode-btn ${dataMode === 'mock' ? 'active mock' : ''}`}
-              onClick={() => setDataMode('mock')}
-              title="Mock Data Mode: Rich demo data for clients, APIs off"
-            >
-              <Sparkles size={13} style={{ color: dataMode === 'mock' ? 'var(--cmp-accent)' : 'inherit' }} />
-              <span>Mock Data</span>
-            </button>
-          </div>
-
           {/* Free allowance ("pehli 5 muft") counter */}
           <FreeAllowancePill />
 
@@ -428,24 +400,25 @@ export default function HubBar() {
               warna plan ho to plan ke mahana credits (GET /billing/subscription → plan.monthlyCredits); dono na hon to "—" */}
           {(() => {
             const liveCredits = account?.organization?.credits;
-            const hasCredits = dataMode === 'mock' || liveCredits != null;
-            const planCredits = dataMode !== 'mock' && liveCredits == null && isManagedPlan(subscription)
-              ? Number(subscription?.plan?.monthlyCredits) || 0 : 0;
-            if (planCredits > 0) {
+            const hasCredits = liveCredits != null;
+            // Plan wali company: wallet ka asal balance (GET /billing/subscription → wallet.balance)
+            const hasWallet = liveCredits == null && walletBalance != null && isManagedPlan(subscription);
+            if (hasWallet) {
+              const monthly = Number(subscription?.plan?.monthlyCredits) || 0;
               return (
                 <NavLink
                   to="/wallet"
-                  className="wallet-pill"
-                  title={`${subscription.plan?.name || 'Your'} package: ${planCredits.toLocaleString('en-US')} credits a month`}
+                  className={`wallet-pill${walletBalance <= 0 ? ' empty' : ''}`}
+                  title={`Credit balance${monthly ? ` · ${subscription.plan?.name || 'Package'} adds ${monthly.toLocaleString('en-US')} a month` : ''}`}
                 >
-                  <Coins size={16} style={{ color: 'var(--cmp-accent)' }} />
-                  <strong>{planCredits.toLocaleString('en-US')}</strong>
-                  <span className="faint" style={{ fontSize: '12px' }}>credits/mo</span>
+                  <Coins size={16} style={{ color: walletBalance <= 0 ? 'var(--cmp-danger)' : 'var(--cmp-accent)' }} />
+                  <strong>{Number(walletBalance).toLocaleString('en-US')}</strong>
+                  <span className="faint" style={{ fontSize: '12px' }}>credits</span>
                 </NavLink>
               );
             }
-            const credits = dataMode === 'mock' ? agency.credits : liveCredits;
-            const days = dataMode === 'mock' ? agency.creditsExpiryDays : account?.organization?.creditsExpiryDays;
+            const credits = liveCredits;
+            const days = account?.organization?.creditsExpiryDays;
             return (
               <NavLink
                 to="/wallet"
@@ -581,35 +554,9 @@ export default function HubBar() {
                   <span>{isDeveloper ? "Developer profile & settings" : "Agency Profile & Settings"}</span>
                 </NavLink>
 
-                {/* Workspace — mock mein switch; live mein account type se fixed */}
-                {isMockData ? (
-                  <div style={{ padding: "6px 10px 2px" }}>
-                    <p style={{ margin: "0 0 6px", fontSize: "11.5px", fontWeight: 700, color: "var(--cmp-text-faint)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Workspace</p>
-                    <div className="segmented" role="tablist" style={{ width: "100%" }}>
-                      {[["agency", "Real estate company"], ["developer", "Developer"]].map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          role="tab"
-                          aria-selected={workspace === key}
-                          style={{ flex: 1, fontSize: "12px", padding: "6px 8px" }}
-                          onClick={() => {
-                            setMockWorkspace(key);
-                            setIsUserMenuOpen(false);
-                            setPlatform("listings");
-                            navigate(key === "developer" ? "/developer" : "/");
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p style={{ margin: 0, padding: "4px 10px", fontSize: "12px", color: "var(--cmp-text-faint)" }}>
-                    Workspace: {isDeveloper ? "Developer" : "Real estate company"}
-                  </p>
-                )}
+                <p style={{ margin: 0, padding: "4px 10px", fontSize: "12px", color: "var(--cmp-text-faint)" }}>
+                  Workspace: {isDeveloper ? "Developer" : "Real estate company"}
+                </p>
 
                 <button
                   type="button"

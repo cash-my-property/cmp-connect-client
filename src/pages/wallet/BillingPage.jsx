@@ -7,6 +7,7 @@ import {
   SUB_STATUS, billingErrorText, fmtAed, fmtDate, goToPortal, isManagedPlan, overdueText, periodLabel, subEndsAt
 } from '../../utils/billing';
 import './billing.css';
+import { InvoiceTable, useInvoices } from './InvoicesLive';
 
 // /billing — company ka package (Stripe). Stripe yahin wapas bhejta hai:
 //   ?checkout=success&session_id=cs_…  → /billing/verify (webhook ka intezar nahi)
@@ -19,7 +20,7 @@ const VERIFY_GAP_MS = 2500;
 function CheckoutResult() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { refreshSubscription, isLiveData } = useApp();
+  const { refreshSubscription } = useApp();
   const params = new URLSearchParams(location.search);
   const kind = params.get('checkout');
   const sessionId = params.get('session_id');
@@ -32,9 +33,9 @@ function CheckoutResult() {
   useEffect(() => {
     if (kind !== 'success' || started.current) return;
     started.current = true;
-    if (!sessionId || !isLiveData) {
+    if (!sessionId) {
       setState('error');
-      setError(!sessionId ? 'The payment reference is missing.' : 'Switch to Live Data to confirm the payment.');
+      setError('The payment reference is missing.');
       return;
     }
     let cancelled = false;
@@ -62,7 +63,7 @@ function CheckoutResult() {
       if (!cancelled) await refreshSubscription();
     })();
     return () => { cancelled = true; };
-  }, [kind, sessionId, isLiveData, refreshSubscription]);
+  }, [kind, sessionId, refreshSubscription]);
 
   if (!state) return null;
   const clear = () => navigate('/billing', { replace: true });
@@ -131,11 +132,13 @@ function Row({ label, children }) {
 }
 
 export default function BillingPage() {
-  const { subscription, subscriptionLoading, isPaymentOverdue, paymentGrace, canChangePackage, isMockData, allowancePlan } = useApp();
+  const { subscription, subscriptionLoading, isPaymentOverdue, paymentGrace, canChangePackage, allowancePlan } = useApp();
   // '' | 'portal' | 'cancel' — kaunsa button Stripe khol raha hai
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const location = useLocation();
+  // Owner: pichli invoices (Stripe) — PDF + Stripe page
+  const inv = useInvoices(5);
 
   // Aam portal: card + invoices. { cancel: true } → Stripe ka cancel flow, phir /billing/success?change=cancelled
   const openPortal = async (body = {}, which = 'portal') => {
@@ -174,10 +177,6 @@ export default function BillingPage() {
       </p>
 
       <CheckoutResult />
-
-      {isMockData && (
-        <div className="bill-banner info"><CreditCard size={18} /><div><b>Mock Data</b><p>Switch to Live Data to see your real package and payments.</p></div></div>
-      )}
 
       {isPaymentOverdue && (() => {
         const m = overdueText(paymentGrace, plan.name || allowancePlan?.name);
@@ -278,6 +277,16 @@ export default function BillingPage() {
             <Link to="/pricing" className="btn btn-primary">See packages</Link>
           </div>
           {!canChangePackage && <p className="bill-foot">Only the account owner can choose a package.</p>}
+        </section>
+      )}
+
+      {canChangePackage && (inv.loading || inv.invoices.length > 0) && (
+        <section className="card bill-invoices">
+          <div className="bill-invoices-head">
+            <h3>Recent invoices</h3>
+            <Link to="/wallet/invoices">All invoices</Link>
+          </div>
+          {inv.loading ? <div className="bill-skel wal-skel" style={{ minHeight: 120 }} aria-busy="true" /> : <InvoiceTable invoices={inv.invoices} compact />}
         </section>
       )}
     </div>

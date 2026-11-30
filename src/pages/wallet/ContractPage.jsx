@@ -1,14 +1,16 @@
 import React, { useState, useMemo } from 'react';
-import { initialContracts } from '../../data/mockData';
 import { useApp } from '../../context/AppContext';
 import { Search, X, FileText, CheckCircle } from 'lucide-react';
 
+// Contracts ki API abhi nahi — khali list (page placeholder, backend aane par yahan data aayega)
+const NO_CONTRACTS = [];
+
 export default function ContractPage() {
-  const { agency, isLiveData } = useApp();
+  const { agency } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [viewingContract, setViewingContract] = useState(null);
 
-  const contractList = isLiveData ? [] : initialContracts;
+  const contractList = NO_CONTRACTS;
 
   const filteredContracts = useMemo(() => {
     if (!searchQuery.trim()) return contractList;
@@ -92,7 +94,7 @@ export default function ContractPage() {
             {filteredContracts.length === 0 ? (
               <tr>
                 <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: 'var(--cmp-text-muted)' }}>
-                  {isLiveData ? 'No live contracts found.' : 'No contracts matched your search.'}
+                  {searchQuery ? 'No contracts matched your search.' : 'No contracts yet.'}
                 </td>
               </tr>
             ) : (

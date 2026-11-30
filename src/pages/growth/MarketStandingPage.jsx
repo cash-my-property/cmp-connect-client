@@ -19,146 +19,14 @@ import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import OfferingTabs from '../../components/common/OfferingTabs';
 
-const MOCK_MARKET_DATA = {
-  stats: {
-    communities: 11,
-    liveProperties: 14,
-    enquiries30d: null,
-    strongest: {
-      community: 'Dubai Marina',
-      offering: 'SALE',
-      basis: 'listings',
-      listingRank: 1,
-      companies: 2
-    },
-    biggestGap: null
-  },
-  communities: [
-    {
-      community: 'Dubai Marina',
-      offering: 'SALE',
-      yourListings: 4,
-      companies: 2,
-      listingRank: 1,
-      topPercent: 50,
-      marketListings: 8,
-      yourEnquiries: null,
-      enquiryRank: null,
-      enquiriesPerListing: null,
-      marketDeals: null,
-      marketDealsValue: null,
-      change: null
-    },
-    {
-      community: 'Downtown Dubai',
-      offering: 'SALE',
-      yourListings: 3,
-      companies: 4,
-      listingRank: 2,
-      topPercent: 50,
-      marketListings: 12,
-      yourEnquiries: null,
-      enquiryRank: null,
-      enquiriesPerListing: null,
-      marketDeals: null,
-      marketDealsValue: null,
-      change: null
-    },
-    {
-      community: 'Palm Jumeirah',
-      offering: 'SALE',
-      yourListings: 2,
-      companies: 3,
-      listingRank: 2,
-      topPercent: 67,
-      marketListings: 6,
-      yourEnquiries: null,
-      enquiryRank: null,
-      enquiriesPerListing: null,
-      marketDeals: null,
-      marketDealsValue: null,
-      change: null
-    },
-    {
-      community: 'Dubai Hills Estate',
-      offering: 'RENT',
-      yourListings: 3,
-      companies: 5,
-      listingRank: 2,
-      topPercent: 40,
-      marketListings: 9,
-      yourEnquiries: null,
-      enquiryRank: null,
-      enquiriesPerListing: null,
-      marketDeals: null,
-      marketDealsValue: null,
-      change: null
-    },
-    {
-      community: 'Jumeirah Village Circle',
-      offering: 'RENT',
-      yourListings: 2,
-      companies: 6,
-      listingRank: 3,
-      topPercent: 50,
-      marketListings: 14,
-      yourEnquiries: null,
-      enquiryRank: null,
-      enquiriesPerListing: null,
-      marketDeals: null,
-      marketDealsValue: null,
-      change: null
-    }
-  ],
-  factors: [
-    {
-      id: 'quality',
-      label: 'Quality score 90+',
-      unit: '%',
-      you: 42,
-      topFive: 38,
-      best: 55,
-      why: 'Listings scoring above 90 bring up to twice the enquiries of those below.'
-    },
-    {
-      id: 'photos',
-      label: 'Ten or more photos',
-      unit: '%',
-      you: 78,
-      topFive: 72,
-      best: 85,
-      why: 'Buyers skip listings with few photos before they read a word.'
-    },
-    {
-      id: 'elite',
-      label: 'Listed under an Elite agent',
-      unit: '%',
-      you: null,
-      topFive: null,
-      best: null,
-      why: 'Elite agents reply faster, and their listings bring more enquiries.'
-    },
-    {
-      id: 'exposure',
-      label: 'Featured or Premium placement',
-      unit: '%',
-      you: null,
-      topFive: null,
-      best: null,
-      why: 'Premium listings bring many times the enquiries of a standard listing.'
-    }
-  ],
-  comparedWith: 'CMP Connect companies with live listings'
-};
-
 export default function MarketStandingPage() {
-  const { isLiveData, authToken } = useApp();
+  const { authToken } = useApp();
 
   const [offeringFilter, setOfferingFilter] = useState('all'); // 'all' | 'sale' | 'rent'
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  // Live mode starts empty (no demo flash); mock mode starts with the demo set
-  const [data, setData] = useState(() => (isLiveData ? null : MOCK_MARKET_DATA));
+  // Pehle response tak khali ("—"), demo number nahi
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -171,23 +39,6 @@ export default function MarketStandingPage() {
   }, [searchQuery]);
 
   const fetchMarketData = useCallback(async () => {
-    if (!isLiveData) {
-      let filtered = [...MOCK_MARKET_DATA.communities];
-      if (offeringFilter !== 'all') {
-        filtered = filtered.filter((c) => c.offering.toLowerCase() === offeringFilter);
-      }
-      if (debouncedSearch) {
-        filtered = filtered.filter((c) =>
-          c.community.toLowerCase().includes(debouncedSearch.toLowerCase())
-        );
-      }
-      setData({
-        ...MOCK_MARKET_DATA,
-        communities: filtered
-      });
-      return;
-    }
-
     try {
       setLoading(true);
       setError(null);
@@ -203,19 +54,14 @@ export default function MarketStandingPage() {
     } finally {
       setLoading(false);
     }
-  }, [isLiveData, authToken, offeringFilter, debouncedSearch]);
-
-  // Switching Live / Mock: never keep the other mode's numbers on screen
-  useEffect(() => {
-    setData(isLiveData ? null : MOCK_MARKET_DATA);
-  }, [isLiveData]);
+  }, [authToken, offeringFilter, debouncedSearch]);
 
   useEffect(() => {
     fetchMarketData();
   }, [fetchMarketData]);
 
-  // Live mode before the first response: show "—" instead of 0 / demo values
-  const isPending = isLiveData && !data;
+  // Pehle response se pehle "—" (0 nahi)
+  const isPending = !data;
   const stats = data?.stats || {};
   const communities = data?.communities || [];
   const factors = data?.factors || [];

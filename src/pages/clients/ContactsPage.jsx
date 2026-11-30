@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useDebounce } from '../../hooks';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -28,51 +28,11 @@ const mapLeadToContact = (lead) => ({
     : ''
 });
 
-const initialContacts = [
-  {
-    id: 'ct-1',
-    name: 'Rashid Al Nuaimi',
-    phone: '+971 50 491 8820',
-    email: 'rashid@nuaimi.ae',
-    source: 'Walk-in',
-    notes: 'Looking for 3BR penthouse or villa in Palm Jumeirah. Budget ~15M AED.',
-    agent: 'Layla Haddad',
-    addedDate: '16 Sep 2026'
-  },
-  {
-    id: 'ct-2',
-    name: 'Elena Rostova',
-    phone: '+971 52 331 9088',
-    email: 'elena@rostova.com',
-    source: 'Referral',
-    notes: 'Referred by Marcus. Relocating family to Dubai Hills Estate by November.',
-    agent: 'Emma Clarke',
-    addedDate: '14 Sep 2026'
-  },
-  {
-    id: 'ct-3',
-    name: 'Vikram Seth',
-    phone: '+971 55 881 2341',
-    email: 'vikram@sethgroup.com',
-    source: 'Office call',
-    notes: 'Commercial investor inquiring about full floors in Business Bay.',
-    agent: 'Karim Saleh',
-    addedDate: '12 Sep 2026'
-  }
-];
-
 export default function ContactsPage() {
-  const { isLiveData, authToken, account, can } = useApp();
+  const { authToken, account, can } = useApp();
   const canManage = can('leads.manage');
-  const [mockContacts, setMockContacts] = useState(initialContacts);
   const [liveContacts, setLiveContacts] = useState([]);
-  // Live mode mein kabhi mock rows nahi
-  const contacts = isLiveData ? liveContacts : mockContacts;
-  const setContacts = setMockContacts;
-
-  useEffect(() => {
-    if (!isLiveData) setMockContacts(initialContacts);
-  }, [isLiveData]);
+  const contacts = liveContacts;
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 300);
   const [selectedAgent, setSelectedAgent] = useState('All');
@@ -90,7 +50,6 @@ export default function ContactsPage() {
 
   // Live mode: backend se manual leads (walk-in / referral / office call)
   const loadContacts = useCallback(async () => {
-    if (!isLiveData) return;
     const reqId = ++requestIdRef.current;
     setLoading(true);
     setLoadError('');
@@ -112,7 +71,7 @@ export default function ContactsPage() {
     } finally {
       if (reqId === requestIdRef.current) setLoading(false);
     }
-  }, [isLiveData, authToken, debouncedSearch, selectedAgent]);
+  }, [authToken, debouncedSearch, selectedAgent]);
 
   useEffect(() => {
     loadContacts();
@@ -120,7 +79,6 @@ export default function ContactsPage() {
 
   // Live mode: agent dropdowns ke liye members (team.view nahi to filter hide)
   useEffect(() => {
-    if (!isLiveData) return;
     let cancelled = false;
     cmpConnectApi
       .listMembers({ status: 'ACTIVE', limit: 100 }, authToken)
@@ -135,14 +93,13 @@ export default function ContactsPage() {
     return () => {
       cancelled = true;
     };
-  }, [isLiveData, authToken]);
+  }, [authToken]);
 
   const [newLeadForm, setNewLeadForm] = useState({
     name: '',
     phone: '',
     email: '',
     source: 'Walk-in',
-    agent: 'Layla Haddad',
     agentId: '',
     notes: ''
   });
@@ -164,7 +121,6 @@ export default function ContactsPage() {
       phone: '',
       email: '',
       source: 'Walk-in',
-      agent: 'Layla Haddad',
       agentId: '',
       notes: ''
     });
@@ -173,8 +129,8 @@ export default function ContactsPage() {
     e.preventDefault();
     if (!newLeadForm.name.trim()) return;
 
-    // Live mode: backend createLead
-    if (isLiveData) {
+    // Backend createLead
+    {
       if (newLeadForm.name.trim().length < 2) {
         setModalError('Lead name must be at least 2 characters.');
         return;
@@ -207,41 +163,11 @@ export default function ContactsPage() {
       } finally {
         setSaving(false);
       }
-      return;
     }
-
-    const newContact = {
-      id: `ct-${Date.now()}`,
-      name: newLeadForm.name.trim(),
-      phone: newLeadForm.phone.trim() || '—',
-      email: newLeadForm.email.trim() || '—',
-      source: newLeadForm.source,
-      notes: newLeadForm.notes.trim() || 'No notes added.',
-      agent: newLeadForm.agent,
-      addedDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-    };
-
-    setContacts([newContact, ...contacts]);
-    setIsModalOpen(false);
-    resetForm();
-    showNotice(`Contact ${newContact.name} added successfully.`);
   };
 
-  const filteredContacts = useMemo(() => {
-    // Live mode: search/agent filter backend pe
-    if (isLiveData) return contacts;
-    return contacts.filter((c) => {
-      const matchesAgent = selectedAgent === 'All' || c.agent === selectedAgent;
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch =
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.phone.toLowerCase().includes(q) ||
-        c.email.toLowerCase().includes(q) ||
-        c.notes.toLowerCase().includes(q);
-      return matchesAgent && matchesSearch;
-    });
-  }, [isLiveData, contacts, selectedAgent, searchQuery]);
+  // Search/agent filter backend pe
+  const filteredContacts = contacts;
 
   return (
     <div>
@@ -316,7 +242,7 @@ export default function ContactsPage() {
         </div>
 
         {/* Agent filter: live mein member ids, permission nahi to hide */}
-        {!(isLiveData && membersFailed) && (
+        {!membersFailed && (
           <div style={{ width: '200px' }}>
             <select
               value={selectedAgent}
@@ -324,34 +250,25 @@ export default function ContactsPage() {
               style={{ height: '40px', width: '100%', fontSize: '13px' }}
             >
               <option value="All">Any agent</option>
-              {isLiveData ? (
-                members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName}
-                  </option>
-                ))
-              ) : (
-                <>
-                  <option value="Layla Haddad">Layla Haddad</option>
-                  <option value="Karim Saleh">Karim Saleh</option>
-                  <option value="Emma Clarke">Emma Clarke</option>
-                  <option value="Arjun Mehta">Arjun Mehta</option>
-                </>
-              )}
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.fullName}
+                </option>
+              ))}
             </select>
           </div>
         )}
       </div>
 
       {/* Content */}
-      {isLiveData && loadError ? (
+      {loadError ? (
         <div className="card" style={{ padding: '24px', textAlign: 'center' }}>
           <p className="muted" style={{ margin: '0 0 12px', fontSize: '14px' }}>{loadError}</p>
           <button type="button" className="btn btn-outline btn-sm" onClick={loadContacts}>
             Retry
           </button>
         </div>
-      ) : isLiveData && loading && liveContacts.length === 0 ? (
+      ) : loading && liveContacts.length === 0 ? (
         <p className="muted" style={{ fontSize: '14px' }}>Loading…</p>
       ) : filteredContacts.length === 0 ? (
         <div className="card" style={{ display: 'grid', placeItems: 'center', textAlign: 'center', padding: '56px 16px', gap: '14px' }}>
@@ -414,7 +331,7 @@ export default function ContactsPage() {
                   </td>
                   <td>
                     {/* Live: phone ho tabhi call/whatsapp */}
-                    {(!isLiveData || contact.rawPhone) && (
+                    {contact.rawPhone && (
                     <div className="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
                       <a href={`tel:${contact.phone}`} className="btn btn-outline btn-sm">
                         Call
@@ -487,7 +404,7 @@ export default function ContactsPage() {
 
               <div className="field-row">
                 <div>
-                  <label>Phone number{isLiveData ? ' *' : ''}</label>
+                  <label>Phone number *</label>
                   <input
                     placeholder="+971 50 000 0000"
                     value={newLeadForm.phone}
@@ -523,8 +440,8 @@ export default function ContactsPage() {
                 </div>
                 <div>
                   <label>Assigned agent</label>
-                  {isLiveData ? (
-                    // Live: member ids; empty = backend current user assign karega
+                  {/* Member ids; empty = backend current user assign karega */}
+                  {(
                     <select
                       value={newLeadForm.agentId}
                       onChange={(e) => setNewLeadForm({ ...newLeadForm, agentId: e.target.value })}
@@ -539,17 +456,6 @@ export default function ContactsPage() {
                           </option>
                         ))}
                     </select>
-                  ) : (
-                  <select
-                    value={newLeadForm.agent}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, agent: e.target.value })}
-                    style={{ width: '100%', height: '38px', fontSize: '13.5px' }}
-                  >
-                    <option value="Layla Haddad">Layla Haddad</option>
-                    <option value="Karim Saleh">Karim Saleh</option>
-                    <option value="Emma Clarke">Emma Clarke</option>
-                    <option value="Arjun Mehta">Arjun Mehta</option>
-                  </select>
                   )}
                 </div>
               </div>

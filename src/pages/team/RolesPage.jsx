@@ -13,90 +13,8 @@ import {
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 
-// Fallback initial groups mirroring server/src/utils/cmpConnectPermissions.js
-const defaultFallbackGroups = [
-  {
-    key: 'CONTRACTS',
-    label: 'Contracts & invoices',
-    permissions: [
-      { key: 'contracts.view', label: 'View contracts, payments and invoices' },
-      { key: 'contracts.manage', label: 'Manage contracts, payments and invoices' }
-    ]
-  },
-  {
-    key: 'PROPERTIES',
-    label: 'Properties',
-    permissions: [
-      { key: 'listings.view', label: 'View listings' },
-      { key: 'listings.create', label: 'Create new listing' },
-      { key: 'listings.update', label: 'Update listing details' },
-      { key: 'listings.delete', label: 'Delete listings' },
-      { key: 'listings.publish', label: 'Publish listings' },
-      { key: 'listings.unpublish', label: 'Unpublish listings' },
-      { key: 'listings.spotlight', label: 'Spotlight listings' },
-      { key: 'listings.auto_renew', label: 'Auto renew listings' },
-      { key: 'listings.archive', label: 'Archive listing' },
-      { key: 'listings.approve', label: 'Approve or refuse listing' },
-      { key: 'listings.upgrade_featured', label: 'Upgrade listing to Featured' },
-      { key: 'listings.upgrade_premium', label: 'Upgrade listing to Premium' },
-      { key: 'listings.downgrade', label: 'Downgrade listing' },
-      { key: 'listings.preview', label: 'Preview listing' },
-      { key: 'listings.claim_transaction', label: 'Claim transaction for a listing' }
-    ]
-  },
-  {
-    key: 'LEADS',
-    label: 'Leads',
-    permissions: [
-      { key: 'leads.view', label: 'View regular leads' },
-      { key: 'leads.manage', label: 'Create and update regular leads' },
-      { key: 'leads.delete', label: 'Delete regular leads' },
-      { key: 'leads.export_regular', label: 'Export regular leads' },
-      { key: 'leads.call_view', label: 'View call leads' },
-      { key: 'leads.whatsapp_view', label: 'View WhatsApp leads' },
-      { key: 'leads.seller_manage', label: 'Manage seller leads' },
-      { key: 'leads.export', label: 'Export leads' }
-    ]
-  },
-  {
-    key: 'CREDITS',
-    label: 'Credits',
-    permissions: [
-      { key: 'credits.calculator', label: 'Use credit calculator' },
-      { key: 'credits.give_teams', label: 'Give credits to teams' },
-      { key: 'credits.give_agents', label: 'Give credits to agents' },
-      { key: 'credits.return_request', label: 'Request credit return' },
-      { key: 'credits.history_view', label: 'View credit usage history' },
-      { key: 'credits.top_up', label: 'Top up credits' }
-    ]
-  },
-  {
-    key: 'TEAM',
-    label: 'Users & roles',
-    permissions: [
-      { key: 'team.view', label: 'View all users' },
-      { key: 'roles.view', label: 'View roles and permissions' },
-      { key: 'team.profile_view', label: "View individual user's profile" },
-      { key: 'team.profile_manage', label: "Manage individual user's profile" },
-      { key: 'team.create', label: 'Create new users' },
-      { key: 'roles.manage', label: 'Create and manage custom roles' },
-      { key: 'team.delete', label: 'Deactivate / Reactivate users' }
-    ]
-  }
-];
-
-const defaultFallbackRoles = [
-  { id: 'r-owner', key: 'OWNER', name: 'Owner', isSystem: true, editable: false, memberCount: 1, permissions: ['contracts.view', 'contracts.manage', 'listings.view', 'listings.create', 'listings.update', 'listings.delete', 'listings.publish', 'listings.unpublish', 'listings.spotlight', 'listings.auto_renew', 'listings.archive', 'listings.approve', 'listings.upgrade_featured', 'listings.upgrade_premium', 'listings.downgrade', 'listings.preview', 'listings.claim_transaction', 'leads.view', 'leads.manage', 'leads.delete', 'leads.export_regular', 'leads.call_view', 'leads.whatsapp_view', 'leads.seller_manage', 'leads.export', 'credits.calculator', 'credits.give_teams', 'credits.give_agents', 'credits.return_request', 'credits.history_view', 'credits.top_up', 'team.view', 'roles.view', 'team.profile_view', 'team.profile_manage', 'team.create', 'roles.manage', 'team.delete'] },
-  { id: 'r-dir', key: 'DIRECTOR', name: 'Director', isSystem: true, editable: false, memberCount: 0, permissions: ['contracts.view', 'contracts.manage', 'listings.view', 'listings.create', 'listings.update', 'listings.delete', 'listings.publish', 'listings.unpublish', 'listings.spotlight', 'listings.auto_renew', 'listings.archive', 'listings.approve', 'listings.upgrade_featured', 'listings.upgrade_premium', 'listings.downgrade', 'listings.preview', 'listings.claim_transaction', 'leads.view', 'leads.manage', 'leads.delete', 'leads.export_regular', 'leads.call_view', 'leads.whatsapp_view', 'leads.seller_manage', 'leads.export', 'credits.calculator', 'credits.give_teams', 'credits.give_agents', 'credits.return_request', 'credits.history_view', 'credits.top_up', 'team.view', 'roles.view', 'team.profile_view', 'team.profile_manage', 'team.create', 'roles.manage', 'team.delete'] },
-  { id: 'r-admin', key: 'OFFICE_ADMIN', name: 'Office admin', isSystem: true, editable: false, memberCount: 1, permissions: ['contracts.view', 'listings.view', 'listings.create', 'listings.update', 'listings.delete', 'listings.publish', 'listings.unpublish', 'listings.spotlight', 'listings.auto_renew', 'listings.archive', 'listings.approve', 'listings.upgrade_featured', 'listings.upgrade_premium', 'listings.downgrade', 'listings.preview', 'listings.claim_transaction', 'leads.view', 'leads.manage', 'leads.call_view', 'leads.whatsapp_view', 'leads.seller_manage', 'credits.calculator', 'credits.give_teams', 'credits.give_agents', 'credits.return_request', 'credits.history_view', 'credits.top_up', 'team.view', 'roles.view', 'team.profile_view', 'team.profile_manage', 'team.create', 'roles.manage', 'team.delete'] },
-  { id: 'r-coord', key: 'COORDINATOR', name: 'Coordinator', isSystem: true, editable: false, memberCount: 0, permissions: ['listings.view', 'listings.create', 'listings.update', 'listings.delete', 'listings.publish', 'listings.unpublish', 'listings.auto_renew', 'listings.archive', 'listings.approve', 'listings.preview', 'listings.claim_transaction', 'leads.view', 'leads.manage', 'leads.call_view', 'leads.whatsapp_view', 'credits.calculator', 'team.view', 'roles.view', 'team.profile_view', 'team.profile_manage', 'team.create', 'roles.manage', 'team.delete'] },
-  { id: 'r-agent', key: 'AGENT', name: 'Agent', isSystem: true, editable: false, memberCount: 3, permissions: ['listings.view', 'listings.create', 'listings.update', 'listings.preview', 'listings.claim_transaction', 'leads.view', 'leads.manage', 'leads.call_view', 'leads.whatsapp_view', 'roles.view', 'team.profile_view'] },
-  { id: 'r-acc', key: 'ACCOUNTS', name: 'Accounts', isSystem: true, editable: false, memberCount: 1, permissions: ['contracts.view', 'contracts.manage', 'listings.view', 'credits.calculator', 'credits.give_teams', 'credits.give_agents', 'credits.return_request', 'credits.history_view', 'credits.top_up', 'roles.view', 'team.profile_view'] },
-  { id: 'r-view', key: 'VIEWER', name: 'Viewer', isSystem: true, editable: false, memberCount: 0, permissions: ['roles.view', 'team.profile_view'] }
-];
-
 export default function RolesPage() {
-  const { account, authToken, can, dataMode, isMockData } = useApp();
+  const { account, authToken, can } = useApp();
 
   const [groups, setGroups] = useState([]);
   const [roles, setRoles] = useState([]);
@@ -108,16 +26,8 @@ export default function RolesPage() {
     setTimeout(() => setNotice(null), 4000);
   };
 
-  // Sync roles & groups based on dataMode
+  // Roles & groups API se
   useEffect(() => {
-    if (isMockData) {
-      setGroups(defaultFallbackGroups);
-      setRoles(defaultFallbackRoles);
-      setIsLoading(false);
-      return;
-    }
-
-    // Live Data Mode: API strictly called, no mock fallback
     if (!authToken) {
       setGroups([]);
       setRoles([]);
@@ -144,7 +54,7 @@ export default function RolesPage() {
       .finally(() => {
         setIsLoading(false);
       });
-  }, [authToken, isMockData]);
+  }, [authToken]);
 
   const userHasPerm = (permKey) => {
     if (account?.role?.key === 'OWNER') return true;
@@ -163,7 +73,7 @@ export default function RolesPage() {
   const [roleModalError, setRoleModalError] = useState(null);
 
   const fetchRolesData = async () => {
-    if (!authToken || isMockData) return;
+    if (!authToken) return;
     try {
       const res = await cmpConnectApi.listRoles(authToken);
       if (res?.data?.groups && res?.data?.roles) {

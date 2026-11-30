@@ -16,12 +16,12 @@ const DRAG_THRESHOLD = 5; // px of movement before a press counts as a drag
 const EDGE_GAP = 8; // keep this far from the window edges
 
 export default function AskCmpDrawer() {
-  const { isAssistantOpen, setIsAssistantOpen, account, isLiveData } = useApp();
+  const { isAssistantOpen, setIsAssistantOpen, account } = useApp();
   const [messages, setMessages] = useState([]);
   const [inputVal, setInputVal] = useState('');
 
   // Greeting follows the signed-in user (account loads after mount, so it is derived, not stored)
-  const firstName = (account?.fullName || account?.firstName || '').trim().split(' ')[0] || (isLiveData ? '' : 'Layla');
+  const firstName = (account?.fullName || account?.firstName || '').trim().split(' ')[0] || '';
   const greeting = {
     sender: 'cmp',
     text: `Salam${firstName ? ` ${firstName}` : ''}! I am your CMP Connect Assistant. How can I assist your agency today?`

@@ -9,11 +9,11 @@ import { overdueText } from '../../utils/billing';
 // tab laal "publishing paused". Har page ke upar, Billing ka rasta.
 // /billing par nahi — wahan apna banner + "Update card" hai.
 export default function PaymentOverdueBanner() {
-  const { isLiveData, isPaymentOverdue, paymentGrace, canChangePackage, subscription, allowancePlan } = useApp();
+  const { isPaymentOverdue, paymentGrace, canChangePackage, subscription, allowancePlan } = useApp();
   const { pathname } = useLocation();
   const [dismissed, setDismissed] = useState(false);
 
-  if (!isLiveData || !isPaymentOverdue || dismissed || pathname === '/billing') return null;
+  if (!isPaymentOverdue || dismissed || pathname === '/billing') return null;
 
   const msg = overdueText(paymentGrace, subscription?.plan?.name || allowancePlan?.name);
 

@@ -89,7 +89,7 @@ function getDeskStatusMeta(deskStatus, fallbackStatus) {
 }
 
 export default function LiveDeskPage() {
-  const { rtoLots, isLiveData, authToken } = useApp();
+  const { authToken } = useApp();
   const token = authToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('cmp_connect_auth_token') : null);
   const [deskStats, setDeskStats] = useState(null);
   const [liveLots, setLiveLots] = useState([]);
@@ -107,7 +107,6 @@ export default function LiveDeskPage() {
   }, []);
 
   const fetchDesk = useCallback(async (silent = false) => {
-    if (!isLiveData) return;
     if (!silent) setLoading(true);
     try {
       const res = await cmpConnectApi.getRtoDesk(token);
@@ -158,53 +157,34 @@ export default function LiveDeskPage() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [isLiveData, token]);
+  }, [token]);
 
   // Initial fetch + 30-second auto-reload as specified in Section 13.4
   useEffect(() => {
-    if (isLiveData) {
-      fetchDesk(false);
-      const pollInterval = setInterval(() => {
-        fetchDesk(true);
-      }, 30000);
-      return () => clearInterval(pollInterval);
-    } else if (rtoLots.length > 0 && !selectedLotId) {
-      setSelectedLotId(rtoLots[0].id);
-    }
-  }, [isLiveData, fetchDesk, rtoLots, selectedLotId]);
+    fetchDesk(false);
+    const pollInterval = setInterval(() => {
+      fetchDesk(true);
+    }, 30000);
+    return () => clearInterval(pollInterval);
+  }, [fetchDesk]);
 
-  const lots = isLiveData
-    ? liveLots
-    : rtoLots.map((l) => {
-        const meta = getDeskStatusMeta(l.deskStatus, l.status);
-        return {
-          ...l,
-          propertyId: l.id,
-          rtoRef: l.id,
-          status: meta.label,
-          statusColor: meta.color,
-          startingPrice: l.openingOffer || l.reservePrice || 2000000,
-          approvedBuyers: l.biddersCount || 0,
-          buyersWaitingForCmp: 0,
-          clockExtendedCount: l.clockExtendedCount || 0
-        };
-      });
+  const lots = liveLots;
 
   const selectedLot = lots.find((l) => l.id === selectedLotId) || lots[0] || null;
 
   // Fetch offer history for selected row & refresh every 30s alongside desk
   const fetchSelectedBids = useCallback(async (propId) => {
-    if (!isLiveData || !propId) return;
+    if (!propId) return;
     try {
       const res = await cmpConnectApi.getRtoPropertyBids(propId, token);
       setSelectedLiveBids(res?.data || res);
     } catch {
       // Keep previous bids on error
     }
-  }, [isLiveData, token]);
+  }, [token]);
 
   useEffect(() => {
-    if (!isLiveData || !selectedLot?.id) {
+    if (!selectedLot?.id) {
       setSelectedLiveBids(null);
       return;
     }
@@ -213,46 +193,30 @@ export default function LiveDeskPage() {
       fetchSelectedBids(selectedLot.id);
     }, 30000);
     return () => clearInterval(bidsTimer);
-  }, [isLiveData, selectedLot?.id, fetchSelectedBids]);
+  }, [selectedLot?.id, fetchSelectedBids]);
 
-  const selectedOffersHistory = isLiveData
-    ? (selectedLiveBids?.offers || []).map((o, i) => ({
-        buyer: o.buyer || `Buyer ${i + 1}`,
-        amount: o.amount || 0,
-        time: o.at
-          ? new Date(o.at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-          : ''
-      }))
-    : selectedLot?.history || [];
+  const selectedOffersHistory = (selectedLiveBids?.offers || []).map((o, i) => ({
+    buyer: o.buyer || `Buyer ${i + 1}`,
+    amount: o.amount || 0,
+    time: o.at
+      ? new Date(o.at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+      : ''
+  }));
 
   // Derived stats for the 4 stat tiles (Section 13.4)
-  const takingOffersCount = isLiveData
-    ? deskStats?.takingOffers ?? lots.filter((l) => l.deskStatus === 'LIVE' || l.deskStatus === 'ENDING').length
-    : lots.filter((l) => l.status === 'Offers open' || l.status === 'Closing now' || l.status === 'Live').length;
+  const takingOffersCount = deskStats?.takingOffers ?? lots.filter((l) => l.deskStatus === 'LIVE' || l.deskStatus === 'ENDING').length;
 
-  const onDeskTotal = isLiveData
-    ? deskStats?.onDesk ?? lots.length
-    : lots.length;
+  const onDeskTotal = deskStats?.onDesk ?? lots.length;
 
-  const offersPlacedCount = isLiveData
-    ? deskStats?.offersPlaced ?? lots.reduce((acc, curr) => acc + (curr.offersCount || 0), 0)
-    : lots.reduce((acc, curr) => acc + (curr.offersCount || 0), 0);
+  const offersPlacedCount = deskStats?.offersPlaced ?? lots.reduce((acc, curr) => acc + (curr.offersCount || 0), 0);
 
-  const withOffersCount = isLiveData
-    ? deskStats?.withOffers ?? lots.filter((l) => (l.deskStatus === 'LIVE' || l.deskStatus === 'ENDING') && (l.offersCount || 0) > 0).length
-    : lots.filter((l) => (l.offersCount || 0) > 0).length;
+  const withOffersCount = deskStats?.withOffers ?? lots.filter((l) => (l.deskStatus === 'LIVE' || l.deskStatus === 'ENDING') && (l.offersCount || 0) > 0).length;
 
-  const buyersWaitingForCmpCount = isLiveData
-    ? deskStats?.buyersWaitingForCmp ?? 0
-    : 2;
+  const buyersWaitingForCmpCount = deskStats?.buyersWaitingForCmp ?? 0;
 
-  const approvedBuyersTotal = isLiveData
-    ? deskStats?.approvedBuyers ?? 0
-    : lots.reduce((acc, curr) => acc + (curr.approvedBuyers || 0), 0);
+  const approvedBuyersTotal = deskStats?.approvedBuyers ?? 0;
 
-  const selectedRegisteredBuyers = isLiveData
-    ? selectedLot?.approvedBuyers ?? selectedLiveBids?.bidders?.length ?? 0
-    : selectedLot?.approvedBuyers || 0;
+  const selectedRegisteredBuyers = selectedLot?.approvedBuyers ?? selectedLiveBids?.bidders?.length ?? 0;
 
   return (
     <div>
@@ -277,20 +241,18 @@ export default function LiveDeskPage() {
         </div>
 
         <div className="row" style={{ gap: '8px' }}>
-          {isLiveData && (
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => {
-                fetchDesk(false);
-                if (selectedLot?.id) fetchSelectedBids(selectedLot.id);
-              }}
-              disabled={loading}
-            >
-              <RefreshCw size={14} />
-              <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              fetchDesk(false);
+              if (selectedLot?.id) fetchSelectedBids(selectedLot.id);
+            }}
+            disabled={loading}
+          >
+            <RefreshCw size={14} />
+            <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
           {/* "Enter a property" lives once, in the Real-Time Offer header bar (HubBar) */}
         </div>
       </div>
@@ -375,16 +337,14 @@ export default function LiveDeskPage() {
                       No active Real-Time Offers on the desk
                     </p>
                     <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-                      {isLiveData
-                        ? 'Approved and scheduled Real Time Offer properties will appear here automatically.'
-                        : 'Properties will appear here once entered.'}
+                      Approved and scheduled Real Time Offer properties will appear here automatically.
                     </p>
                   </td>
                 </tr>
               ) : (
                 lots.map((lot) => {
                   const isSelected = lot.id === selectedLot?.id;
-                  const clockDisplay = isLiveData ? formatDeskClock(lot, nowMs) : lot.clock;
+                  const clockDisplay = formatDeskClock(lot, nowMs);
                   return (
                     <tr
                       key={lot.id}
@@ -458,7 +418,7 @@ export default function LiveDeskPage() {
           <aside className="card" style={{ padding: '48px 20px', textAlign: 'center' }}>
             <p className="muted" style={{ margin: 0, fontWeight: 600, fontSize: '14px' }}>No property selected</p>
             <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-              {isLiveData ? 'Approved Real Time Offer properties will appear here.' : 'Select a property from the table.'}
+              Approved Real Time Offer properties will appear here.
             </p>
           </aside>
         ) : (
@@ -528,7 +488,7 @@ export default function LiveDeskPage() {
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <dt className="muted">Clock</dt>
                 <dd style={{ margin: 0, fontWeight: 700, color: 'var(--cmp-brand)' }}>
-                  {isLiveData ? formatDeskClock(selectedLot, nowMs) : selectedLot.clock}
+                  {formatDeskClock(selectedLot, nowMs)}
                 </dd>
               </div>
             </dl>

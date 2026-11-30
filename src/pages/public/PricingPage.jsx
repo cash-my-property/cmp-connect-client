@@ -112,7 +112,7 @@ function PlanCard({ plan, cta, relation, startsAt, busy, disabled, onAction }) {
 
 export default function PricingPage() {
   const {
-    isAuthenticated, canChangePackage, isMockData,
+    isAuthenticated, canChangePackage,
     subscription, subscriptionLoading, isPaymentOverdue, paymentGrace, refreshSubscription
   } = useApp();
   const cta = !isAuthenticated ? 'signup' : (canChangePackage ? 'owner' : null);
@@ -163,10 +163,6 @@ export default function PricingPage() {
 
   const onAction = async (plan, relation) => {
     setActionError('');
-    if (isMockData) {
-      setActionError('Payments work in Live Data mode. Switch to Live Data to choose a package.');
-      return;
-    }
     setBusyKey(plan.key);
     try {
       // Chalu plan par checkout 409 deta hai — badalna Stripe portal se

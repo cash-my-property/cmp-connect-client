@@ -76,7 +76,7 @@ import DeveloperTeamPage from '../pages/developer/DeveloperTeamPage';
 import DeveloperProfilePage from '../pages/developer/DeveloperProfilePage';
 
 function ProtectedLayout() {
-  const { isAuthenticated, account, mustChangePassword, isAuthLoading, isMockData } = useApp();
+  const { account, mustChangePassword, isAuthLoading } = useApp();
   const location = useLocation();
 
   if (isAuthLoading) {
@@ -87,7 +87,7 @@ function ProtectedLayout() {
     );
   }
 
-  if (!account && !isMockData) {
+  if (!account) {
     return <Navigate to="/cmp-connect/login" state={{ from: location }} replace />;
   }
 
@@ -99,11 +99,7 @@ function ProtectedLayout() {
 }
 
 function PermissionGuard({ required, requiredAny, redirectTo = '/' }) {
-  const { can, hasAny, isMockData } = useApp();
-
-  if (isMockData) {
-    return <Outlet />;
-  }
+  const { can, hasAny } = useApp();
 
   let hasAccess = true;
   if (requiredAny) {
@@ -120,11 +116,7 @@ function PermissionGuard({ required, requiredAny, redirectTo = '/' }) {
 }
 
 function AgencyOnlyGuard({ redirectTo = '/' }) {
-  const { account, isMockData } = useApp();
-
-  if (isMockData) {
-    return <Outlet />;
-  }
+  const { account } = useApp();
 
   // Real Time Offer is exclusively available to AGENCY accounts (developers get 403 / redirect)
   if (account && account.accountType && account.accountType !== 'AGENCY') {

@@ -17,7 +17,7 @@ const POSITION_MAP = {
 };
 
 export default function BrandKitPage() {
-  const { agency, isLiveData, authToken, can } = useApp();
+  const { agency, authToken, can } = useApp();
 
   const [watermarkEnabled, setWatermarkEnabled] = useState(true);
   const [watermarkType, setWatermarkType] = useState('IMAGE'); // 'IMAGE' | 'TEXT'
@@ -35,11 +35,11 @@ export default function BrandKitPage() {
   const [saved, setSaved] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
-  const canEdit = isLiveData ? can('company.watermark') : true;
+  const canEdit = can('company.watermark');
 
   // Load Brand Kit from API
   useEffect(() => {
-    if (isLiveData && authToken) {
+    if (authToken) {
       setIsLoading(true);
       cmpConnectApi.getBrandKit(authToken)
         .then((res) => {
@@ -63,7 +63,7 @@ export default function BrandKitPage() {
           setIsLoading(false);
         });
     }
-  }, [isLiveData, authToken, agency]);
+  }, [authToken, agency]);
 
   // Handle Logo Upload to Cloudinary
   const handleImageUpload = async (e) => {
@@ -117,11 +117,7 @@ export default function BrandKitPage() {
   const handleSave = async () => {
     if (!canEdit) return;
 
-    if (!isLiveData || !authToken) {
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2500);
-      return;
-    }
+    if (!authToken) return;
 
     setIsSaving(true);
     setErrorMsg(null);

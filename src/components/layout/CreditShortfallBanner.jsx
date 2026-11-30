@@ -1,0 +1,36 @@
+import React from 'react';
+import { NavLink } from 'react-router-dom';
+import { Coins, X } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+
+// Publish par 402 INSUFFICIENT_CREDITS → wallet mein itne credits nahi.
+// Page apna error dikhata hai; ye upar batata hai kitne chahiye / kitne hain, aur Billing ka rasta.
+export default function CreditShortfallBanner() {
+  const { creditShortfall, clearCreditShortfall, canChangePackage } = useApp();
+  if (!creditShortfall) return null;
+
+  const { needed, balance, location } = creditShortfall;
+  const text = needed != null && balance != null
+    ? `${location ? `Publishing in ${location}` : 'This listing'} needs ${needed.toLocaleString('en-US')} credits and your wallet has ${balance.toLocaleString('en-US')}.`
+    : (creditShortfall.message || 'Your wallet does not have enough credits to publish this listing.');
+
+  return (
+    <div className="brn-compliance-banner pay-overdue-banner warning" role="alert">
+      <div className="pay-overdue-text">
+        <Coins size={15} aria-hidden="true" />
+        <span className="pay-overdue-title">Not enough credits:</span>
+        <span className="pay-overdue-msg">
+          {text} {canChangePackage ? 'Upgrade the package to get more credits.' : 'Ask the account owner to upgrade the package.'}
+        </span>
+      </div>
+      <div className="pay-overdue-actions">
+        <NavLink to={canChangePackage ? '/pricing' : '/wallet'} onClick={clearCreditShortfall}>
+          {canChangePackage ? 'Upgrade package' : 'View wallet'}
+        </NavLink>
+        <button type="button" onClick={clearCreditShortfall} aria-label="Dismiss">
+          <X size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}

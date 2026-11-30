@@ -119,7 +119,7 @@ export function NotConnected({ what = 'This page' }) {
       </span>
       <h2 style={{ fontSize: 17, margin: '0 0 6px' }}>Not connected yet</h2>
       <p className="muted" style={{ margin: '0 auto', fontSize: 14, maxWidth: 520 }}>
-        {what} will show your real data as soon as the developer workspace is connected to the server. Switch to Mock Data to see how it works.
+        {what} will show your real data as soon as the developer workspace is connected to the server.
       </p>
     </section>
   );

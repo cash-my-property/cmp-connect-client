@@ -9,8 +9,8 @@ export default function OnboardingSigninPage() {
   const location = useLocation();
   const { login } = useApp();
 
-  const [email, setEmail] = useState('layla@cmpprime.ae');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);

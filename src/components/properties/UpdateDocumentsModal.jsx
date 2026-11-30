@@ -7,7 +7,6 @@ export default function UpdateDocumentsModal({
   onClose,
   property,
   onSave,
-  isLiveData,
   authToken
 }) {
   const fileInputRef = useRef(null);
@@ -54,30 +53,28 @@ export default function UpdateDocumentsModal({
     try {
       let uploadedDoc = null;
 
-      if (isLiveData) {
-        // Upload file to Cloudinary if user picked a new file
-        if (formAFile) {
-          const sigRes = await cmpConnectApi.getListingUploadSignature(property.id, authToken);
-          const sig = sigRes?.data?.docs || sigRes?.data?.documents || sigRes?.data;
-          if (!sig) {
-            throw new Error('Could not obtain document upload credentials.');
-          }
-          uploadedDoc = await cmpConnectApi.uploadListingFileToCloudinary(formAFile, sig);
+      // Upload file to Cloudinary if user picked a new file
+      if (formAFile) {
+        const sigRes = await cmpConnectApi.getListingUploadSignature(property.id, authToken);
+        const sig = sigRes?.data?.docs || sigRes?.data?.documents || sigRes?.data;
+        if (!sig) {
+          throw new Error('Could not obtain document upload credentials.');
         }
-
-        // Call PATCH /listings/:id
-        const patchPayload = {
-          permitNumber: permitNumber.trim() || null
-        };
-
-        if (uploadedDoc) {
-          patchPayload.documents = {
-            contractA: uploadedDoc
-          };
-        }
-
-        await cmpConnectApi.updateListing(property.id, patchPayload, authToken);
+        uploadedDoc = await cmpConnectApi.uploadListingFileToCloudinary(formAFile, sig);
       }
+
+      // Call PATCH /listings/:id
+      const patchPayload = {
+        permitNumber: permitNumber.trim() || null
+      };
+
+      if (uploadedDoc) {
+        patchPayload.documents = {
+          contractA: uploadedDoc
+        };
+      }
+
+      await cmpConnectApi.updateListing(property.id, patchPayload, authToken);
 
       // Notify parent to update local state / UI
       if (onSave) {

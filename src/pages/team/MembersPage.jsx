@@ -70,135 +70,13 @@ const toTitleCase = (str) => {
     .join(' ');
 };
 
-const mockFallbackRoles = [
-  { id: 'r-owner', key: 'OWNER', name: 'Owner' },
-  { id: 'r-dir', key: 'DIRECTOR', name: 'Director' },
-  { id: 'r-admin', key: 'OFFICE_ADMIN', name: 'Office admin' },
-  { id: 'r-coord', key: 'COORDINATOR', name: 'Coordinator' },
-  { id: 'r-agent', key: 'AGENT', name: 'Agent' },
-  { id: 'r-acc', key: 'ACCOUNTS', name: 'Accounts' },
-  { id: 'r-view', key: 'VIEWER', name: 'Viewer' }
-];
-
-const initialMockMembers = [
-  {
-    id: 'm-mock-1',
-    code: 'CCU-RCGBM1PW',
-    firstName: 'Hassan',
-    lastName: 'Ali',
-    fullName: 'Hassan Ali',
-    email: 'ihasanalyy@gmail.com',
-    mobile: '+971501234567',
-    role: { id: 'r-owner', key: 'OWNER', name: 'Owner' },
-    isOwner: true,
-    isSelf: true,
-    status: 'ACTIVE',
-    verificationStatus: 'VERIFIED',
-    compliance: { brn: '58210', brnExpiry: '2027-10-30T00:00:00.000Z' },
-    invite: null,
-    lastLoginAt: '2026-10-13T10:56:49.163Z',
-    createdAt: '2026-10-13T10:52:50.480Z'
-  },
-  {
-    id: 'm-mock-2',
-    code: 'CCU-TAL6XR2E',
-    firstName: 'Karim',
-    lastName: 'Saleh',
-    fullName: 'Karim Saleh',
-    email: 'karim@cmpprime.ae',
-    mobile: '+971504479901',
-    role: { id: 'r-agent', key: 'AGENT', name: 'Agent' },
-    isOwner: false,
-    isSelf: false,
-    status: 'ACTIVE',
-    verificationStatus: 'VERIFIED',
-    compliance: { brn: '49120', brnExpiry: '2027-04-15T00:00:00.000Z' },
-    invite: null,
-    lastLoginAt: '2026-10-12T14:20:10.000Z',
-    createdAt: '2026-10-10T08:15:00.000Z'
-  },
-  {
-    id: 'm-mock-3',
-    code: 'CCU-EC88912',
-    firstName: 'Emma',
-    lastName: 'Clarke',
-    fullName: 'Emma Clarke',
-    email: 'emma@cmpprime.ae',
-    mobile: '+971521292303',
-    role: { id: 'r-agent', key: 'AGENT', name: 'Agent' },
-    isOwner: false,
-    isSelf: false,
-    status: 'ACTIVE',
-    verificationStatus: 'PENDING',
-    compliance: { brn: '20182', brnExpiry: '2026-12-01T00:00:00.000Z' },
-    invite: null,
-    lastLoginAt: '2026-10-11T09:10:00.000Z',
-    createdAt: '2026-10-09T11:00:00.000Z'
-  },
-  {
-    id: 'm-mock-4',
-    code: 'CCU-AM33190',
-    firstName: 'Arjun',
-    lastName: 'Mehta',
-    fullName: 'Arjun Mehta',
-    email: 'arjun@cmpprime.ae',
-    mobile: '+971563302288',
-    role: { id: 'r-dir', key: 'DIRECTOR', name: 'Director' },
-    isOwner: false,
-    isSelf: false,
-    status: 'ACTIVE',
-    verificationStatus: 'VERIFIED',
-    compliance: { brn: '31902', brnExpiry: '2027-08-20T00:00:00.000Z' },
-    invite: null,
-    lastLoginAt: '2026-10-14T08:00:00.000Z',
-    createdAt: '2026-10-01T10:00:00.000Z'
-  },
-  {
-    id: 'm-mock-5',
-    code: 'CCU-SM99182',
-    firstName: 'Sara',
-    lastName: 'Al Mansoori',
-    fullName: 'Sara Al Mansoori',
-    email: 'sara@cmpprime.ae',
-    mobile: '+971559814422',
-    role: { id: 'r-coord', key: 'COORDINATOR', name: 'Coordinator' },
-    isOwner: false,
-    isSelf: false,
-    status: 'INVITED',
-    verificationStatus: 'NOT_REQUIRED',
-    compliance: { brn: null, brnExpiry: null },
-    invite: { expiresAt: '2026-10-21T10:00:00.000Z' },
-    lastLoginAt: null,
-    createdAt: '2026-10-14T09:00:00.000Z'
-  },
-  {
-    id: 'm-mock-6',
-    code: 'CCU-DM44910',
-    firstName: 'David',
-    lastName: 'Miller',
-    fullName: 'David Miller',
-    email: 'david@cmpprime.ae',
-    mobile: '+971503341199',
-    role: { id: 'r-admin', key: 'OFFICE_ADMIN', name: 'Office admin' },
-    isOwner: false,
-    isSelf: false,
-    status: 'INACTIVE',
-    verificationStatus: 'NOT_REQUIRED',
-    compliance: { brn: null, brnExpiry: null },
-    invite: null,
-    lastLoginAt: '2026-09-20T12:00:00.000Z',
-    createdAt: '2026-08-15T09:00:00.000Z'
-  }
-];
-
 export default function MembersPage() {
-  const { account, authToken, can, dataMode, isMockData } = useApp();
+  const { account, authToken, can } = useApp();
   const location = useLocation();
   const isRtoContext = location.pathname.startsWith('/rto');
   const membersBasePath = isRtoContext ? '/rto/members' : '/members';
   const isAgency = account?.accountType !== 'DEVELOPER';
 
-  const [mockMembers, setMockMembers] = useState(initialMockMembers);
   const [members, setMembers] = useState([]);
   const [counts, setCounts] = useState({ all: 0, ACTIVE: 0, INVITED: 0, INACTIVE: 0 });
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, pages: 1 });
@@ -373,11 +251,6 @@ export default function MembersPage() {
 
   // Load Roles for filter and modal
   useEffect(() => {
-    if (isMockData) {
-      setAvailableRoles(mockFallbackRoles);
-      return;
-    }
-
     if (!authToken) {
       setAvailableRoles([]);
       return;
@@ -393,42 +266,10 @@ export default function MembersPage() {
         console.warn('[MembersPage] Could not fetch roles list:', err.message);
         setAvailableRoles([]);
       });
-  }, [authToken, isMockData]);
+  }, [authToken]);
 
-  // Fetch / Sync Members List based on dataMode
+  // Members list API se
   const fetchMembers = () => {
-    if (isMockData) {
-      setIsLoading(true);
-      let filtered = [...mockMembers];
-      if (debouncedSearch) {
-        const q = debouncedSearch.toLowerCase();
-        filtered = filtered.filter(
-          (m) =>
-            (m.fullName || '').toLowerCase().includes(q) ||
-            (m.email || '').toLowerCase().includes(q) ||
-            (m.mobile || '').toLowerCase().includes(q) ||
-            (m.code || '').toLowerCase().includes(q)
-        );
-      }
-      if (roleFilter) {
-        filtered = filtered.filter((m) => m.role?.id === roleFilter || m.role?.key === roleFilter);
-      }
-      if (statusFilter !== 'all') {
-        filtered = filtered.filter((m) => m.status === statusFilter);
-      }
-      setMembers(filtered);
-      setCounts({
-        all: mockMembers.length,
-        ACTIVE: mockMembers.filter((m) => m.status === 'ACTIVE').length,
-        INVITED: mockMembers.filter((m) => m.status === 'INVITED').length,
-        INACTIVE: mockMembers.filter((m) => m.status === 'INACTIVE').length
-      });
-      setPagination({ page: 1, limit: 20, total: filtered.length, pages: 1 });
-      setIsLoading(false);
-      return;
-    }
-
-    // Live Data Mode: APIs strictly called, no mock fallback
     if (!authToken) {
       setMembers([]);
       setCounts({ all: 0, ACTIVE: 0, INVITED: 0, INACTIVE: 0 });
@@ -469,7 +310,7 @@ export default function MembersPage() {
 
   useEffect(() => {
     fetchMembers();
-  }, [authToken, isMockData, mockMembers, debouncedSearch, roleFilter, statusFilter, pagination.page]);
+  }, [authToken, debouncedSearch, roleFilter, statusFilter, pagination.page]);
 
   // 1. Debounced BRN existence check against DLD broker list onchange (~400ms)
   useEffect(() => {
@@ -496,57 +337,6 @@ export default function MembersPage() {
     setBrnCheckState((prev) => ({ ...prev, checking: true, error: null }));
 
     const timer = setTimeout(async () => {
-      if (isMockData) {
-        const isDemoBlocked = cleanBrn === '999999';
-        if (isDemoBlocked) {
-          setBrnCheckState({
-            checking: false,
-            checked: true,
-            allowed: false,
-            message: 'This broker is registered under another office (ORN: 90996) and cannot be invited.',
-            whitelisted: true,
-            isNew: false,
-            inUse: false,
-            inUseBy: null,
-            broker: { officeName: 'Other Real Estate LLC', orn: '90996' },
-            ornMatch: false,
-            error: null
-          });
-        } else {
-          setBrnCheckState({
-            checking: false,
-            checked: true,
-            allowed: true,
-            message: null,
-            whitelisted: true,
-            isNew: false,
-            inUse: false,
-            inUseBy: null,
-            broker: {
-              name: 'Bilal Ansari',
-              officeName: 'CMP Prime Real Estate',
-              orn: 'ORN-28841',
-              cardExpiryDate: '2027-10-30T00:00:00.000Z',
-              cardExpired: false,
-              firstName: 'Bilal',
-              lastName: 'Ansari',
-              email: 'bilal.ansari@cmpprime.ae',
-              phone: '+971501239999'
-            },
-            ornMatch: true,
-            error: null
-          });
-          setInviteForm((prev) => ({
-            ...prev,
-            firstName: prev.firstName || 'Bilal',
-            lastName: prev.lastName || 'Ansari',
-            email: prev.email || 'bilal.ansari@cmpprime.ae',
-            mobile: prev.mobile || '+971501239999'
-          }));
-        }
-        return;
-      }
-
       try {
         const res = await cmpConnectApi.checkTeamExistence({ brn: cleanBrn }, authToken);
         const data = res?.data?.brn || res?.data;
@@ -645,7 +435,7 @@ export default function MembersPage() {
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [inviteForm.brn, isInviteModalOpen, isAgency, authToken, isMockData]);
+  }, [inviteForm.brn, isInviteModalOpen, isAgency, authToken]);
 
   // 2. Debounced Email existence check (~400ms)
   useEffect(() => {
@@ -669,20 +459,6 @@ export default function MembersPage() {
     setEmailCheckState((prev) => ({ ...prev, checking: true, resent: false }));
 
     const timer = setTimeout(async () => {
-      if (isMockData) {
-        setEmailCheckState({
-          checking: false,
-          checked: true,
-          available: true,
-          reason: null,
-          message: null,
-          memberId: null,
-          resending: false,
-          resent: false
-        });
-        return;
-      }
-
       try {
         const res = await cmpConnectApi.checkTeamExistence({ email: cleanEmail }, authToken);
         const data = res?.data?.email;
@@ -716,7 +492,7 @@ export default function MembersPage() {
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [inviteForm.email, isInviteModalOpen, authToken, isMockData]);
+  }, [inviteForm.email, isInviteModalOpen, authToken]);
 
   // 3. Debounced Mobile existence check (~400ms)
   useEffect(() => {
@@ -738,18 +514,6 @@ export default function MembersPage() {
     setMobileCheckState((prev) => ({ ...prev, checking: true }));
 
     const timer = setTimeout(async () => {
-      if (isMockData) {
-        setMobileCheckState({
-          checking: false,
-          checked: true,
-          available: true,
-          reason: null,
-          message: null,
-          memberId: null
-        });
-        return;
-      }
-
       try {
         const res = await cmpConnectApi.checkTeamExistence({ mobile: cleanMobile }, authToken);
         const data = res?.data?.mobile;
@@ -779,7 +543,7 @@ export default function MembersPage() {
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [inviteForm.mobile, isInviteModalOpen, authToken, isMockData]);
+  }, [inviteForm.mobile, isInviteModalOpen, authToken]);
 
   // Handle Invite Submission
   const handleInviteSubmit = async (e) => {
@@ -808,32 +572,6 @@ export default function MembersPage() {
 
     if (mobileCheckState.checked && !mobileCheckState.available) {
       setInviteError(mobileCheckState.message || 'This phone number is already registered.');
-      return;
-    }
-
-    if (isMockData) {
-      const foundRole = availableRoles.find((r) => r.id === inviteForm.roleId || r.key === inviteForm.roleId) || { name: 'Agent' };
-      const newMember = {
-        id: 'm-mock-' + Date.now(),
-        code: 'CCU-' + Math.random().toString(36).substring(2, 10).toUpperCase(),
-        firstName: inviteForm.firstName.trim(),
-        lastName: inviteForm.lastName.trim(),
-        fullName: `${inviteForm.firstName.trim()} ${inviteForm.lastName.trim()}`.trim(),
-        email: inviteForm.email.trim(),
-        mobile: inviteForm.mobile.trim(),
-        role: foundRole,
-        isOwner: false,
-        isSelf: false,
-        status: 'INVITED',
-        verificationStatus: isAgency && inviteForm.brn ? 'VERIFIED' : 'NOT_REQUIRED',
-        compliance: { brn: inviteForm.brn?.trim() || null },
-        invite: { expiresAt: new Date(Date.now() + 7 * 86400000).toISOString() },
-        createdAt: new Date().toISOString()
-      };
-      setMockMembers((prev) => [newMember, ...prev]);
-      setIsInviteModalOpen(false);
-      setInviteForm({ firstName: '', lastName: '', email: '', mobile: '', roleId: '', brn: '' });
-      showNotice(`Invite sent successfully to ${inviteForm.email}.`);
       return;
     }
 
@@ -907,10 +645,6 @@ export default function MembersPage() {
   // Handle Resend Invite
   const handleResendInvite = async (member) => {
     setActiveActionMenuId(null);
-    if (isMockData) {
-      showNotice(`Invite resent to ${member.email}.`);
-      return;
-    }
     try {
       await cmpConnectApi.resendInvite(member.id, authToken);
       showNotice(`Invite resent to ${member.email}.`);
@@ -931,16 +665,6 @@ export default function MembersPage() {
     e.preventDefault();
     if (!activeMemberForRole || !selectedNewRoleId) return;
 
-    if (isMockData) {
-      const foundRole = availableRoles.find((r) => r.id === selectedNewRoleId || r.key === selectedNewRoleId);
-      setMockMembers((prev) =>
-        prev.map((m) => (m.id === activeMemberForRole.id ? { ...m, role: foundRole || m.role } : m))
-      );
-      setIsChangeRoleModalOpen(false);
-      showNotice(`Role updated for ${activeMemberForRole.fullName || activeMemberForRole.name}.`);
-      return;
-    }
-
     try {
       const res = await cmpConnectApi.changeMemberRole(activeMemberForRole.id, selectedNewRoleId, authToken);
       const updated = res?.data;
@@ -959,13 +683,6 @@ export default function MembersPage() {
   // Handle Status Toggle (Deactivate / Reactivate)
   const handleToggleStatus = async (member, targetStatus) => {
     setActiveActionMenuId(null);
-    if (isMockData) {
-      setMockMembers((prev) =>
-        prev.map((m) => (m.id === member.id ? { ...m, status: targetStatus } : m))
-      );
-      showNotice(`${member.fullName || member.name} has been set to ${targetStatus.toLowerCase()}.`);
-      return;
-    }
     try {
       const res = await cmpConnectApi.setMemberStatus(member.id, targetStatus, authToken);
       const updated = res?.data;

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, memo } from 'react';
-import { useApp } from '../../context/AppContext';
 import {
   Avatar,
   Chip,
@@ -154,14 +153,7 @@ const TransactionRow = memo(function TransactionRow({
     status === 'SENT_BACK' ? 'Sent back' :
     'Pending contract';
 
-  const { isLiveData } = useApp();
-  const can = isLiveData
-    ? (item.can || {})
-    : (item.can || {
-        submit: status === 'PENDING_CONTRACT' || status === 'SENT_BACK',
-        claim: status === 'SUBMITTED',
-        sendBack: status === 'SUBMITTED'
-      });
+  const can = item.can || {};
 
   return (
     <tr>
@@ -335,8 +327,6 @@ const TransactionRow = memo(function TransactionRow({
 });
 
 export default function TransactionsPage() {
-  const { isLiveData, transactions: mockTransactions } = useApp();
-
   const [transactions, setTransactions] = useState([]);
   const [counts, setCounts] = useState({ all: 0, CLAIMED: 0, SUBMITTED: 0, SENT_BACK: 0, PENDING_CONTRACT: 0 });
   const [loading, setLoading] = useState(false);
@@ -374,35 +364,17 @@ export default function TransactionsPage() {
 
   // Load active agents for dropdown
   useEffect(() => {
-    if (isLiveData) {
-      cmpConnectApi.listMembers({ status: 'ACTIVE', limit: 100 })
-        .then((res) => {
-          if (res?.data) {
-            setAgentsList(res.data.map((m) => ({ label: m.fullName, value: m.id })));
-          }
-        })
-        .catch(() => {});
-    }
-  }, [isLiveData]);
+    cmpConnectApi.listMembers({ status: 'ACTIVE', limit: 100 })
+      .then((res) => {
+        if (res?.data) {
+          setAgentsList(res.data.map((m) => ({ label: m.fullName, value: m.id })));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
-  // Fetch transactions from API or mock
+  // Fetch transactions from API
   const fetchTransactions = useCallback(async () => {
-    let localUnclaimed = [];
-    try {
-      localUnclaimed = JSON.parse(localStorage.getItem('cmp_unclaimed_transactions') || '[]');
-    } catch {}
-
-    if (!isLiveData) {
-      const allDeals = [...localUnclaimed, ...mockTransactions];
-      setTransactions(
-        statusFilter === 'all'
-          ? allDeals
-          : allDeals.filter((tx) => normalizeStatus(tx.status || tx.claimStatus) === statusFilter)
-      );
-      setCounts(countByStatus(allDeals));
-      return;
-    }
-
     setLoading(true);
     setError(null);
     try {
@@ -443,8 +415,6 @@ export default function TransactionsPage() {
       setLoading(false);
     }
   }, [
-    isLiveData,
-    mockTransactions,
     statusFilter,
     debouncedLocation,
     debouncedRef,

@@ -44,7 +44,7 @@ const STEPS = [
 ];
 
 export default function EditPropertyPage() {
-  const { listings: mockListings, isLiveData, authToken, can, account } = useApp();
+  const { authToken, can, account } = useApp();
   const navigate = useNavigate();
   const { id } = useParams();
 
@@ -114,41 +114,7 @@ export default function EditPropertyPage() {
 
   // Load listing & options on mount
   const loadListingDetails = useCallback(async () => {
-    if (!isLiveData || !authToken || !id) {
-      // Mock Fallback
-      const found = mockListings?.find((l) => l.id === id) || {
-        id: id || 'CMP-S-001001',
-        title: 'Full marina view 2 bed in Marina Gate',
-        description: 'Two bedroom on a high floor of Marina Gate with unbroken marina views.',
-        community: 'Dubai Marina',
-        purpose: 'Sale',
-        type: 'Apartment',
-        category: 'Residential',
-        price: '2850000',
-        areaSqft: '1420',
-        beds: 2,
-        baths: 2,
-        permitNumber: '0812948192',
-        status: 'Live',
-        qualityScore: 92
-      };
-      setListingData({
-        ...found,
-        can: { edit: true, submit: true, publish: true, unpublish: true, archive: true }
-      });
-      setFormData((prev) => ({
-        ...prev,
-        propertyTitle: found.title,
-        propertyDescription: found.description,
-        propertyLocation: found.community,
-        propertyPrice: found.price,
-        propertyArea: found.areaSqft,
-        propertyBedrooms: String(found.beds || 2),
-        propertyBathrooms: String(found.baths || 2),
-        permitNumber: found.permitNumber
-      }));
-      return;
-    }
+    if (!authToken || !id) return;
 
     setIsLoading(true);
     setErrorBanner(null);
@@ -227,7 +193,7 @@ export default function EditPropertyPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isLiveData, authToken, id, can, mockListings, account]);
+  }, [authToken, id, can, account]);
 
   useEffect(() => {
     loadListingDetails();
@@ -235,7 +201,7 @@ export default function EditPropertyPage() {
 
   // Freshly reload listing details and compliance issues when arriving at Step 7
   useEffect(() => {
-    if (currentStep === 7 && listingData?.id && isLiveData && authToken) {
+    if (currentStep === 7 && listingData?.id && authToken) {
       cmpConnectApi.getListing(listingData.id, authToken)
         .then((res) => {
           if (res?.data) {
@@ -244,7 +210,7 @@ export default function EditPropertyPage() {
         })
         .catch((err) => console.warn('[Review reload error]', err));
     }
-  }, [currentStep, listingData?.id, isLiveData, authToken]);
+  }, [currentStep, listingData?.id, authToken]);
 
   // Available property types
   const availableTypes = useMemo(() => {
@@ -536,11 +502,7 @@ export default function EditPropertyPage() {
       return;
     }
 
-    if (!isLiveData || !authToken) {
-      alert('Changes saved in mock mode.');
-      navigate('/properties');
-      return;
-    }
+    if (!authToken || !listingData?.id) return;
 
     setIsSaving(true);
     setErrorBanner(null);
@@ -669,7 +631,7 @@ export default function EditPropertyPage() {
       return;
     }
 
-    if (!isLiveData || !authToken || !listingData?.id) {
+    if (!authToken || !listingData?.id) {
       setCurrentStep((prev) => Math.min(7, prev + 1));
       return;
     }
@@ -715,7 +677,7 @@ export default function EditPropertyPage() {
     if (targetStep === currentStep) return;
     setErrorBanner(null);
 
-    if (!onHold && isLiveData && authToken && listingData?.id && currentStep < 7) {
+    if (!onHold && authToken && listingData?.id && currentStep < 7) {
       try {
         const stepPayload = getStepPayload(currentStep);
         const res = await cmpConnectApi.updateListing(listingData.id, stepPayload, authToken);

@@ -25,7 +25,7 @@ import {
 const COMPLIANCE_EXEMPT_STATUSES = ['ARCHIVED', 'CLOSED'];
 
 export default function CompliancePage() {
-  const { isLiveData, authToken } = useApp();
+  const { authToken } = useApp();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('properties'); // 'properties' | 'agents'
@@ -45,7 +45,6 @@ export default function CompliancePage() {
 
   // Fetch live listings & members
   const fetchComplianceData = useCallback(async () => {
-    if (!isLiveData) return;
     if (!authToken) return;
 
     setIsLoading(true);
@@ -74,282 +73,21 @@ export default function CompliancePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isLiveData, authToken]);
+  }, [authToken]);
 
   useEffect(() => {
     fetchComplianceData();
   }, [fetchComplianceData]);
 
-  // Demo fallback when in mock mode
-  const DEFAULT_MOCK_PROPERTIES = useMemo(() => [
-    {
-      id: 'CMP-S-001001',
-      title: 'Full marina view 2 bed in Marina Gate',
-      location: 'Dubai Marina',
-      status: 'LIVE',
-      permitNumber: 'DLD-7128394',
-      permitExpiry: '2026-12-24',
-      permitStatus: 'Valid · 64 days left',
-      permitSeverity: 'success',
-      formAFileName: 'form-a-marina-gate.pdf',
-      formAExpiry: '2027-05-19',
-      formAStatus: 'Valid · 210 days left',
-      formAActive: 'active',
-      formASeverity: 'success',
-      agent: 'Karim Saleh',
-      hasProblem: false
-    },
-    {
-      id: 'CMP-S-001002',
-      title: 'Burj Khalifa facing one bed',
-      location: 'Downtown Dubai',
-      status: 'LIVE',
-      permitNumber: 'DLD-7284410',
-      permitExpiry: '2026-11-12',
-      permitStatus: 'Expires in 22 days',
-      permitSeverity: 'warning',
-      formAFileName: 'form-a-the-address.pdf',
-      formAExpiry: '2027-01-24',
-      formAStatus: 'Valid · 95 days left',
-      formAActive: 'active',
-      formASeverity: 'success',
-      agent: 'Layla Haddad',
-      hasProblem: true
-    },
-    {
-      id: 'CMP-S-001004',
-      title: 'Duplex penthouse on the Palm',
-      location: 'Palm Jumeirah',
-      status: 'LIVE',
-      permitNumber: 'DLD-6880412',
-      permitExpiry: '2026-10-18',
-      permitStatus: 'Expired 3 days ago',
-      permitSeverity: 'danger',
-      formAFileName: 'form-a-palm-penthouse.pdf',
-      formAExpiry: '2026-11-02',
-      formAStatus: 'Expires in 12 days',
-      formAActive: 'active',
-      formASeverity: 'warning',
-      agent: 'Layla Haddad',
-      hasProblem: true
-    },
-    {
-      id: 'CMP-S-001005',
-      title: 'Three bed townhouse near the park',
-      location: 'Dubai Hills Estate',
-      status: 'LIVE',
-      permitNumber: 'DLD-7388120',
-      permitExpiry: '2027-03-10',
-      permitStatus: 'Valid · 140 days left',
-      permitSeverity: 'success',
-      formAFileName: null,
-      formAExpiry: '',
-      formAStatus: 'Expired / Missing',
-      formAActive: 'expired',
-      formASeverity: 'danger',
-      agent: 'Arjun Mehta',
-      hasProblem: true
-    },
-    {
-      id: 'CMP-R-002003',
-      title: 'High floor corner apartment',
-      location: 'Jumeirah Lake Towers',
-      status: 'PENDING_APPROVAL',
-      permitNumber: 'DLD-7455901',
-      permitExpiry: '2027-04-09',
-      permitStatus: 'Valid · 170 days left',
-      permitSeverity: 'success',
-      formAFileName: 'form-a-jlt.pdf',
-      formAExpiry: '2027-08-17',
-      formAStatus: 'Valid · 300 days left',
-      formAActive: 'active',
-      formASeverity: 'success',
-      agent: 'Emma Clarke',
-      hasProblem: false
-    },
-    {
-      id: 'CMP-R-002004',
-      title: 'Corner shop on retail podium',
-      location: 'Business Bay',
-      status: 'DRAFT',
-      permitNumber: null,
-      permitExpiry: '',
-      permitStatus: 'Not on file',
-      permitSeverity: 'muted',
-      formAFileName: null,
-      formAExpiry: '',
-      formAStatus: 'Overdue since 16 Sep',
-      formAActive: 'expired',
-      formASeverity: 'danger',
-      agent: 'Emma Clarke',
-      hasProblem: true
-    }
-  ], []);
-
-  const [mockProperties, setMockProperties] = useState(() => {
-    const saved = localStorage.getItem('cmp-compliance-mock-properties');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {}
-    }
-    return DEFAULT_MOCK_PROPERTIES;
-  });
-
-  // Handle saving documents from modal
-  const handleSaveDocuments = useCallback(async (updatedData) => {
-    if (isLiveData) {
-      await fetchComplianceData();
-      setToastMessage(`Documents updated successfully.`);
-      setTimeout(() => setToastMessage(''), 4000);
-      return;
-    }
-
-    setMockProperties((prev) => {
-      const next = prev.map((item) => {
-        if (item.id === updatedData.id) {
-          const permitDays = updatedData.permitExpiry
-            ? Math.ceil((new Date(updatedData.permitExpiry).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-            : null;
-          let permitStatus = 'Not on file';
-          let permitSeverity = 'muted';
-          if (updatedData.permitNumber) {
-            if (permitDays != null) {
-              if (permitDays < 0) {
-                permitStatus = `Expired ${Math.abs(permitDays)} days ago`;
-                permitSeverity = 'danger';
-              } else if (permitDays <= 30) {
-                permitStatus = `Expires in ${permitDays} days`;
-                permitSeverity = 'warning';
-              } else {
-                permitStatus = `Valid · ${permitDays} days left`;
-                permitSeverity = 'success';
-              }
-            } else {
-              permitStatus = updatedData.permitNumber;
-              permitSeverity = 'success';
-            }
-          }
-
-          const formADays = updatedData.formAExpiry
-            ? Math.ceil((new Date(updatedData.formAExpiry).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-            : null;
-          let formAStatus = 'Not on file';
-          let formASeverity = 'muted';
-          if (updatedData.formAStatus === 'expired') {
-            formAStatus = 'Expired';
-            formASeverity = 'danger';
-          } else if (updatedData.formAFileName) {
-            if (formADays != null) {
-              if (formADays < 0) {
-                formAStatus = `Expired ${Math.abs(formADays)} days ago`;
-                formASeverity = 'danger';
-              } else if (formADays <= 30) {
-                formAStatus = `Expires in ${formADays} days`;
-                formASeverity = 'warning';
-              } else {
-                formAStatus = `Valid · ${formADays} days left`;
-                formASeverity = 'success';
-              }
-            } else {
-              formAStatus = 'Valid on file';
-              formASeverity = 'success';
-            }
-          }
-
-          const hasProblem =
-            permitSeverity === 'danger' ||
-            permitSeverity === 'warning' ||
-            formASeverity === 'danger' ||
-            formASeverity === 'warning' ||
-            item.status === 'REJECTED';
-
-          return {
-            ...item,
-            permitNumber: updatedData.permitNumber,
-            permitExpiry: updatedData.permitExpiry,
-            permitStatus,
-            permitSeverity,
-            formAFileName: updatedData.formAFileName,
-            formAExpiry: updatedData.formAExpiry,
-            formAStatus,
-            formAActive: updatedData.formAStatus,
-            formASeverity,
-            hasProblem
-          };
-        }
-        return item;
-      });
-
-      try {
-        localStorage.setItem('cmp-compliance-mock-properties', JSON.stringify(next));
-      } catch (e) {}
-      return next;
-    });
-
-    setToastMessage(`Documents saved for ${updatedData.id}.`);
+  // Handle saving documents from modal — server se taaza list
+  const handleSaveDocuments = useCallback(async () => {
+    await fetchComplianceData();
+    setToastMessage('Documents updated successfully.');
     setTimeout(() => setToastMessage(''), 4000);
-  }, [isLiveData, fetchComplianceData]);
-
-  const mockAgents = useMemo(() => [
-    {
-      id: '1',
-      name: 'Layla Haddad',
-      email: 'layla@agency.ae',
-      role: 'Director',
-      brn: '58210',
-      brnExpiry: '2027-10-30',
-      verificationStatus: 'VERIFIED',
-      whitelisted: true,
-      statusText: 'Verified · Valid until Oct 2027',
-      severity: 'success',
-      hasProblem: false
-    },
-    {
-      id: '2',
-      name: 'Karim Saleh',
-      email: 'karim@agency.ae',
-      role: 'Senior Agent',
-      brn: '49120',
-      brnExpiry: '2026-11-10',
-      verificationStatus: 'VERIFIED',
-      whitelisted: true,
-      statusText: 'Expires in 22 days',
-      severity: 'warning',
-      hasProblem: true
-    },
-    {
-      id: '3',
-      name: 'Arjun Mehta',
-      email: 'arjun@agency.ae',
-      role: 'Property Consultant',
-      brn: '20182',
-      brnExpiry: '2026-10-01',
-      verificationStatus: 'VERIFIED',
-      whitelisted: false,
-      statusText: 'Expired 18 days ago',
-      severity: 'danger',
-      hasProblem: true
-    },
-    {
-      id: '4',
-      name: 'Emma Clarke',
-      email: 'emma@agency.ae',
-      role: 'Listing Coordinator',
-      brn: null,
-      brnExpiry: null,
-      verificationStatus: 'UNVERIFIED',
-      whitelisted: false,
-      statusText: 'No BRN registered',
-      severity: 'muted',
-      hasProblem: false
-    }
-  ], []);
+  }, [fetchComplianceData]);
 
   // Process live properties
   const processedProperties = useMemo(() => {
-    if (!isLiveData) return mockProperties;
-
     return rawListings.map((l) => {
       const ref = l.listingRef || l.id;
       const title = l.title || l.propertyTitle || 'Untitled Property';
@@ -404,12 +142,10 @@ export default function CompliancePage() {
         hasProblem
       };
     });
-  }, [isLiveData, rawListings, mockProperties]);
+  }, [rawListings]);
 
   // Process live agents
   const processedAgents = useMemo(() => {
-    if (!isLiveData) return mockAgents;
-
     const now = Date.now();
     return rawMembers.map((m) => {
       const brn = m.compliance?.brn || null;
@@ -465,7 +201,7 @@ export default function CompliancePage() {
         hasProblem
       };
     });
-  }, [isLiveData, rawMembers, mockAgents]);
+  }, [rawMembers]);
 
   // KPIs
   const kpis = useMemo(() => {
@@ -1037,7 +773,6 @@ export default function CompliancePage() {
         }}
         property={selectedPropertyForModal}
         onSave={handleSaveDocuments}
-        isLiveData={isLiveData}
         authToken={authToken}
       />
     </div>

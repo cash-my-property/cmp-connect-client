@@ -1,63 +1,13 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Zap, Calculator, Plus, ChevronDown, Copy, Check, Star } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
-const initialBoostItems = [
-  {
-    id: 'CMP-S-001002',
-    location: 'Dubai, Downtown Dubai',
-    opportunity: 'Good',
-    opportunityLevel: 'good',
-    agent: 'Layla Haddad',
-    currentRank: '26 to 50',
-    predictedRank: '1 to 10',
-    currentLeadClicks: 'Up to 5',
-    predictedLeadClicks: 'Up to 15',
-    recommendationTitle: 'Premium for 15 days',
-    recommendationSub: '304 credits · now featured',
-    requiredCredits: 304,
-    status: 'unboosted'
-  },
-  {
-    id: 'CMP-S-001005',
-    location: 'Dubai, Dubai Hills Estate',
-    opportunity: 'Good',
-    opportunityLevel: 'good',
-    agent: 'Arjun Mehta',
-    currentRank: '100+',
-    predictedRank: '26 to 50',
-    currentLeadClicks: 'Up to 3',
-    predictedLeadClicks: 'Up to 6',
-    recommendationTitle: 'Featured for 30 days',
-    recommendationSub: '336 credits · now standard',
-    requiredCredits: 336,
-    status: 'unboosted'
-  },
-  {
-    id: 'CMP-S-001001',
-    location: 'Dubai, Dubai Marina',
-    opportunity: 'Excellent',
-    opportunityLevel: 'excellent',
-    agent: 'Karim Saleh',
-    currentRank: '15 to 25',
-    predictedRank: 'Top 3',
-    currentLeadClicks: '8',
-    predictedLeadClicks: 'Up to 24',
-    recommendationTitle: 'Spotlight for 7 days',
-    recommendationSub: '450 credits · high search volume',
-    requiredCredits: 450,
-    status: 'unboosted'
-  }
-];
+// Smart boost ki API abhi nahi — list khali (backend aane par yahan data)
 
 export default function SmartBoostPage() {
-  const { agency, isLiveData } = useApp();
-  const [items, setItems] = useState(() => (isLiveData ? [] : initialBoostItems));
-
-  useEffect(() => {
-    setItems(isLiveData ? [] : initialBoostItems);
-  }, [isLiveData]);
+  const { agency } = useApp();
+  const [items, setItems] = useState([]);
 
   const [activeTab, setActiveTab] = useState('suggestions'); // 'suggestions' | 'results'
   const [opportunityFilter, setOpportunityFilter] = useState('all');
@@ -300,11 +250,9 @@ export default function SmartBoostPage() {
             {filteredItems.length === 0 ? (
               <tr>
                 <td colSpan="7" style={{ textAlign: 'center', padding: '36px' }} className="muted">
-                  {isLiveData
-                    ? 'No live listings recommended for smart boost at this time.'
-                    : activeTab === 'results'
+                  {activeTab === 'results'
                     ? 'No boosted listings yet.'
-                    : 'No listings matching this filter.'}
+                    : 'No listings recommended for smart boost at this time.'}
                 </td>
               </tr>
             ) : (

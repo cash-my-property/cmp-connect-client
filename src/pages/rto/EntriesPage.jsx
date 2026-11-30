@@ -63,7 +63,7 @@ const STATUS_FILTERS = [
 ];
 
 export default function EntriesPage() {
-  const { isLiveData, account, can, authToken } = useApp();
+  const { account, can, authToken } = useApp();
   const navigate = useNavigate();
 
   const [entries, setEntries] = useState([]);
@@ -102,13 +102,6 @@ export default function EntriesPage() {
       else setIsRefreshing(true);
       setError(null);
 
-      // Mock mode: demo entries (filter ke hisaab se)
-      const showMockEntries = () => {
-        const mockData = getMockEntries();
-        setEntries(activeFilter === 'all' ? mockData : mockData.filter((m) => m.status === activeFilter));
-        setCounts(getMockCounts());
-      };
-
       try {
         const params = {};
         if (activeFilter !== 'all') params.status = activeFilter;
@@ -120,28 +113,22 @@ export default function EntriesPage() {
           if (res.counts) {
             setCounts((prev) => ({ ...prev, ...res.counts }));
           }
-        } else if (!isLiveData) {
-          showMockEntries();
         }
       } catch (err) {
         console.error('Failed to load RTO entries:', err);
-        if (!isLiveData) {
-          showMockEntries();
-        } else {
-          // Live mode mein kabhi demo data nahi — error dikhao (401 pe apiRequest refresh / login khud sambhalta hai)
-          setEntries([]);
-          setError(
-            err.status === 401
-              ? 'Your session has expired. Please log in again.'
-              : err.message || 'Failed to load entries from server.'
-          );
-        }
+        // Error dikhao (401 pe apiRequest refresh / login khud sambhalta hai)
+        setEntries([]);
+        setError(
+          err.status === 401
+            ? 'Your session has expired. Please log in again.'
+            : err.message || 'Failed to load entries from server.'
+        );
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
       }
     },
-    [activeFilter, searchQuery, token, isLiveData]
+    [activeFilter, searchQuery, token]
   );
 
   useEffect(() => {
@@ -997,142 +984,4 @@ export default function EntriesPage() {
       )}
     </div>
   );
-}
-
-function getMockEntries() {
-  return [
-    {
-      _id: 'CMP-RTO-1000',
-      reference: 'CRID-88A1K2M9',
-      propertyTitle: 'Sea view 3 bed apartment in Bluewaters',
-      propertyLocation: 'Bluewaters Island, Dubai',
-      propertyCategory: 'RESIDENTIAL',
-      propertyPlan: 'READY',
-      propertyType: 'APARTMENT',
-      propertyPrice: 5400000,
-      propertyImages: [{ url: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=600&auto=format&fit=crop&q=80' }, { url: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=600&auto=format&fit=crop&q=80' }, { url: 'https://images.unsplash.com/photo-1600607687644-c7171b42498b?w=600&auto=format&fit=crop&q=80' }, { url: 'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?w=600&auto=format&fit=crop&q=80' }],
-      status: 'AGENCY_REVIEW',
-      auction: {},
-      approvedBuyers: 0,
-      listedBy: { name: 'Tariq Shakoor', brn: '990101' },
-      can: { edit: true, agencyApprove: true, agencyReject: true }
-    },
-    {
-      _id: 'CMP-RTO-1001',
-      reference: 'CMP-RTO-1001',
-      propertyTitle: 'Marina view 2 bed in Marina Gate',
-      propertyLocation: 'Dubai Marina, Dubai',
-      propertyCategory: 'RESIDENTIAL',
-      propertyPlan: 'READY',
-      propertyType: 'APARTMENT',
-      propertyPrice: 2000000,
-      propertyImages: [{ url: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=600&auto=format&fit=crop&q=80' }],
-      status: 'APPROVED',
-      auction: {
-        status: 'ACTIVE',
-        startTime: new Date(Date.now() - 86400000 * 2).toISOString(),
-        endTime: new Date(Date.now() + 86400000 * 5).toISOString(),
-        currentHighestBid: 2200000,
-        offers: 4,
-        extensionCount: 0
-      },
-      approvedBuyers: 6,
-      listedBy: { name: 'Layla Haddad', brn: '49210' },
-      can: { edit: false }
-    },
-    {
-      _id: 'CMP-RTO-1002',
-      reference: 'CMP-RTO-1002',
-      propertyTitle: 'Four bedroom family villa in Arabian Ranches',
-      propertyLocation: 'Arabian Ranches 2, Dubai',
-      propertyCategory: 'RESIDENTIAL',
-      propertyPlan: 'READY',
-      propertyType: 'VILLA',
-      propertyPrice: 4800000,
-      propertyImages: [{ url: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=600&auto=format&fit=crop&q=80' }],
-      status: 'APPROVED',
-      auction: {
-        status: 'ACTIVE',
-        startTime: new Date(Date.now() - 86400000 * 6).toISOString(),
-        endTime: new Date(Date.now() + 3600000 * 3).toISOString(),
-        currentHighestBid: 5250000,
-        offers: 11,
-        extensionCount: 1
-      },
-      approvedBuyers: 9,
-      listedBy: { name: 'Karim Saleh', brn: '51024' },
-      can: { edit: false }
-    },
-    {
-      _id: 'CMP-RTO-1003',
-      reference: 'CMP-RTO-1003',
-      propertyTitle: 'Retail shop with street frontage',
-      propertyLocation: 'Business Bay, Dubai',
-      propertyCategory: 'COMMERCIAL',
-      propertyPlan: 'READY',
-      propertyType: 'RETAIL',
-      propertyPrice: 1650000,
-      propertyImages: [{ url: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&auto=format&fit=crop&q=80' }],
-      status: 'AWAITING',
-      auction: {},
-      approvedBuyers: 0,
-      listedBy: { name: 'Emma Clarke', brn: '38192' },
-      can: { edit: false }
-    },
-    {
-      _id: 'CMP-RTO-1004',
-      reference: 'CMP-RTO-1004',
-      propertyTitle: 'Off-plan 1 bed in Creek Harbour',
-      propertyLocation: 'Dubai Creek Harbour, Dubai',
-      propertyCategory: 'RESIDENTIAL',
-      propertyPlan: 'OFF_PLAN',
-      propertyType: 'APARTMENT',
-      propertyPrice: 1200000,
-      propertyImages: [{ url: 'https://images.unsplash.com/photo-1515263487990-61b07816b324?w=600&auto=format&fit=crop&q=80' }],
-      status: 'REJECTED',
-      rejectionReason: 'Trakheesi permit number does not match Dubai Land Department records.',
-      auction: {},
-      approvedBuyers: 0,
-      listedBy: { name: 'Arjun Mehta', brn: '42880' },
-      can: { edit: true }
-    },
-    {
-      _id: 'CMP-RTO-1005',
-      reference: 'CMP-RTO-1005',
-      propertyTitle: 'Luxury penthouse in Downtown',
-      propertyLocation: 'Downtown Dubai, Dubai',
-      propertyCategory: 'RESIDENTIAL',
-      propertyPlan: 'READY',
-      propertyType: 'APARTMENT',
-      propertyPrice: 8500000,
-      propertyImages: [{ url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600&auto=format&fit=crop&q=80' }],
-      status: 'SOLD',
-      soldPrice: 9400000,
-      auction: {
-        status: 'ENDED',
-        currentHighestBid: 9400000,
-        offers: 18
-      },
-      approvedBuyers: 12,
-      listedBy: { name: 'Layla Haddad', brn: '49210' },
-      can: { edit: false }
-    }
-  ];
-}
-
-function getMockCounts() {
-  return {
-    all: 6,
-    DRAFT: 0,
-    AGENCY_REVIEW: 1,
-    AGENCY_REJECTED: 0,
-    APPROVED: 2,
-    AWAITING: 1,
-    PRE_APPROVED: 0,
-    SCHEDULED: 0,
-    REJECTED: 1,
-    PAUSED: 0,
-    SOLD: 1,
-    SOLD_FAIL: 0
-  };
 }

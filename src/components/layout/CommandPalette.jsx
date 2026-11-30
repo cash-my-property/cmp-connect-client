@@ -21,14 +21,10 @@ export default function CommandPalette() {
   const {
     isSearchOpen,
     setIsSearchOpen,
-    listings,
-    clients,
-    isLiveData,
     authToken,
     account,
     can,
-    hasAny,
-    isMockData
+    hasAny
   } = useApp();
   const [query, setQuery] = useState('');
   const [liveResults, setLiveResults] = useState({ listings: [], members: [] });
@@ -46,7 +42,7 @@ export default function CommandPalette() {
 
   // Live search debounced query
   useEffect(() => {
-    if (!isLiveData || !authToken || !isSearchOpen) return;
+    if (!authToken || !isSearchOpen) return;
     const clean = query.trim();
     if (clean.length < 2) {
       setLiveResults({ listings: [], members: [] });
@@ -72,7 +68,7 @@ export default function CommandPalette() {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [query, isLiveData, authToken, isSearchOpen]);
+  }, [query, authToken, isSearchOpen]);
 
   if (!isSearchOpen) return null;
 
@@ -91,29 +87,11 @@ export default function CommandPalette() {
     { title: 'Team Members', path: '/team/members', icon: Users, category: 'Pages', perm: () => !account || can('team.view') },
     { title: 'Roles & Access Matrix', path: '/team/roles', icon: Settings, category: 'Pages', perm: () => !account || can('roles.view') },
     { title: 'Help & Knowledge Guides', path: '/help', icon: HelpCircle, category: 'Pages' }
-  ].filter((p) => (isMockData || !p.perm ? true : p.perm()));
+  ].filter((p) => (!p.perm ? true : p.perm()));
 
   const filteredPages = quickPages.filter((p) =>
     p.title.toLowerCase().includes(query.toLowerCase())
   );
-
-  const filteredMockListings = listings
-    .filter(
-      (l) =>
-        l.title.toLowerCase().includes(query.toLowerCase()) ||
-        l.id.toLowerCase().includes(query.toLowerCase()) ||
-        (l.community && l.community.toLowerCase().includes(query.toLowerCase()))
-    )
-    .slice(0, 4);
-
-  const filteredClients = clients
-    .filter(
-      (c) =>
-        c.name.toLowerCase().includes(query.toLowerCase()) ||
-        c.phone.toLowerCase().includes(query.toLowerCase()) ||
-        (c.propertyTitle && c.propertyTitle.toLowerCase().includes(query.toLowerCase()))
-    )
-    .slice(0, 4);
 
   const handleSelect = (path) => {
     setIsSearchOpen(false);
@@ -173,7 +151,7 @@ export default function CommandPalette() {
           )}
 
           {/* Live Data Mode: Live Properties */}
-          {isLiveData && liveResults.listings.length > 0 && (
+          {liveResults.listings.length > 0 && (
             <div>
               <p className="palette-group">Properties ({liveResults.listings.length})</p>
               {liveResults.listings.map((l) => (
@@ -207,7 +185,7 @@ export default function CommandPalette() {
           )}
 
           {/* Live Data Mode: Live Team Members */}
-          {isLiveData && liveResults.members.length > 0 && (
+          {liveResults.members.length > 0 && (
             <div>
               <p className="palette-group">Team Members ({liveResults.members.length})</p>
               {liveResults.members.map((m) => {
@@ -233,60 +211,10 @@ export default function CommandPalette() {
             </div>
           )}
 
-          {/* Mock Mode: Mock Listings */}
-          {!isLiveData && filteredMockListings.length > 0 && (
-            <div>
-              <p className="palette-group">Properties</p>
-              {filteredMockListings.map((listing) => (
-                <button
-                  key={listing.id}
-                  type="button"
-                  className="palette-item"
-                  onClick={() => handleSelect('/properties')}
-                >
-                  <Building size={16} style={{ color: 'var(--cmp-accent)' }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600 }}>{listing.title}</div>
-                    <div className="faint" style={{ fontSize: '12px' }}>
-                      {listing.id} · {listing.community} · {listing.priceLabel}
-                    </div>
-                  </div>
-                  <span className="badge badge-brand">{listing.status}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Mock Mode: Mock Clients */}
-          {!isLiveData && filteredClients.length > 0 && (
-            <div>
-              <p className="palette-group">Clients & Enquiries</p>
-              {filteredClients.map((client) => (
-                <button
-                  key={client.id}
-                  type="button"
-                  className="palette-item"
-                  onClick={() => handleSelect('/clients')}
-                >
-                  <Users size={16} style={{ color: 'var(--cmp-info)' }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600 }}>{client.name}</div>
-                    <div className="faint" style={{ fontSize: '12px' }}>
-                      {client.phone} · {client.propertyTitle}
-                    </div>
-                  </div>
-                  <span className="badge badge-neutral">{client.stage}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
           {/* Empty State */}
           {!isSearchingLive &&
             filteredPages.length === 0 &&
-            (isLiveData
-              ? liveResults.listings.length === 0 && liveResults.members.length === 0
-              : filteredMockListings.length === 0 && filteredClients.length === 0) && (
+            liveResults.listings.length === 0 && liveResults.members.length === 0 && (
               <div style={{ padding: '30px 20px', textAlign: 'center' }} className="muted">
                 No matching results found for "{query}".
               </div>

@@ -65,13 +65,15 @@ export function normalizeAllowance(data) {
 // Backend har kism par plan bhi bhejta hai: chalu plan → enforced:false + plan,
 // overdue (PAST_DUE/UNPAID) → overdue:true + plan. Company-level hai, pehli kism se le lo.
 export function allowanceMeta(data) {
-  if (!data || typeof data !== 'object') return { plan: null, overdue: false, grace: null };
+  if (!data || typeof data !== 'object') return { plan: null, overdue: false, grace: null, wallet: null };
   const list = Object.values(data).filter((q) => q && typeof q === 'object');
   return {
     plan: list.find((q) => q.plan)?.plan || null,
     overdue: list.some((q) => q.overdue === true),
     // { graceDays, since, until, daysLeft, inGrace } — payment fail ke baad kitne din publish chalega
-    grace: list.find((q) => q.grace)?.grace || null
+    grace: list.find((q) => q.grace)?.grace || null,
+    // Plan wali company: { balance } — credits jo sach mein pade hain
+    wallet: list.find((q) => q.wallet)?.wallet || null
   };
 }
 
@@ -89,16 +91,3 @@ export function quotaLine(q) {
   if (!q.allowance) return `No free ${t.many}`;
   return `${q.remaining} of ${q.allowance} free ${q.allowance === 1 ? t.one : t.many} left`;
 }
-
-// Mock mode — stable objects (har render pe naya object nahi)
-const MOCK = {
-  agency: normalizeAllowance({
-    LISTING: { kind: 'LISTING', allowance: 5, used: 2, remaining: 3, countedEver: 2, enforced: true },
-    RTO: { kind: 'RTO', allowance: 5, used: 4, remaining: 1, countedEver: 4, enforced: true }
-  }),
-  developer: normalizeAllowance({
-    LISTING: { kind: 'LISTING', allowance: 5, used: 0, remaining: 5, countedEver: 0, enforced: true },
-    PROJECT: { kind: 'PROJECT', allowance: 5, used: 3, remaining: 2, countedEver: 3, enforced: true }
-  })
-};
-export const mockFreeAllowance = (workspace) => MOCK[workspace] || MOCK.agency;

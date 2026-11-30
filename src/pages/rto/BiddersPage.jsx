@@ -1,355 +1,9 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { RefreshCw } from 'lucide-react';
-import { formatAED } from '../../utils/formatters';
 
-const initialMergedOffers = [
-  {
-    id: 'of-1',
-    name: 'Hala Mansour',
-    buyerTag: 'Buyer 12',
-    email: 'hala@example.ae',
-    phone: '+971 50 311 2280',
-    propertyId: 'CMP-L-004120',
-    propertyTitle: 'Duplex penthouse on the Palm',
-    propertyRef: 'CMP-L-004120',
-    propertyOpening: '10% of AED 9.5M opening offer',
-    propertyStatus: 'Offers open',
-    propertyStatusColor: 'var(--cmp-success)',
-    latestOffer: 'AED 9,750,000',
-    offersCount: 2,
-    identityStatus: 'verified', // 'verified' | 'checking' | 'failed'
-    chequeStatus: 'received',   // 'received' | 'awaiting' | 'returned' | 'cashed' | 'bounced'
-    chequeAmountNum: 950000,
-    chequeAmount: 'AED 950,000',
-    chequeNo: 'No. 118830',
-    bank: 'ADCB',
-    receivedDate: '2026-09-14',
-    requestedTime: '11m ago',
-    status: 'pending',          // 'pending' | 'approved' | 'declined'
-    isReadyToReturn: false,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-2',
-    name: 'Ravi Menon',
-    buyerTag: 'Buyer 13',
-    email: 'ravi@example.com',
-    phone: '+971 55 902 1144',
-    propertyId: 'CMP-L-004121',
-    propertyTitle: 'Two bed on a high floor of Marina Gate',
-    propertyRef: 'CMP-L-004121',
-    propertyOpening: '10% of AED 2.1M opening offer',
-    propertyStatus: 'Closing now',
-    propertyStatusColor: 'var(--cmp-danger)',
-    latestOffer: 'AED 2,425,000',
-    offersCount: 3,
-    identityStatus: 'verified',
-    chequeStatus: 'received',
-    chequeAmountNum: 210000,
-    chequeAmount: 'AED 210,000',
-    chequeNo: 'No. 331904',
-    bank: 'HSBC UAE',
-    receivedDate: '2026-09-14',
-    requestedTime: '34m ago',
-    status: 'pending',
-    isReadyToReturn: false,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-3',
-    name: 'Faisal Qureshi',
-    buyerTag: 'Buyer 9',
-    email: 'faisal@example.ae',
-    phone: '+971 52 118 7730',
-    propertyId: 'CMP-L-004122',
-    propertyTitle: 'Four bedroom family villa',
-    propertyRef: 'CMP-L-004122',
-    propertyOpening: '10% of AED 4.8M opening offer',
-    propertyStatus: 'Offers open',
-    propertyStatusColor: 'var(--cmp-success)',
-    latestOffer: '—',
-    offersCount: 0,
-    identityStatus: 'checking',
-    chequeStatus: 'awaiting',
-    chequeAmountNum: 480000,
-    chequeAmount: 'AED 480,000',
-    chequeNo: null,
-    bank: 'Not yet received',
-    receivedDate: '—',
-    requestedTime: '52m ago',
-    status: 'pending',
-    isReadyToReturn: false,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-4',
-    name: 'Lukas Berger',
-    buyerTag: 'Buyer 14',
-    email: 'lukas@example.de',
-    phone: '+971 58 440 6612',
-    propertyId: 'CMP-L-004120',
-    propertyTitle: 'Duplex penthouse on the Palm',
-    propertyRef: 'CMP-L-004120',
-    propertyOpening: '10% of AED 9.5M opening offer',
-    propertyStatus: 'Offers open',
-    propertyStatusColor: 'var(--cmp-success)',
-    latestOffer: '—',
-    offersCount: 0,
-    identityStatus: 'failed',
-    chequeStatus: 'received',
-    chequeAmountNum: 950000,
-    chequeAmount: 'AED 950,000',
-    chequeNo: 'No. 220417',
-    bank: 'Mashreq',
-    receivedDate: '2026-09-14',
-    requestedTime: '2h ago',
-    status: 'pending',
-    isReadyToReturn: false,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-5',
-    name: 'Yousef Al Marri',
-    buyerTag: 'Buyer 7',
-    email: 'yousef@example.ae',
-    phone: '+971 50 712 8890',
-    propertyId: 'CMP-L-004120',
-    propertyTitle: 'Duplex penthouse on the Palm',
-    propertyRef: 'CMP-L-004120',
-    propertyOpening: '10% of AED 9.5M opening offer',
-    propertyStatus: 'Offers open',
-    propertyStatusColor: 'var(--cmp-success)',
-    latestOffer: 'AED 9,950,000',
-    offersCount: 4,
-    identityStatus: 'verified',
-    chequeStatus: 'received',
-    chequeAmountNum: 950000,
-    chequeAmount: 'AED 950,000',
-    chequeNo: 'No. 004812',
-    bank: 'Emirates NBD',
-    receivedDate: '2026-09-11',
-    requestedTime: '3d ago',
-    status: 'approved',
-    isReadyToReturn: false,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-6',
-    name: 'Mei Tanaka',
-    buyerTag: 'Buyer 3',
-    email: 'mei@example.jp',
-    phone: '+971 50 882 1099',
-    propertyId: 'CMP-L-004121',
-    propertyTitle: 'Two bed on a high floor of Marina Gate',
-    propertyRef: 'CMP-L-004121',
-    propertyOpening: '10% of AED 2.1M opening offer',
-    propertyStatus: 'Closing now',
-    propertyStatusColor: 'var(--cmp-danger)',
-    latestOffer: 'AED 2,475,000',
-    offersCount: 5,
-    identityStatus: 'verified',
-    chequeStatus: 'received',
-    chequeAmountNum: 210000,
-    chequeAmount: 'AED 210,000',
-    chequeNo: 'No. 090221',
-    bank: 'First Abu Dhabi Bank',
-    receivedDate: '2026-09-12',
-    requestedTime: '1d ago',
-    status: 'approved',
-    isReadyToReturn: false,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-7',
-    name: 'Sophie Lambert',
-    buyerTag: 'Buyer 4',
-    email: 'sophie@example.fr',
-    phone: '+971 56 410 3321',
-    propertyId: 'CMP-L-004123',
-    propertyTitle: 'Three bed townhouse near the park',
-    propertyRef: 'CMP-L-004123',
-    propertyOpening: '10% of AED 3.6M opening offer',
-    propertyStatus: 'Opens soon',
-    propertyStatusColor: 'var(--cmp-info)',
-    latestOffer: '—',
-    offersCount: 0,
-    identityStatus: 'verified',
-    chequeStatus: 'received',
-    chequeAmountNum: 360000,
-    chequeAmount: 'AED 360,000',
-    chequeNo: 'No. 562210',
-    bank: 'RAKBANK',
-    receivedDate: '2026-09-14',
-    requestedTime: '1d ago',
-    status: 'approved',
-    isReadyToReturn: false,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-8',
-    name: 'Daniel Brooks',
-    buyerTag: 'Buyer 5 · winning buyer',
-    email: 'daniel@example.co.uk',
-    phone: '+971 55 120 4455',
-    propertyId: 'CMP-L-004098',
-    propertyTitle: 'One bed in The Address Residences',
-    propertyRef: 'CMP-L-004098',
-    propertyOpening: '10% of AED 1.9M opening offer',
-    propertyStatus: 'Sold',
-    propertyStatusColor: 'var(--cmp-brand)',
-    latestOffer: 'AED 2,340,000',
-    offersCount: 6,
-    identityStatus: 'verified',
-    chequeStatus: 'received',
-    chequeAmountNum: 190000,
-    chequeAmount: 'AED 190,000',
-    chequeNo: 'No. 400118',
-    bank: 'Emirates NBD',
-    receivedDate: '2026-09-03',
-    requestedTime: '2w ago',
-    status: 'approved',
-    isReadyToReturn: false,
-    isWinningBidder: true
-  },
-  {
-    id: 'of-9',
-    name: 'Noura Saeed',
-    buyerTag: 'Buyer 8',
-    email: 'noura@example.ae',
-    phone: '+971 54 300 9988',
-    propertyId: 'CMP-L-004098',
-    propertyTitle: 'One bed in The Address Residences',
-    propertyRef: 'CMP-L-004098',
-    propertyOpening: '10% of AED 1.9M opening offer',
-    propertyStatus: 'Sold',
-    propertyStatusColor: 'var(--cmp-brand)',
-    latestOffer: 'AED 2,290,000',
-    offersCount: 4,
-    identityStatus: 'verified',
-    chequeStatus: 'received',
-    chequeAmountNum: 190000,
-    chequeAmount: 'AED 190,000',
-    chequeNo: 'No. 400931',
-    bank: 'Dubai Islamic Bank',
-    receivedDate: '2026-09-04',
-    requestedTime: '2w ago',
-    status: 'approved',
-    isReadyToReturn: true,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-10',
-    name: 'Hassan Rafiq',
-    buyerTag: 'Buyer 3',
-    email: 'hassan@example.ae',
-    phone: '+971 50 998 1120',
-    propertyId: 'CMP-L-004076',
-    propertyTitle: 'Furnished studio with pool view',
-    propertyRef: 'CMP-L-004076',
-    propertyOpening: '10% of AED 560K opening offer',
-    propertyStatus: 'Not sold',
-    propertyStatusColor: 'var(--cmp-text-faint)',
-    latestOffer: '—',
-    offersCount: 0,
-    identityStatus: 'verified',
-    chequeStatus: 'received',
-    chequeAmountNum: 56000,
-    chequeAmount: 'AED 56,000',
-    chequeNo: 'No. 120087',
-    bank: 'ADIB',
-    receivedDate: '2026-08-30',
-    requestedTime: '3w ago',
-    status: 'approved',
-    isReadyToReturn: true,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-11',
-    name: 'Chloe Martin',
-    buyerTag: 'Buyer 2 · winning buyer',
-    email: 'chloe@example.uk',
-    phone: '+971 52 601 8840',
-    propertyId: 'CMP-L-004051',
-    propertyTitle: 'Canal view three bed with study',
-    propertyRef: 'CMP-L-004051',
-    propertyOpening: '10% of AED 2.9M opening offer',
-    propertyStatus: 'Sold',
-    propertyStatusColor: 'var(--cmp-brand)',
-    latestOffer: 'AED 3,610,000',
-    offersCount: 7,
-    identityStatus: 'verified',
-    chequeStatus: 'returned',
-    chequeSubText: 'on 2026-09-10',
-    chequeAmountNum: 290000,
-    chequeAmount: 'AED 290,000',
-    chequeNo: 'No. 613302',
-    bank: 'First Abu Dhabi Bank',
-    receivedDate: '2026-08-22',
-    requestedTime: '1m ago',
-    status: 'approved',
-    isReadyToReturn: false,
-    isWinningBidder: true
-  },
-  {
-    id: 'of-12',
-    name: 'Imran Sheikh',
-    buyerTag: 'Buyer 6',
-    email: 'imran@example.ae',
-    phone: '+971 55 811 2900',
-    propertyId: 'CMP-L-004051',
-    propertyTitle: 'Canal view three bed with study',
-    propertyRef: 'CMP-L-004051',
-    propertyOpening: '10% of AED 2.9M opening offer',
-    propertyStatus: 'Sold',
-    propertyStatusColor: 'var(--cmp-brand)',
-    latestOffer: 'AED 3,520,000',
-    offersCount: 3,
-    identityStatus: 'verified',
-    chequeStatus: 'returned',
-    chequeSubText: 'on 2026-08-26',
-    chequeAmountNum: 290000,
-    chequeAmount: 'AED 290,000',
-    chequeNo: 'No. 613877',
-    bank: 'Mashreq',
-    receivedDate: '2026-08-21',
-    requestedTime: '1m ago',
-    status: 'approved',
-    isReadyToReturn: false,
-    isWinningBidder: false
-  },
-  {
-    id: 'of-13',
-    name: 'Tariq Al Nuaimi',
-    buyerTag: 'Buyer 11',
-    email: 'tariq@example.ae',
-    phone: '+971 50 449 0112',
-    propertyId: 'CMP-L-004122',
-    propertyTitle: 'Four bedroom family villa',
-    propertyRef: 'CMP-L-004122',
-    propertyOpening: '10% of AED 4.8M opening offer',
-    propertyStatus: 'Offers open',
-    propertyStatusColor: 'var(--cmp-success)',
-    latestOffer: '—',
-    offersCount: 0,
-    identityStatus: 'failed',
-    chequeStatus: 'bounced',
-    chequeSubText: 'on 2026-09-13',
-    chequeAmountNum: 480000,
-    chequeAmount: 'AED 480,000',
-    chequeNo: 'No. 771045',
-    bank: 'Commercial Bank of Dubai',
-    receivedDate: '2026-09-12',
-    requestedTime: '3d ago',
-    status: 'declined',
-    isReadyToReturn: false,
-    isWinningBidder: false
-  }
-];
-
-// Live API ke enums → page ke local status keys
 const REG_STATUS_MAP = { PENDING: 'pending', APPROVED: 'approved', REJECTED: 'declined' };
 const CHEQUE_STATUS_MAP = {
   NOT_RECEIVED: 'awaiting',
@@ -451,9 +105,9 @@ const LIVE_DOC_LINKS = [
 ];
 
 export default function BiddersPage() {
-  const { isLiveData, authToken, can } = useApp();
+  const { authToken, can } = useApp();
   const token = authToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('cmp_connect_auth_token') : null);
-  const [rows, setRows] = useState(() => (isLiveData ? [] : initialMergedOffers));
+  const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('all');
   const [notice, setNotice] = useState(null);
@@ -469,7 +123,6 @@ export default function BiddersPage() {
   const canManageCheques = typeof can === 'function' ? can('contracts.manage') : true;
 
   const fetchLiveOffers = useCallback(async () => {
-    if (!isLiveData) return;
     const seq = ++reqSeq.current;
     setLoading(true);
     setLoadError(null);
@@ -487,16 +140,11 @@ export default function BiddersPage() {
     } finally {
       if (seq === reqSeq.current) setLoading(false);
     }
-  }, [isLiveData, token, filter]);
-
-  // Mode switch pe rows reset — mock me mock data, live me khali (fetch bharega)
-  useEffect(() => {
-    setRows(isLiveData ? [] : initialMergedOffers);
-  }, [isLiveData]);
+  }, [token, filter]);
 
   useEffect(() => {
-    if (isLiveData) fetchLiveOffers();
-  }, [isLiveData, fetchLiveOffers]);
+    fetchLiveOffers();
+  }, [fetchLiveOffers]);
 
   const showNotice = (msg, tone = 'info') => {
     setNotice({ msg, tone });
@@ -563,106 +211,13 @@ export default function BiddersPage() {
     }
   };
 
-  const handleApprove = (id, name) => {
-    setRows((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'approved' } : r))
-    );
-    showNotice(`Buyer ${name} has been approved to make offers.`);
-  };
+  // Server-side filter already laga hai (LIVE_FILTER_PARAMS)
+  const filteredRows = rows;
 
-  const handleDecline = (id, name) => {
-    setRows((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'declined' } : r))
-    );
-    showNotice(`Registration for ${name} has been declined.`);
-  };
-
-  const handleReturnAllReady = () => {
-    const readyCount = rows.filter((r) => r.isReadyToReturn && r.chequeStatus === 'received').length;
-    if (readyCount === 0) {
-      showNotice('No cheques are currently marked ready for return.');
-      return;
-    }
-    setRows((prev) =>
-      prev.map((r) =>
-        r.isReadyToReturn && r.chequeStatus === 'received'
-          ? {
-              ...r,
-              chequeStatus: 'returned',
-              isReadyToReturn: false,
-              chequeSubText: `on ${new Date().toISOString().slice(0, 10)}`
-            }
-          : r
-      )
-    );
-    showNotice(`Returned ${readyCount} security cheques to non-winning bidders.`);
-  };
-
-  const handleReturnSingle = (id, name) => {
-    setRows((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              chequeStatus: 'returned',
-              isReadyToReturn: false,
-              chequeSubText: `on ${new Date().toISOString().slice(0, 10)}`
-            }
-          : r
-      )
-    );
-    showNotice(`Cheque returned to ${name}.`);
-  };
-
-  const handleMarkReceived = (id, name) => {
-    setRows((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              chequeStatus: 'received',
-              chequeNo: 'No. ' + Math.floor(100000 + Math.random() * 900000),
-              bank: 'Emirates NBD',
-              receivedDate: new Date().toISOString().slice(0, 10)
-            }
-          : r
-      )
-    );
-    showNotice(`Security cheque received and held in vault for ${name}.`);
-  };
-
-  const handleCashCheque = (id, name) => {
-    setRows((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              chequeStatus: 'cashed',
-              chequeSubText: `cashed on ${new Date().toISOString().slice(0, 10)}`
-            }
-          : r
-      )
-    );
-    showNotice(`Cheque for ${name} dispatched for banking.`);
-  };
-
-  const filteredRows = useMemo(() => {
-    if (isLiveData) return rows; // live me server-side filter already laga hai
-    if (filter === 'all') return rows;
-    if (filter === 'pending' || filter === 'approved' || filter === 'declined') {
-      return rows.filter((r) => r.status === filter);
-    }
-    if (filter === 'cheque_awaiting') return rows.filter((r) => r.chequeStatus === 'awaiting');
-    if (filter === 'cheque_received') return rows.filter((r) => r.chequeStatus === 'received');
-    if (filter === 'cheque_returned') return rows.filter((r) => r.chequeStatus === 'returned');
-    if (filter === 'cheque_bounced') return rows.filter((r) => r.chequeStatus === 'bounced' || r.chequeStatus === 'cashed');
-    return rows;
-  }, [rows, filter, isLiveData]);
-
-  // Live counts API se (filter se independent), mock me rows se
+  // Counts API se (filter se independent)
   const ls = liveCounts?.statuses || {};
   const lc = liveCounts?.cheques || {};
-  const counts = isLiveData ? {
+  const counts = {
     all: (ls.PENDING || 0) + (ls.APPROVED || 0) + (ls.REJECTED || 0),
     pending: ls.PENDING || 0,
     approved: ls.APPROVED || 0,
@@ -672,32 +227,7 @@ export default function BiddersPage() {
     chequeReady: lc.RETURN_READY || 0,
     chequeReturned: lc.RETURNED || 0,
     chequeBounced: (lc.BOUNCED || 0) + (lc.CASHED || 0)
-  } : {
-    all: rows.length,
-    pending: rows.filter((r) => r.status === 'pending').length,
-    approved: rows.filter((r) => r.status === 'approved').length,
-    declined: rows.filter((r) => r.status === 'declined').length,
-    chequeAwaiting: rows.filter((r) => r.chequeStatus === 'awaiting').length,
-    chequeReceived: rows.filter((r) => r.chequeStatus === 'received').length,
-    chequeReturned: rows.filter((r) => r.chequeStatus === 'returned').length,
-    chequeBounced: rows.filter((r) => r.chequeStatus === 'bounced' || r.chequeStatus === 'cashed').length
   };
-
-  const heldTotal = rows
-    .filter((r) => r.chequeStatus === 'received')
-    .reduce((acc, curr) => acc + (curr.chequeAmountNum || 0), 0);
-
-  const readyToReturnCount = rows.filter(
-    (r) => r.isReadyToReturn && r.chequeStatus === 'received'
-  ).length;
-
-  const readyToReturnTotal = rows
-    .filter((r) => r.isReadyToReturn && r.chequeStatus === 'received')
-    .reduce((acc, curr) => acc + (curr.chequeAmountNum || 0), 0);
-
-  const awaitingTotal = rows
-    .filter((r) => r.chequeStatus === 'awaiting')
-    .reduce((acc, curr) => acc + (curr.chequeAmountNum || 0), 0);
 
   const renderIdentity = (status) => {
     if (!status) return <span className="faint">—</span>; // live API identity nahi deta
@@ -872,17 +402,15 @@ export default function BiddersPage() {
           </p>
         </div>
 
-        {isLiveData && (
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={fetchLiveOffers}
-            disabled={loading}
-          >
-            <RefreshCw size={14} />
-            <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={fetchLiveOffers}
+          disabled={loading}
+        >
+          <RefreshCw size={14} />
+          <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
+        </button>
       </div>
 
       {notice && (
@@ -902,7 +430,7 @@ export default function BiddersPage() {
         </div>
       )}
 
-      {isLiveData && loadError && (
+      {loadError && (
         <div className="card" style={{ padding: '12px 16px', marginBottom: '16px', borderColor: 'var(--cmp-danger)', color: 'var(--cmp-danger)', fontSize: '13.5px', fontWeight: 600 }}>
           Could not load registrations: {loadError}
         </div>
@@ -916,12 +444,10 @@ export default function BiddersPage() {
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 700, color: 'var(--cmp-brand)' }}>
             {/* Live: bada number = kul registrations (pehle approved dikhta tha, "0 … 1 total" confusing tha) */}
-            {isLiveData ? counts.all : counts.approved}
+            {counts.all}
           </p>
           <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-            {isLiveData
-              ? `${counts.approved} approved · ${counts.pending} pending review`
-              : `${counts.pending} pending review · ${counts.all} total`}
+            {`${counts.approved} approved · ${counts.pending} pending review`}
           </p>
         </div>
 
@@ -930,10 +456,10 @@ export default function BiddersPage() {
             Cheques held now
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 700, color: 'var(--cmp-brand)' }}>
-            {isLiveData ? plural(counts.chequeReceived, 'cheque') : formatAED(heldTotal, true)}
+            {plural(counts.chequeReceived, 'cheque')}
           </p>
           <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-            {isLiveData ? 'security cheques in vault' : `${counts.chequeReceived} security cheques in vault`}
+            security cheques in vault
           </p>
         </div>
 
@@ -942,10 +468,10 @@ export default function BiddersPage() {
             Ready to return
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 700, color: 'var(--cmp-brand)' }}>
-            {isLiveData ? plural(counts.chequeReady, 'cheque') : formatAED(readyToReturnTotal, true)}
+            {plural(counts.chequeReady, 'cheque')}
           </p>
           <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-            {isLiveData ? 'marked ready to return' : `${readyToReturnCount} non-winning bidders`}
+            marked ready to return
           </p>
         </div>
 
@@ -954,10 +480,10 @@ export default function BiddersPage() {
             Awaiting cheque
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 700, color: 'var(--cmp-brand)' }}>
-            {isLiveData ? plural(counts.chequeAwaiting, 'cheque') : formatAED(awaitingTotal, true)}
+            {plural(counts.chequeAwaiting, 'cheque')}
           </p>
           <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-            {isLiveData ? 'buyers yet to lodge' : `${counts.chequeAwaiting} bidder yet to lodge`}
+            buyers yet to lodge
           </p>
         </div>
       </div>
@@ -1021,7 +547,7 @@ export default function BiddersPage() {
           Declined ({counts.declined})
         </button>
 
-        {isLiveData && canManageCheques && counts.chequeReceived > 0 && (
+        {canManageCheques && counts.chequeReceived > 0 && (
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -1033,16 +559,6 @@ export default function BiddersPage() {
           </button>
         )}
 
-        {!isLiveData && readyToReturnCount > 0 && (
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            style={{ marginInlineStart: 'auto' }}
-            onClick={handleReturnAllReady}
-          >
-            Return all ready ({readyToReturnCount})
-          </button>
-        )}
       </div>
 
       {/* Merged Bidders + Cheques + Offers Table */}
@@ -1069,11 +585,6 @@ export default function BiddersPage() {
               </tr>
             ) : (
               filteredRows.map((row) => {
-                const canApprove =
-                  row.status === 'pending' &&
-                  row.identityStatus === 'verified' &&
-                  row.chequeStatus === 'received';
-
                 return (
                   <tr key={row.id}>
                     {/* Buyer / Bidder */}
@@ -1210,89 +721,7 @@ export default function BiddersPage() {
 
                     {/* Combined Actions */}
                     <td style={{ minWidth: '230px' }}>
-                      {row.isLive ? renderLiveActions(row) : (
-                      <div className="row" style={{ gap: '6px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                        {row.chequeStatus === 'awaiting' && (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() => handleMarkReceived(row.id, row.name)}
-                          >
-                            Mark cheque received
-                          </button>
-                        )}
-
-                        {row.status === 'pending' && (
-                          <>
-                            {canApprove ? (
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
-                                onClick={() => handleApprove(row.id, row.name)}
-                              >
-                                Approve
-                              </button>
-                            ) : row.identityStatus === 'checking' ? (
-                              <span className="faint" style={{ fontSize: '12px' }}>
-                                Waiting for identity
-                              </span>
-                            ) : row.identityStatus === 'failed' ? (
-                              <span className="faint" style={{ fontSize: '12px' }}>
-                                Identity failed
-                              </span>
-                            ) : null}
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => handleDecline(row.id, row.name)}
-                            >
-                              Decline
-                            </button>
-                          </>
-                        )}
-
-                        {row.status === 'approved' && row.chequeStatus === 'received' && row.isWinningBidder && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-outline btn-sm"
-                              onClick={() => handleReturnSingle(row.id, row.name)}
-                            >
-                              Return on completion
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => handleCashCheque(row.id, row.name)}
-                            >
-                              Cash cheque
-                            </button>
-                          </>
-                        )}
-
-                        {row.status === 'approved' && row.chequeStatus === 'received' && row.isReadyToReturn && !row.isWinningBidder && (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() => handleReturnSingle(row.id, row.name)}
-                          >
-                            Return cheque
-                          </button>
-                        )}
-
-                        {row.status === 'approved' && row.chequeStatus === 'received' && !row.isReadyToReturn && !row.isWinningBidder && (
-                          <span className="faint" style={{ fontSize: '12px', color: 'var(--cmp-brand)', fontWeight: 600 }}>
-                            ✓ Active · Held until close
-                          </span>
-                        )}
-
-                        {row.status === 'declined' && (
-                          <span className="faint" style={{ fontSize: '12px' }}>
-                            Access blocked
-                          </span>
-                        )}
-                      </div>
-                      )}
+                      {renderLiveActions(row)}
                     </td>
                   </tr>
                 );

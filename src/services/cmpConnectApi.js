@@ -197,7 +197,7 @@ async function apiRequest(endpoint, options = {}) {
       QUOTA_ENDPOINT.test(endpoint.split('?')[0]) &&
       typeof window !== 'undefined'
     ) {
-      window.dispatchEvent(new CustomEvent(QUOTA_EVENT, { detail: { status: response.status, code: data?.code || null } }));
+      window.dispatchEvent(new CustomEvent(QUOTA_EVENT, { detail: { status: response.status, code: data?.code || null, details: data?.details || null, message: data?.message || null } }));
     }
 
     if (!response.ok) {
@@ -536,6 +536,14 @@ export const cmpConnectApi = {
   // Company ka plan (ya null). ACTIVE/TRIALING = chalu, PAST_DUE/UNPAID = payment overdue.
   async getSubscription(options = {}) {
     return apiRequest('/api/cmpConnect/billing/subscription', { method: 'GET', ...options });
+  },
+  // Owner ko Stripe invoices bhi (number, status, amount, pdfUrl, hostedUrl); baqi ko field aati hi nahi
+  async getSubscriptionWithInvoices(limit = 24, options = {}) {
+    return apiRequest(`/api/cmpConnect/billing/subscription?include=invoices&limit=${limit}`, { method: 'GET', ...options });
+  },
+  // Credits ka khata: balance, is period ka jama/kharch, history (GRANT/DEDUCT/REVERSAL/ADJUST)
+  async getWallet({ page = 1, limit = 50 } = {}, options = {}) {
+    return apiRequest(`/api/cmpConnect/billing/wallet?page=${page}&limit=${limit}`, { method: 'GET', ...options });
   },
   // { key: 'pro-yearly' } → { url } Stripe ka hosted checkout page
   // successPath / cancelPath: sirf path — origin backend khud lagata hai

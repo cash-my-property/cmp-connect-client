@@ -4,62 +4,16 @@ import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { ArrowUpRight, RefreshCw } from 'lucide-react';
 
-const initialResults = [
-  {
-    id: 'CMP-L-004098',
-    rtoRef: 'CMP-L-004098',
-    title: 'One bed in The Address Residences',
-    community: 'Downtown Dubai',
-    agent: 'Layla Haddad',
-    outcome: 'Sold',
-    outcomeCategory: 'SOLD',
-    closedDate: '12 Sep 2026',
-    startingPrice: 'AED 2,200,000',
-    closingPrice: 'AED 2,340,000',
-    againstStart: 6.4,
-    offersCount: 27
-  },
-  {
-    id: 'CMP-L-004076',
-    rtoRef: 'CMP-L-004076',
-    title: 'Furnished studio with pool view',
-    community: 'Jumeirah Village Circle',
-    agent: 'Arjun Mehta',
-    outcome: 'Not sold',
-    outcomeCategory: 'SOLD_FAIL',
-    closedDate: '10 Sep 2026',
-    startingPrice: 'AED 700,000',
-    closingPrice: '—',
-    againstStart: null,
-    offersCount: 0
-  },
-  {
-    id: 'CMP-L-004051',
-    rtoRef: 'CMP-L-004051',
-    title: 'Canal view three bed with study',
-    community: 'Business Bay',
-    agent: 'Karim Saleh',
-    outcome: 'Sold',
-    outcomeCategory: 'SOLD',
-    closedDate: '30 Aug 2026',
-    startingPrice: 'AED 3,300,000',
-    closingPrice: 'AED 3,610,000',
-    againstStart: 9.4,
-    offersCount: 22
-  }
-];
-
 export default function ResultsPage() {
-  const { isLiveData, authToken } = useApp();
+  const { authToken } = useApp();
   const token = authToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('cmp_connect_auth_token') : null);
-  const [results, setResults] = useState(() => (isLiveData ? [] : initialResults));
+  const [results, setResults] = useState([]);
   const [serverStats, setServerStats] = useState(null);
   const [serverCounts, setServerCounts] = useState(null);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('all');
 
   const fetchLiveResults = useCallback(async () => {
-    if (!isLiveData) return;
     setLoading(true);
     try {
       const res = await cmpConnectApi.getRtoResults({ status: filter, limit: 50 }, token);
@@ -146,15 +100,11 @@ export default function ResultsPage() {
     } finally {
       setLoading(false);
     }
-  }, [isLiveData, filter, token]);
+  }, [filter, token]);
 
   useEffect(() => {
-    if (isLiveData) {
-      fetchLiveResults();
-    } else {
-      setResults(initialResults);
-    }
-  }, [isLiveData, fetchLiveResults]);
+    fetchLiveResults();
+  }, [fetchLiveResults]);
 
   const filteredResults = useMemo(() => {
     if (filter === 'all') return results;
@@ -162,30 +112,24 @@ export default function ResultsPage() {
   }, [results, filter]);
 
   const counts = {
-    all: isLiveData && serverCounts?.all != null ? serverCounts.all : results.length,
-    SOLD: isLiveData && serverCounts?.SOLD != null ? serverCounts.SOLD : results.filter((r) => r.outcomeCategory === 'SOLD').length,
-    SOLD_FAIL: isLiveData && serverCounts?.SOLD_FAIL != null ? serverCounts.SOLD_FAIL : results.filter((r) => r.outcomeCategory === 'SOLD_FAIL').length
+    all: serverCounts?.all != null ? serverCounts.all : results.length,
+    SOLD: serverCounts?.SOLD != null ? serverCounts.SOLD : results.filter((r) => r.outcomeCategory === 'SOLD').length,
+    SOLD_FAIL: serverCounts?.SOLD_FAIL != null ? serverCounts.SOLD_FAIL : results.filter((r) => r.outcomeCategory === 'SOLD_FAIL').length
   };
 
-  const sellThroughDisplay = isLiveData
-    ? serverStats?.sellThrough != null
-      ? `${serverStats.sellThrough}%`
-      : counts.all > 0
-        ? `${Math.round((counts.SOLD / counts.all) * 100)}%`
-        : '—'
-    : '67%';
+  const sellThroughDisplay = serverStats?.sellThrough != null
+    ? `${serverStats.sellThrough}%`
+    : counts.all > 0
+      ? `${Math.round((counts.SOLD / counts.all) * 100)}%`
+      : '—';
 
-  const avgAboveStartDisplay = isLiveData
-    ? serverStats?.averageAboveStart != null
-      ? `+${serverStats.averageAboveStart}%`
-      : '—'
-    : '+7.9%';
+  const avgAboveStartDisplay = serverStats?.averageAboveStart != null
+    ? `+${serverStats.averageAboveStart}%`
+    : '—';
 
-  const soldValueDisplay = isLiveData
-    ? serverStats?.soldValue != null && serverStats.soldValue > 0
-      ? `AED ${Number(serverStats.soldValue).toLocaleString()}`
-      : 'AED 0'
-    : 'AED 5,950,000';
+  const soldValueDisplay = serverStats?.soldValue != null && serverStats.soldValue > 0
+    ? `AED ${Number(serverStats.soldValue).toLocaleString()}`
+    : 'AED 0';
 
   const getOutcomeBadge = (outcome) => {
     const dotBg = outcome === 'Sold' ? 'var(--cmp-brand)' : 'var(--cmp-text-faint)';
@@ -217,17 +161,15 @@ export default function ResultsPage() {
           </p>
         </div>
 
-        {isLiveData && (
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={fetchLiveResults}
-            disabled={loading}
-          >
-            <RefreshCw size={14} />
-            <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={fetchLiveResults}
+          disabled={loading}
+        >
+          <RefreshCw size={14} />
+          <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
+        </button>
       </div>
 
       {/* 3 Stat Cards (Section 13.6) */}

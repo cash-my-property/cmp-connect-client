@@ -25,16 +25,16 @@ import { cmpConnectApi, getDeviceId } from '../../services/cmpConnectApi';
 const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[!@#$%^&*]).{8,}$/;
 
 export default function SecurityPage() {
-  const { agency, authToken, updateToken, isLiveData, account, can } = useApp();
+  const { agency, authToken, updateToken, account, can } = useApp();
   const [is2FaEnabled, setIs2FaEnabled] = useState(true);
   // Live: org-wide 2FA switch (GET/PATCH /company/security, permission security.manage)
-  const canManageSecurity = !isLiveData || can('security.manage');
-  const [is2FaLoaded, setIs2FaLoaded] = useState(!isLiveData);
+  const canManageSecurity = can('security.manage');
+  const [is2FaLoaded, setIs2FaLoaded] = useState(false);
   const [isSaving2Fa, setIsSaving2Fa] = useState(false);
   const [twoFaLoadError, setTwoFaLoadError] = useState(null);
 
   useEffect(() => {
-    if (!isLiveData || !canManageSecurity) return;
+    if (!canManageSecurity) return;
     let cancelled = false;
     cmpConnectApi
       .getCompanySecurity(authToken)
@@ -50,7 +50,7 @@ export default function SecurityPage() {
         if (!cancelled) setIs2FaLoaded(true);
       });
     return () => { cancelled = true; };
-  }, [isLiveData, canManageSecurity, authToken]);
+  }, [canManageSecurity, authToken]);
   const [isPasswordlessEnforced, setIsPasswordlessEnforced] = useState(false);
   const [notice, setNotice] = useState(null);
 
@@ -198,12 +198,6 @@ export default function SecurityPage() {
   };
 
   const handleToggle2Fa = async () => {
-    // Mock mode: sirf local toggle (pehle jaisa)
-    if (!isLiveData) {
-      setIs2FaEnabled(!is2FaEnabled);
-      showNotice(is2FaEnabled ? '2-Factor Authentication disabled.' : '2-Factor Authentication enabled.');
-      return;
-    }
     const next = !is2FaEnabled;
     const ok = window.confirm(
       next
@@ -500,22 +494,19 @@ export default function SecurityPage() {
                 padding: '4px 10px'
               }}
             >
-              {isLiveData && !canManageSecurity ? 'Company setting' : is2FaEnabled ? 'Enabled' : 'Disabled'}
+              {!canManageSecurity ? 'Company setting' : is2FaEnabled ? 'Enabled' : 'Disabled'}
             </span>
           </h2>
         </div>
         <p style={{ margin: '12px 0', fontSize: '14px' }} className="muted">
-          {isLiveData
-            ? 'When 2-factor authentication is on, anyone in your company who signs in from a new device must enter a 6-digit code sent to their email. Devices that have signed in before are not asked again.'
-            : '2-factor authentication adds an extra layer of security to your agency portal account.'}
+          When 2-factor authentication is on, anyone in your company who signs in from a new device must enter a 6-digit code sent to their email. Devices that have signed in before are not asked again.
         </p>
 
-        {isLiveData && twoFaLoadError && (
+        {twoFaLoadError && (
           <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--cmp-danger)' }}>{twoFaLoadError}</p>
         )}
 
         {/* Live: sirf email code chalta hai (backend) — authenticator / SMS abhi nahi */}
-        {isLiveData ? (
           <div className="card" style={{ padding: '14px 20px' }}>
             <div className="row" style={{ gap: '12px', alignItems: 'flex-start' }}>
               <span
@@ -545,93 +536,6 @@ export default function SecurityPage() {
               </div>
             </div>
           </div>
-        ) : (
-        <div className="card" style={{ padding: '6px 20px' }}>
-          <p style={{ margin: '12px 0 0', fontWeight: 700, fontSize: '14px' }}>
-            2-factor authentication methods
-          </p>
-
-          <div
-            className="row"
-            style={{
-              gap: '12px',
-              padding: '14px 0',
-              alignItems: 'flex-start',
-              borderBottom: '1px solid var(--cmp-border)'
-            }}
-          >
-            <span
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                display: 'grid',
-                placeItems: 'center',
-                background: 'var(--cmp-brand-subtle)',
-                color: 'var(--cmp-brand)',
-                flexShrink: 0
-              }}
-            >
-              <Smartphone size={16} />
-            </span>
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>Authenticator App</p>
-              <p className="muted" style={{ margin: '2px 0 0', fontSize: '13px' }}>
-                Use Google Authenticator or Microsoft Authenticator to generate one-time TOTP codes.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => showNotice('Authenticator app setup modal.')}
-            >
-              Set up
-            </button>
-          </div>
-
-          <div
-            className="row"
-            style={{
-              gap: '12px',
-              padding: '14px 0',
-              alignItems: 'flex-start'
-            }}
-          >
-            <span
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                display: 'grid',
-                placeItems: 'center',
-                background: 'var(--cmp-brand-subtle)',
-                color: 'var(--cmp-brand)',
-                flexShrink: 0
-              }}
-            >
-              <Mail size={16} />
-            </span>
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>
-                Email &amp; SMS{' '}
-                <span className="badge" style={{ marginInlineStart: '8px', background: 'var(--cmp-brand-subtle)', color: 'var(--cmp-success)' }}>
-                  Configured
-                </span>
-              </p>
-              <p className="muted" style={{ margin: '2px 0 0', fontSize: '13px' }}>
-                Receive verification codes via {agency.currentUser.email}.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => showNotice('SMS/Email reconfigure modal.')}
-            >
-              Reconfigure
-            </button>
-          </div>
-        </div>
-        )}
 
         {canManageSecurity && (
           <div className="row" style={{ justifyContent: 'flex-end', marginTop: '14px' }}>

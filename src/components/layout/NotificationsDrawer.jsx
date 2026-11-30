@@ -31,7 +31,7 @@ const formatAt = (iso) => {
 const emitChanged = () => window.dispatchEvent(new Event('cmp:notifications-changed'));
 
 export default function NotificationsDrawer() {
-  const { isNotificationsOpen, setIsNotificationsOpen, needsYou, dismissNeedsYou, isLiveData, authToken } = useApp();
+  const { isNotificationsOpen, setIsNotificationsOpen, authToken } = useApp();
   const navigate = useNavigate();
 
   // Live: latest 10 bell notifications (drawer khulte hi fetch)
@@ -41,7 +41,7 @@ export default function NotificationsDrawer() {
   const [liveUnread, setLiveUnread] = useState(0);
 
   useEffect(() => {
-    if (!isLiveData || !authToken || !isNotificationsOpen) return undefined;
+    if (!authToken || !isNotificationsOpen) return undefined;
     let cancelled = false;
     setLiveLoading(true);
     setLiveError(null);
@@ -58,14 +58,9 @@ export default function NotificationsDrawer() {
         if (!cancelled) setLiveLoading(false);
       });
     return () => { cancelled = true; };
-  }, [isLiveData, authToken, isNotificationsOpen]);
+  }, [authToken, isNotificationsOpen]);
 
   if (!isNotificationsOpen) return null;
-
-  const handleAction = (item) => {
-    setIsNotificationsOpen(false);
-    navigate(item.actionUrl);
-  };
 
   // Live click: optimistic read, phir link pe jao
   const handleLiveClick = (n) => {
@@ -127,8 +122,8 @@ export default function NotificationsDrawer() {
         >
           <div className="row" style={{ gap: '10px' }}>
             <Bell size={20} style={{ color: 'var(--cmp-brand)' }} />
-            <h2 style={{ fontSize: '17px' }}>{isLiveData ? 'Notifications' : 'Urgent Action Feed'}</h2>
-            <span className="count-badge">{isLiveData ? liveUnread : needsYou.length}</span>
+            <h2 style={{ fontSize: '17px' }}>Notifications</h2>
+            <span className="count-badge">{liveUnread}</span>
           </div>
           <button
             type="button"
@@ -141,7 +136,6 @@ export default function NotificationsDrawer() {
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '16px' }}>
-          {isLiveData ? (
             <>
               {liveError && (
                 <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--cmp-danger)' }}>{liveError}</p>
@@ -201,93 +195,19 @@ export default function NotificationsDrawer() {
                 </div>
               )}
             </>
-          ) : needsYou.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px 20px' }} className="muted">
-              You're all caught up! No urgent tasks waiting.
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gap: '10px' }}>
-              {needsYou.map((item) => (
-                <div
-                  key={item.id}
-                  className="card"
-                  style={{
-                    padding: '12px 14px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                    borderLeft: `4px solid ${
-                      item.severity === 'Now'
-                        ? 'var(--cmp-danger)'
-                        : item.severity === 'Soon'
-                        ? 'var(--cmp-warning)'
-                        : 'var(--cmp-brand)'
-                    }`
-                  }}
-                >
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 800,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color:
-                          item.severity === 'Now'
-                            ? 'var(--cmp-danger)'
-                            : item.severity === 'Soon'
-                            ? 'var(--cmp-warning)'
-                            : 'var(--cmp-brand)'
-                      }}
-                    >
-                      {item.severity}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ padding: '0 6px', height: '24px' }}
-                      onClick={() => dismissNeedsYou(item.id)}
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                  <div>
-                    <strong style={{ fontSize: '13.5px', display: 'block' }}>
-                      {item.title}
-                    </strong>
-                    <span className="muted" style={{ fontSize: '12.5px' }}>
-                      {item.subtitle}
-                    </span>
-                  </div>
-                  <div className="row" style={{ justifyContent: 'flex-end', marginTop: '4px' }}>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => handleAction(item)}
-                    >
-                      <span>{item.actionLabel}</span>
-                      <ArrowRight size={13} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
-        {isLiveData && (
-          <div style={{ padding: '12px 16px', borderTop: '1px solid var(--cmp-border)' }}>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              style={{ width: '100%', justifyContent: 'center' }}
-              onClick={handleViewAll}
-            >
-              <span>View all</span>
-              <ArrowRight size={13} />
-            </button>
-          </div>
-        )}
+        <div style={{ padding: '12px 16px', borderTop: '1px solid var(--cmp-border)' }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ width: '100%', justifyContent: 'center' }}
+            onClick={handleViewAll}
+          >
+            <span>View all</span>
+            <ArrowRight size={13} />
+          </button>
+        </div>
       </div>
     </div>
   );

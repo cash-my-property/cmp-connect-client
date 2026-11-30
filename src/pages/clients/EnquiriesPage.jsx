@@ -1,11 +1,10 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import {
   CountBadge,
   SearchInput
 } from '../../components/ui';
-import { exportToCsv } from '../../utils';
 import { useDebounce } from '../../hooks';
 import {
   SlidersHorizontal,
@@ -67,14 +66,11 @@ const mapLeadToRow = (lead) => ({
 });
 
 export default function EnquiriesPage() {
-  const { clients, isLiveData, authToken, can } = useApp();
+  const { authToken, can } = useApp();
   const canExport = can('leads.export');
   const [search, setSearch] = useState('');
-  const [sourceFilter, setSourceFilter] = useState('Everything'); // 'Everything' | 'Owner Selling' | 'Via agents'
   const [copiedId, setCopiedId] = useState(null);
 
-  const ownerSellingCount = useMemo(() => clients.filter((c) => c.source === 'owner_selling').length, [clients]);
-  const viaAgentsCount = useMemo(() => clients.filter((c) => c.source === 'via_agents').length, [clients]);
 
   const debouncedSearch = useDebounce(search, 200);
 
@@ -90,7 +86,6 @@ export default function EnquiriesPage() {
   const requestIdRef = useRef(0);
 
   const loadLeads = useCallback(async () => {
-    if (!isLiveData) return;
     const reqId = ++requestIdRef.current;
     setLoading(true);
     setLoadError('');
@@ -113,7 +108,7 @@ export default function EnquiriesPage() {
     } finally {
       if (reqId === requestIdRef.current) setLoading(false);
     }
-  }, [isLiveData, authToken, debouncedSearch, page]);
+  }, [authToken, debouncedSearch, page]);
 
   useEffect(() => {
     loadLeads();
@@ -125,34 +120,8 @@ export default function EnquiriesPage() {
     setPage(1);
   }, []);
 
-  const filtered = useMemo(() => {
-    // Live mode: search backend pe ho chuka
-    if (isLiveData) return liveRows;
-
-    const q = debouncedSearch.trim().toLowerCase();
-
-    return clients.filter((c) => {
-      const matchesSource =
-        sourceFilter === 'Everything'
-          ? true
-          : sourceFilter === 'Owner Selling'
-          ? c.source === 'owner_selling'
-          : c.source === 'via_agents';
-
-      if (!matchesSource) return false;
-
-      if (q) {
-        return (
-          c.name.toLowerCase().includes(q) ||
-          c.propertyTitle.toLowerCase().includes(q) ||
-          c.phone.includes(q) ||
-          (c.email && c.email.toLowerCase().includes(q))
-        );
-      }
-
-      return true;
-    });
-  }, [isLiveData, liveRows, clients, sourceFilter, debouncedSearch]);
+  // Search backend pe ho chuka
+  const filtered = liveRows;
 
   const handleCopyRef = useCallback((id, e) => {
     e.preventDefault();
@@ -163,8 +132,8 @@ export default function EnquiriesPage() {
   }, []);
 
   const handleExportCsv = useCallback(async () => {
-    // Live mode: backend CSV download
-    if (isLiveData) {
+    // Backend CSV download
+    {
       setExporting(true);
       setExportError('');
       try {
@@ -182,20 +151,8 @@ export default function EnquiriesPage() {
       } finally {
         setExporting(false);
       }
-      return;
     }
-    const headers = ['Lead Name', 'Phone', 'Email', 'Source', 'Property', 'Status', 'Agent'];
-    const rows = filtered.map((c) => [
-      c.name,
-      c.phone,
-      c.email || '',
-      c.leadType,
-      c.propertyTitle,
-      c.statusState,
-      c.agent
-    ]);
-    exportToCsv('cmp-leads-export', headers, rows);
-  }, [isLiveData, authToken, debouncedSearch, filtered]);
+  }, [authToken, debouncedSearch]);
 
   const renderChannelIcon = (channel) => {
     switch (channel) {
@@ -265,7 +222,7 @@ export default function EnquiriesPage() {
               letterSpacing: '-0.02em'
             }}
           >
-            Enquiries <CountBadge count={isLiveData ? pagination.total : filtered.length} />
+            Enquiries <CountBadge count={pagination.total} />
           </h1>
         </div>
         <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
@@ -318,40 +275,18 @@ export default function EnquiriesPage() {
           <button
             type="button"
             role="tab"
-            aria-selected={sourceFilter === 'Everything'}
-            onClick={() => setSourceFilter('Everything')}
+            aria-selected
           >
-            Everything {isLiveData ? enquiriesTabCount : clients.length}
+            Everything {enquiriesTabCount}
           </button>
-          {/* Owner Selling / Via agents ka backend equivalent nahi hai — live mode mein hide */}
-          {!isLiveData && (
-            <>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sourceFilter === 'Owner Selling'}
-                onClick={() => setSourceFilter('Owner Selling')}
-              >
-                Owner Selling {ownerSellingCount}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sourceFilter === 'Via agents'}
-                onClick={() => setSourceFilter('Via agents')}
-              >
-                Via agents {viaAgentsCount}
-              </button>
-            </>
-          )}
         </div>
       </div>
 
-      {/* Live mode: loading / error */}
-      {isLiveData && loading && liveRows.length === 0 && !loadError && (
+      {/* Loading / error */}
+      {loading && liveRows.length === 0 && !loadError && (
         <p className="muted" style={{ fontSize: '14px', margin: '0 0 12px' }}>Loading…</p>
       )}
-      {isLiveData && loadError ? (
+      {loadError ? (
         <div className="card" style={{ padding: '24px', textAlign: 'center' }}>
           <p className="muted" style={{ margin: '0 0 12px', fontSize: '14px' }}>{loadError}</p>
           <button type="button" className="btn btn-outline btn-sm" onClick={loadLeads}>
@@ -384,9 +319,9 @@ export default function EnquiriesPage() {
                     No client enquiries found
                   </p>
                   <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-                    {isLiveData
-                      ? 'No live client enquiries recorded yet. Once clients enquire about your listings, they will appear here.'
-                      : 'Try adjusting your search query or filters to find what you are looking for.'}
+                    {debouncedSearch.trim()
+                      ? 'Try adjusting your search to find what you are looking for.'
+                      : 'No client enquiries recorded yet. Once clients enquire about your listings, they will appear here.'}
                   </p>
                 </td>
               </tr>
@@ -486,7 +421,7 @@ export default function EnquiriesPage() {
                         {item.propertyTitle}
                       </span>
                       {/* Live: image nahi hai, sirf ref + copy */}
-                      {isLiveData && item.propertyRef && (
+                      {item.propertyRef && (
                         <span className="row" style={{ gap: '6px', display: 'flex', marginTop: '2px' }}>
                           <button
                             type="button"
@@ -592,7 +527,7 @@ export default function EnquiriesPage() {
                         Message
                       </a>
                       ) : null
-                    ) : !isLiveData || item.email ? (
+                    ) : item.email ? (
                       <a
                         className="btn btn-outline btn-sm"
                         href={`mailto:${item.email}?subject=${encodeURIComponent(item.propertyRef || 'Enquiry')}`}
@@ -616,8 +551,8 @@ export default function EnquiriesPage() {
         </table>
       </div>
 
-      {/* Live mode: simple prev/next pagination */}
-      {isLiveData && pagination.pages > 1 && (
+      {/* Simple prev/next pagination */}
+      {pagination.pages > 1 && (
         <div className="row" style={{ gap: '10px', justifyContent: 'flex-end', marginTop: '12px', alignItems: 'center' }}>
           <button
             type="button"

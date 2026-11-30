@@ -1,17 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import {
-  initialAgency,
-  initialListings,
-  initialClients,
-  initialRtoLots,
-  initialFollowUps,
-  teamMembers,
-  needsYouItems,
-  initialTransactions
-} from '../data/mockData';
 
 import { cmpConnectApi, getAuthToken, setAuthToken, clearAuthToken, QUOTA_EVENT } from '../services/cmpConnectApi';
-import { allowanceMeta, mockFreeAllowance, normalizeAllowance } from '../utils/freeAllowance';
+import { allowanceMeta, normalizeAllowance } from '../utils/freeAllowance';
 import { can as checkPermission, hasAny as checkHasAny } from '../utils/permissions';
 
 const AppContext = createContext();
@@ -31,103 +21,44 @@ export function AppProvider({ children }) {
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
 
-  // Data Mode State: 'live' (default, strictly real APIs, zero static data) vs 'mock' (rich demo data, APIs off)
-  const [dataMode, setDataModeState] = useState(() => {
-    return localStorage.getItem('cmp_connect_data_mode') || 'live';
-  });
+  // Sirf live data — har cheez API se (mock mode hata diya gaya)
 
-  const setDataMode = (mode) => {
-    setDataModeState(mode);
-    localStorage.setItem('cmp_connect_data_mode', mode);
-  };
-
-  const isLiveData = dataMode === 'live';
-  const isMockData = dataMode === 'mock';
-
-  // Initial datasets based on initial dataMode
-  const [agency, setAgency] = useState(() => (dataMode === 'mock' ? initialAgency : {
-    name: 'My Agency',
-    orn: '—',
+  const blankAgency = (acc) => ({
+    name: acc?.organization?.companyName || 'My Agency',
+    orn: acc?.organization?.orn || '—',
     tradeLicense: '—',
     ded: '—',
-    email: '—',
-    phone: '—',
+    email: acc?.email || '—',
+    phone: acc?.mobile || '—',
     whatsapp: '—',
     address: '—',
     website: '—',
     credits: 0,
     creditsExpiryDays: 0,
     currentUser: {
-      name: 'User',
-      initials: 'U',
-      role: 'User',
-      email: '—'
+      name: acc?.fullName || 'User',
+      initials: acc?.fullName
+        ? acc.fullName.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
+        : 'U',
+      role: acc?.role?.name || acc?.role || 'User',
+      email: acc?.email || '—'
     }
-  }));
-  const [listings, setListings] = useState(() => (dataMode === 'mock' ? initialListings : []));
-  const [clients, setClients] = useState(() => (dataMode === 'mock' ? initialClients : []));
-  const [rtoLots, setRtoLots] = useState(() => (dataMode === 'mock' ? initialRtoLots : []));
-  const [followUps, setFollowUps] = useState(() => (dataMode === 'mock' ? initialFollowUps : []));
-  const [team, setTeam] = useState(() => (dataMode === 'mock' ? teamMembers : []));
-  const [needsYou, setNeedsYou] = useState(() => (dataMode === 'mock' ? needsYouItems : []));
-  const [transactions, setTransactions] = useState(() => (dataMode === 'mock' ? initialTransactions : []));
+  });
 
-  // Sync datasets whenever dataMode changes
+  // Shared state — pages apna data API se bharte hain (koi static data nahi)
+  const [agency, setAgency] = useState(() => blankAgency(null));
+  const [listings, setListings] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [rtoLots, setRtoLots] = useState([]);
+  const [followUps, setFollowUps] = useState([]);
+  const [team, setTeam] = useState([]);
+  const [needsYou, setNeedsYou] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+
+  // Account aaye / badle to agency ka khaka us se bharo
   useEffect(() => {
-    if (dataMode === 'mock') {
-      setListings(initialListings);
-      setClients(initialClients);
-      setRtoLots(initialRtoLots);
-      setFollowUps(initialFollowUps);
-      setTeam(teamMembers);
-      setNeedsYou(needsYouItems);
-      setTransactions(initialTransactions);
-      setAgency({
-        ...initialAgency,
-        currentUser: account
-          ? {
-              ...initialAgency.currentUser,
-              name: account.fullName || initialAgency.currentUser.name,
-              email: account.email || initialAgency.currentUser.email,
-              role: account.role?.name || account.role || initialAgency.currentUser.role,
-              initials: account.fullName
-                ? account.fullName.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
-                : initialAgency.currentUser.initials
-            }
-          : initialAgency.currentUser
-      });
-    } else {
-      // Live Data Mode: Clear all static demo data!
-      setListings([]);
-      setClients([]);
-      setRtoLots([]);
-      setFollowUps([]);
-      setTeam([]);
-      setNeedsYou([]);
-      setTransactions([]);
-      setAgency({
-        name: account?.organization?.companyName || 'My Agency',
-        orn: account?.organization?.orn || '—',
-        tradeLicense: '—',
-        ded: '—',
-        email: account?.email || '—',
-        phone: account?.mobile || '—',
-        whatsapp: '—',
-        address: '—',
-        website: '—',
-        credits: 0,
-        creditsExpiryDays: 0,
-        currentUser: {
-          name: account?.fullName || 'User',
-          initials: account?.fullName
-            ? account.fullName.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
-            : 'U',
-          role: account?.role?.name || account?.role || 'User',
-          email: account?.email || '—'
-        }
-      });
-    }
-  }, [dataMode, account]);
+    setAgency((prev) => ({ ...prev, ...blankAgency(account) }));
+  }, [account]);
 
   // Validate session on app mount (supports httpOnly cookies & hybrid tokens)
   useEffect(() => {
@@ -191,7 +122,7 @@ export function AppProvider({ children }) {
   // Multi-tab session synchronization on document visibility change
   useEffect(() => {
     const handleVisibilityChange = async () => {
-      if (document.hidden || !account?.id || isAuthLoading || dataMode === 'mock') {
+      if (document.hidden || !account?.id || isAuthLoading) {
         return;
       }
 
@@ -219,7 +150,7 @@ export function AppProvider({ children }) {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [account?.id, isAuthLoading, dataMode]);
+  }, [account?.id, isAuthLoading]);
 
   const loginUser = ({ token, account: acc, mustChangePassword: mcp, rememberMe = false }) => {
     const effectiveToken = token || (acc ? 'cookie_session_active' : null);
@@ -271,41 +202,23 @@ export function AppProvider({ children }) {
     }
   };
 
-  const isAuthenticated = Boolean(account && !mustChangePassword) || dataMode === 'mock';
+  const isAuthenticated = Boolean(account && !mustChangePassword);
 
-  // Workspace: live mein account type se (onboarding pe approve hua), mock mein avatar menu se switch
-  const [mockWorkspace, setMockWorkspaceState] = useState(() => {
-    try {
-      return localStorage.getItem('cmp_connect_mock_workspace') === 'developer' ? 'developer' : 'agency';
-    } catch {
-      return 'agency';
-    }
-  });
-  const setMockWorkspace = (ws) => {
-    const next = ws === 'developer' ? 'developer' : 'agency';
-    setMockWorkspaceState(next);
-    try {
-      localStorage.setItem('cmp_connect_mock_workspace', next);
-    } catch {}
-  };
-  const workspace = dataMode === 'mock'
-    ? mockWorkspace
-    : (account?.accountType === 'DEVELOPER' ? 'developer' : 'agency');
+  // Workspace: account type se (onboarding pe approve hua)
+  const workspace = account?.accountType === 'DEVELOPER' ? 'developer' : 'agency';
   const isDeveloper = workspace === 'developer';
 
   // Package badalna (upgrade/downgrade) poori company ka faisla — sirf Agency/Developer account ka Owner
-  const canChangePackage = dataMode === 'mock'
-    ? true
-    : Boolean(account && account.role?.key === 'OWNER' && ['AGENCY', 'DEVELOPER'].includes(account.accountType || 'AGENCY'));
+  const canChangePackage = Boolean(account && account.role?.key === 'OWNER' && ['AGENCY', 'DEVELOPER'].includes(account.accountType || 'AGENCY'));
 
   // ── Free allowance ("pehli 5 muft") — header counter + Add screens ──
   // Live: GET /free-allowance (DB se har dafa gina jata hai, cache nahi). Publish / submit /
   // project save ke baad apiRequest QUOTA_EVENT bhejta hai → dobara parh lo.
   const [liveAllowance, setLiveAllowance] = useState(null);
   // { plan, overdue } — free-allowance ke saath aata hai (UNPAID bhi isi se pata chalta hai)
-  const [liveAllowanceMeta, setLiveAllowanceMeta] = useState({ plan: null, overdue: false, grace: null });
+  const [liveAllowanceMeta, setLiveAllowanceMeta] = useState({ plan: null, overdue: false, grace: null, wallet: null });
   const allowanceSeq = useRef(0);
-  const canLoadAllowance = dataMode === 'live' && Boolean(account?.id) && !mustChangePassword;
+  const canLoadAllowance = Boolean(account?.id) && !mustChangePassword;
   const refreshFreeAllowance = useCallback(async () => {
     if (!canLoadAllowance) return;
     const seq = ++allowanceSeq.current;
@@ -319,7 +232,7 @@ export function AppProvider({ children }) {
       // Counter na mile to kuch nahi rokna — bas dikhana band
       if (seq === allowanceSeq.current) {
         setLiveAllowance(null);
-        setLiveAllowanceMeta({ plan: null, overdue: false, grace: null });
+        setLiveAllowanceMeta({ plan: null, overdue: false, grace: null, wallet: null });
       }
     }
   }, [canLoadAllowance]);
@@ -361,31 +274,51 @@ export function AppProvider({ children }) {
     refreshSubscription();
   }, [canLoadAllowance, account?.id, refreshSubscription]);
 
-  // 402 (muft khatam / payment overdue) ya publish ke baad plan bhi dobara parho
+  // Credits kam pade (402 INSUFFICIENT_CREDITS) — banner ke liye { needed, balance, location }
+  const [creditShortfall, setCreditShortfall] = useState(null);
+  const clearCreditShortfall = useCallback(() => setCreditShortfall(null), []);
+
+  // Publish / submit ke baad (kamyab ho ya 402) plan + wallet balance dobara parho — credits kat sakte hain
   useEffect(() => {
     if (!canLoadAllowance) return undefined;
-    const onQuota = (e) => { if (e?.detail?.status === 402) refreshSubscription(); };
+    const onQuota = (e) => {
+      const d = e?.detail || {};
+      if (d.status === 402 && d.code === 'INSUFFICIENT_CREDITS') {
+        setCreditShortfall({
+          needed: Number(d.details?.needed) || null,
+          balance: d.details?.balance != null ? Number(d.details.balance) : null,
+          location: d.details?.price?.location?.name || d.details?.price?.input?.location || null,
+          message: d.message || null,
+          at: Date.now()
+        });
+      } else if (d.status !== 402) {
+        setCreditShortfall(null);
+      }
+      refreshSubscription();
+    };
     window.addEventListener(QUOTA_EVENT, onQuota);
     return () => window.removeEventListener(QUOTA_EVENT, onQuota);
   }, [canLoadAllowance, refreshSubscription]);
 
-  const subscription = dataMode === 'mock' ? null : (liveSubscription ?? null);
-  const allowancePlan = dataMode === 'mock' ? null : liveAllowanceMeta.plan;
-  const subscriptionLoading = dataMode === 'live' && canLoadAllowance && liveSubscription === undefined;
+  const subscription = liveSubscription ?? null;
+  const allowancePlan = liveAllowanceMeta.plan;
+  // Asal credits (wallet) — subscription ya free-allowance se; plan na ho to null
+  const walletBalance = subscription?.wallet?.balance ?? liveAllowanceMeta.wallet?.balance ?? null;
+  const subscriptionLoading = canLoadAllowance && liveSubscription === undefined;
   // Do jagah se: /billing/subscription aur /free-allowance ka plan. Subscription endpoint
   // UNPAID nahi lautata, free-allowance lautata hai — is liye dono dekho.
   const hasActivePlan = ['ACTIVE', 'TRIALING'].includes(subscription?.status)
     || ['ACTIVE', 'TRIALING'].includes(allowancePlan?.status);
   const isPaymentOverdue = ['PAST_DUE', 'UNPAID'].includes(subscription?.status)
-    || (dataMode !== 'mock' && liveAllowanceMeta.overdue);
+    || liveAllowanceMeta.overdue;
   // Grace (admin ke graceDays, default 3): payment fail ke baad itne din publish chalta hai.
   // inGrace = abhi chal raha hai (sirf warning); khatam = 402, publish ruka hua.
-  const paymentGrace = isPaymentOverdue ? (subscription?.grace || (dataMode !== 'mock' ? liveAllowanceMeta.grace : null) || null) : null;
+  const paymentGrace = isPaymentOverdue ? (subscription?.grace || liveAllowanceMeta.grace || null) : null;
   const isPublishingBlocked = isPaymentOverdue && !paymentGrace?.inGrace;
 
   // Plan wali company par '5 muft' ki had nahi lagti (backend) → counter, chips, notes sab chhupa do.
   // Overdue par bhi: wahan sab kuch payment ki wajah se rukta hai, muft ginti se nahi.
-  const freeAllowance = (hasActivePlan || isPaymentOverdue) ? null : (dataMode === 'mock' ? mockFreeAllowance(workspace) : liveAllowance);
+  const freeAllowance = (hasActivePlan || isPaymentOverdue) ? null : liveAllowance;
 
   // Sync data attributes to HTML root element & persist to localStorage
   useEffect(() => {
@@ -566,27 +499,22 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider
       value={{
-        dataMode,
-        setDataMode,
-        isLiveData,
-        isMockData,
         isAuthenticated,
         authToken: authToken || (account ? 'cookie_session_active' : null),
         account,
         setAccount,
         mustChangePassword,
         isAuthLoading,
-        can: (...keys) => (dataMode === 'mock' ? true : checkPermission(account, ...keys)),
-        hasAny: (...keys) => (dataMode === 'mock' ? true : checkHasAny(account, ...keys)),
+        can: (...keys) => checkPermission(account, ...keys),
+        hasAny: (...keys) => checkHasAny(account, ...keys),
         userPermissions: account?.permissions || [],
-        userRole: account?.role || (dataMode === 'mock' ? { key: 'OWNER', name: 'Owner' } : null),
+        userRole: account?.role || null,
         loginUser,
         updateToken,
         logout,
         workspace,
         isDeveloper,
         canChangePackage,
-        setMockWorkspace,
         freeAllowance,
         subscription,
         subscriptionLoading,
@@ -594,6 +522,9 @@ export function AppProvider({ children }) {
         isPaymentOverdue,
         allowancePlan,
         paymentGrace,
+        walletBalance,
+        creditShortfall,
+        clearCreditShortfall,
         isPublishingBlocked,
         refreshSubscription,
         refreshFreeAllowance,

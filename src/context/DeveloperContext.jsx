@@ -1,22 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useApp } from './AppContext';
-import {
-  developerCompany,
-  developerProjects,
-  developerEnquiries,
-  developerTeam
-} from '../data/developerMockData';
-import { normalizeDocuments, documentsSummary, daysUntil } from '../utils/projectDocuments';
+import { normalizeDocuments } from '../utils/projectDocuments';
 import developerApi, { saveBlob } from '../services/developerApi';
 import {
   mapProject, mapAvailability, mapEnquiry, mapMember, mapProfile, mapHome,
-  toProjectPayload, toPartialPayload, toProfilePayload, REGISTRATION_FIELDS, errorCode
+  toProjectPayload, toPartialPayload, toProfilePayload, errorCode
 } from '../utils/developerMappers';
 
 // Developer workspace store — pages hamesha isi ke functions use karte hain.
-// Live Data: /api/cmpConnect/developer/* (server hi source of truth — status, issues, counts).
-// Mock Data: sample data, sab actions browser state mein, same shapes return karte hain.
+// /api/cmpConnect/developer/* (server hi source of truth — status, issues, counts).
 
 const DeveloperContext = createContext(null);
 
@@ -47,7 +40,6 @@ export const AMENITIES = [
 ];
 export const MIN_PHOTOS = 6;
 
-const clone = (v) => JSON.parse(JSON.stringify(v));
 
 // documents ko hamesha poora shape do + purane fields (rera / escrow) documents se sync
 export const withDocuments = (p) => {
@@ -61,7 +53,6 @@ export const withDocuments = (p) => {
     escrowLetter: Boolean(documents.escrowLetter.fileName)
   };
 };
-const loadMockProjects = () => clone(developerProjects).map(withDocuments);
 
 export const unitTotals = (project) => {
   // List rows pe server totals deta hai
@@ -136,7 +127,7 @@ export const timeAgo = (iso) => {
 
 export const newId = (prefix) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-// ── Mock-mode derived data (live mein server deta hai) ──────
+// ── Counts / totals jab server na bheje ──────
 const countBy = (rows, key, keys) => {
   const c = { ALL: rows.length };
   keys.forEach((k) => { c[k] = 0; });
@@ -144,7 +135,8 @@ const countBy = (rows, key, keys) => {
   return c;
 };
 
-function mockProjectTotals(projects, enquiries) {
+// Server ne totals na bheje hon to list se gin lo
+function projectTotalsOf(projects, enquiries) {
   return projects.reduce((acc, p) => {
     const t = unitTotals(p);
     return {
@@ -158,43 +150,7 @@ function mockProjectTotals(projects, enquiries) {
   }, { liveProjects: 0, unitsAvailable: 0, unitsReserved: 0, unitsSold: 0, enquiries30d: 0, views30d: 0, notPickedUp: enquiries.filter((e) => !e.pickedUpBy && e.status === 'NEW').length });
 }
 
-function mockHome(projects, enquiries) {
-  const totals = mockProjectTotals(projects, enquiries);
-  const waiting = enquiries.filter((e) => !e.pickedUpBy && e.status === 'NEW');
-  const oldest = waiting.reduce((o, e) => (!o || e.createdAt < o ? e.createdAt : o), null);
-  const now = new Date().toISOString().slice(0, 10);
-  const upcoming = projects.filter((p) => p.handoverDate && p.handoverDate > now).sort((a, b) => a.handoverDate.localeCompare(b.handoverDate))[0];
-  const needsYou = [];
-  if (waiting.length) needsYou.push({ type: 'ENQUIRIES_WAITING', count: waiting.length, title: `${waiting.length} enquiries nobody has picked up yet` });
-  projects.filter((p) => p.status !== 'HANDED_OVER').forEach((p) => {
-    const issues = projectIssues(p);
-    if (issues.length) needsYou.push({ type: 'PROJECT_BLOCKED', projectId: p.id, projectName: p.name, issues, title: `${p.name} needs ${issues.length} things before it can go live` });
-  });
-  projects.forEach((p) => {
-    const s = documentsSummary(p.documents);
-    [...s.expired, ...s.expiringSoon].forEach((d) => {
-      needsYou.push({ type: 'PERMIT_EXPIRING', projectId: p.id, projectName: p.name, docLabel: d.label, days: daysUntil(p.documents[d.key].expiresOn) });
-    });
-  });
-  const reserved = enquiries.filter((e) => e.status === 'RESERVED').length;
-  if (reserved) needsYou.push({ type: 'RESERVATION_PENDING', count: reserved, title: `${reserved} reservations waiting on paperwork` });
-  return {
-    stats: {
-      liveProjects: totals.liveProjects,
-      totalProjects: projects.length,
-      unitsAvailable: totals.unitsAvailable,
-      unitsReserved: totals.unitsReserved,
-      unitsSold: totals.unitsSold,
-      enquiriesWaiting: waiting.length,
-      oldestWaitingSince: oldest,
-      nextHandover: upcoming ? { projectId: upcoming.id, name: upcoming.name, handoverDate: upcoming.handoverDate } : null
-    },
-    needsYou,
-    projects: projects.filter((p) => p.status !== 'DRAFT')
-  };
-}
-
-// Server options (live) ya local defaults (mock / server fail) — ek hi shape
+// Server options ya local defaults (server fail) — ek hi shape
 export function buildProjectOptions(o) {
   const list = (v, fallback) => (Array.isArray(v) && v.length ? v : fallback);
   const statusLabels = Object.fromEntries(Object.entries(PROJECT_STATUS).map(([k, v]) => [k, v.label]));
@@ -221,16 +177,9 @@ export function useProjectOptions() {
 }
 
 export function DeveloperProvider({ children }) {
-  const { isMockData, isLiveData, account } = useApp();
-  const live = isLiveData;
+  const { account } = useApp();
 
-  // Mock state
-  const [mockCompany, setMockCompany] = useState(() => clone(developerCompany));
-  const [mockProjects, setMockProjects] = useState(loadMockProjects);
-  const [mockEnquiries, setMockEnquiries] = useState(() => clone(developerEnquiries));
-  const [mockTeam, setMockTeam] = useState(() => clone(developerTeam));
-
-  // Live caches
+  // Server caches
   const [liveProjects, setLiveProjects] = useState([]);
   const [liveProjectMeta, setLiveProjectMeta] = useState({ counts: null, totals: null });
   const [liveDetails, setLiveDetails] = useState({});
@@ -244,46 +193,21 @@ export function DeveloperProvider({ children }) {
   const [roles, setRoles] = useState([]);
   const [options, setOptions] = useState(null);
 
-  // Mode badle to sab reset
-  useEffect(() => {
-    setMockCompany(clone(developerCompany));
-    setMockProjects(loadMockProjects());
-    setMockEnquiries(clone(developerEnquiries));
-    setMockTeam(clone(developerTeam));
-    setLiveProjects([]);
-    setLiveDetails({});
-    setLiveEnquiries([]);
-    setLiveTeam([]);
-    setLiveProfile(null);
-    setLiveHome(null);
-    setLiveAvailability(null);
-  }, [isMockData]);
-
-  const liveRef = useRef(live);
-  liveRef.current = live;
   const liveDetailsRef = useRef(liveDetails);
   liveDetailsRef.current = liveDetails;
-  const mockProjectsRef = useRef(mockProjects);
-  mockProjectsRef.current = mockProjects;
-  const mockTeamRef = useRef(mockTeam);
-  mockTeamRef.current = mockTeam;
   const liveProfileRef = useRef(liveProfile);
   liveProfileRef.current = liveProfile;
 
-  const companyName = live
-    ? account?.organization?.companyName || account?.organization?.name || liveProfile?.name || ''
-    : mockCompany?.name;
+  const companyName = account?.organization?.companyName || account?.organization?.name || liveProfile?.name || '';
 
   // ── Projects ──────────────────────────────────────────────
   const loadProjects = useCallback(async (params = {}) => {
-    if (!liveRef.current) return;
     const res = await developerApi.listProjects({ limit: 100, ...params });
     setLiveProjects((res?.data || []).map(mapProject));
     setLiveProjectMeta({ counts: res?.counts || null, totals: res?.totals || null });
   }, []);
 
   const loadProject = useCallback(async (id) => {
-    if (!liveRef.current) return null;
     const res = await developerApi.getProject(id);
     const p = mapProject(res?.data);
     setLiveDetails((prev) => ({ ...prev, [p.id]: p }));
@@ -291,16 +215,15 @@ export function DeveloperProvider({ children }) {
   }, []);
 
   const loadOptions = useCallback(async () => {
-    if (!liveRef.current) return null;
     const res = await developerApi.projectOptions().catch(() => null);
     if (res?.data) setOptions(res.data);
     return res?.data || null;
   }, []);
 
-  // Form options (stages, emirates, unit kinds, labels, amenities) — live mein server se, ek dafa
+  // Form options (stages, emirates, unit kinds, labels, amenities) — server se, ek dafa
   useEffect(() => {
-    if (live && !options) loadOptions();
-  }, [live, options, loadOptions]);
+    if (!options) loadOptions();
+  }, [options, loadOptions]);
 
   const storeDetail = (p) => {
     setLiveDetails((prev) => ({ ...prev, [p.id]: p }));
@@ -312,104 +235,55 @@ export function DeveloperProvider({ children }) {
 
   // Save (create / edit). Returns saved project (status + issues server se)
   const saveProject = useCallback(async (form, { isNew } = {}) => {
-    if (liveRef.current) {
-      const payload = toProjectPayload(form);
-      const res = isNew ? await developerApi.createProject(payload) : await developerApi.updateProject(form.id, payload);
-      const p = mapProject(res?.data);
-      storeDetail(p);
-      return p;
-    }
-    const synced = withDocuments(form);
-    const issues = localProjectIssues(synced);
-    const next = { ...synced };
-    if (isNew) next.status = issues.length ? 'DRAFT' : 'IN_REVIEW';
-    else if (['DRAFT', 'REJECTED'].includes(next.status) && !issues.length) next.status = 'IN_REVIEW';
-    setMockProjects((prev) => (isNew ? [next, ...prev] : prev.map((p) => (p.id === next.id ? next : p))));
-    return next;
+    const payload = toProjectPayload(form);
+    const res = isNew ? await developerApi.createProject(payload) : await developerApi.updateProject(form.id, payload);
+    const p = mapProject(res?.data);
+    storeDetail(p);
+    return p;
   }, []);
 
   // Partial update (photos / brochure / documents tab se)
   const updateProject = useCallback(async (id, patch) => {
-    if (liveRef.current) {
-      const current = liveDetailsRef.current[id];
-      if (!current) throw new Error('Project is still loading. Please try again.');
-      const merged = { ...current, ...patch };
-      const res = await developerApi.updateProject(id, toPartialPayload(merged, Object.keys(patch)));
-      const p = mapProject(res?.data);
-      storeDetail(p);
-      return p;
-    }
-    let out = null;
-    setMockProjects((prev) => prev.map((p) => {
-      if (p.id !== id) return p;
-      out = withDocuments({ ...p, ...patch });
-      return out;
-    }));
-    return out;
+    const current = liveDetailsRef.current[id];
+    if (!current) throw new Error('Project is still loading. Please try again.');
+    const merged = { ...current, ...patch };
+    const res = await developerApi.updateProject(id, toPartialPayload(merged, Object.keys(patch)));
+    const p = mapProject(res?.data);
+    storeDetail(p);
+    return p;
   }, []);
 
   const updateDocument = useCallback((projectId, key, patch) => {
-    const current = liveRef.current ? liveDetailsRef.current[projectId] : mockProjectsRef.current.find((p) => p.id === projectId);
+    const current = liveDetailsRef.current[projectId];
     if (!current) return Promise.resolve(null);
     return updateProject(projectId, { documents: { ...current.documents, [key]: { ...current.documents[key], ...patch } } });
   }, [updateProject]);
 
   const deleteProject = useCallback(async (id) => {
-    if (liveRef.current) {
-      await developerApi.deleteProject(id);
-      setLiveProjects((prev) => prev.filter((p) => p.id !== id));
-      setLiveDetails((prev) => { const n = { ...prev }; delete n[id]; return n; });
-      return;
-    }
-    setMockProjects((prev) => prev.filter((p) => p.id !== id));
+    await developerApi.deleteProject(id);
+    setLiveProjects((prev) => prev.filter((p) => p.id !== id));
+    setLiveDetails((prev) => { const n = { ...prev }; delete n[id]; return n; });
   }, []);
 
   const markSoldOut = useCallback(async (id) => {
-    if (liveRef.current) {
-      const res = await developerApi.markSoldOut(id);
-      if (res?.data) storeDetail(mapProject(res.data));
-      else await loadProject(id);
-      return;
-    }
-    setMockProjects((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'SOLD_OUT' } : p)));
+    const res = await developerApi.markSoldOut(id);
+    if (res?.data) storeDetail(mapProject(res.data));
+    else await loadProject(id);
   }, [loadProject]);
 
   // ── Availability ─────────────────────────────────────────
   const loadAvailability = useCallback(async () => {
-    if (!liveRef.current) return;
     const res = await developerApi.availability();
     setLiveAvailability(mapAvailability(res));
   }, []);
 
   const moveUnit = useCallback(async (projectId, unitId, action, enquiryId) => {
-    if (liveRef.current) {
-      await developerApi.moveUnit(projectId, unitId, action, enquiryId);
-      await loadAvailability();
-      if (liveDetailsRef.current[projectId]) loadProject(projectId).catch(() => {});
-      return;
-    }
-    const unit = mockProjectsRef.current.find((p) => p.id === projectId)?.unitTypes.find((u) => u.id === unitId);
-    if (unit && action === 'reserve' && unit.available < 1) throw Object.assign(new Error(`No ${unit.label} units are left to reserve.`), { status: 409 });
-    setMockProjects((prev) => prev.map((p) => {
-      if (p.id !== projectId) return p;
-      return {
-        ...p,
-        unitTypes: p.unitTypes.map((u) => {
-          if (u.id !== unitId) return u;
-          const n = { ...u };
-          if (action === 'reserve' && n.available > 0) { n.available -= 1; n.reserved += 1; }
-          if (action === 'sell') {
-            if (n.reserved > 0) { n.reserved -= 1; n.sold += 1; } else if (n.available > 0) { n.available -= 1; n.sold += 1; }
-          }
-          if (action === 'release' && n.reserved > 0) { n.reserved -= 1; n.available += 1; }
-          return n;
-        })
-      };
-    }));
+    await developerApi.moveUnit(projectId, unitId, action, enquiryId);
+    await loadAvailability();
+    if (liveDetailsRef.current[projectId]) loadProject(projectId).catch(() => {});
   }, [loadAvailability, loadProject]);
 
   const loadMovements = useCallback(async (projectId) => {
-    if (!liveRef.current) return [];
     const res = await developerApi.movements(projectId);
     const d = res?.data;
     return Array.isArray(d) ? d : Array.isArray(d?.data) ? d.data : d?.rows || [];
@@ -417,47 +291,37 @@ export function DeveloperProvider({ children }) {
 
   // ── Enquiries ────────────────────────────────────────────
   const loadEnquiries = useCallback(async (params = {}) => {
-    if (!liveRef.current) return;
     const res = await developerApi.listEnquiries({ limit: 100, ...params });
     setLiveEnquiries((res?.data || []).map(mapEnquiry));
     setLiveEnquiryMeta({ counts: res?.counts || null, notPickedUp: Number(res?.notPickedUp) || 0 });
   }, []);
 
-  const pickUpEnquiry = useCallback(async (id, me) => {
-    if (liveRef.current) {
-      try {
-        const res = await developerApi.pickUpEnquiry(id);
-        if (res?.data) setLiveEnquiries((prev) => prev.map((e) => (e.id === id ? mapEnquiry(res.data) : e)));
-        else await loadEnquiries();
-        return { ok: true };
-      } catch (err) {
-        if (errorCode(err) === 'ALREADY_PICKED_UP' || err.status === 409) {
-          await loadEnquiries().catch(() => {});
-          return { ok: false, taken: true, message: err?.data?.message || 'Someone on your team picked this up first.' };
-        }
-        throw err;
+  const pickUpEnquiry = useCallback(async (id) => {
+    try {
+      const res = await developerApi.pickUpEnquiry(id);
+      if (res?.data) setLiveEnquiries((prev) => prev.map((e) => (e.id === id ? mapEnquiry(res.data) : e)));
+      else await loadEnquiries();
+      return { ok: true };
+    } catch (err) {
+      if (errorCode(err) === 'ALREADY_PICKED_UP' || err.status === 409) {
+        await loadEnquiries().catch(() => {});
+        return { ok: false, taken: true, message: err?.data?.message || 'Someone on your team picked this up first.' };
       }
+      throw err;
     }
-    setMockEnquiries((prev) => prev.map((e) => (e.id === id ? { ...e, pickedUpBy: me?.id || '', status: e.status === 'NEW' ? 'CONTACTED' : e.status } : e)));
-    return { ok: true };
   }, [loadEnquiries]);
 
   const updateEnquiry = useCallback(async (id, patch) => {
-    if (liveRef.current) {
-      const body = {};
-      if (patch.status) body.stage = patch.status;
-      if ('pickedUpBy' in patch) body.pickedUpBy = patch.pickedUpBy || null;
-      const res = await developerApi.updateEnquiry(id, body);
-      if (res?.data) setLiveEnquiries((prev) => prev.map((e) => (e.id === id ? mapEnquiry(res.data) : e)));
-      else await loadEnquiries();
-      return;
-    }
-    setMockEnquiries((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+    const body = {};
+    if (patch.status) body.stage = patch.status;
+    if ('pickedUpBy' in patch) body.pickedUpBy = patch.pickedUpBy || null;
+    const res = await developerApi.updateEnquiry(id, body);
+    if (res?.data) setLiveEnquiries((prev) => prev.map((e) => (e.id === id ? mapEnquiry(res.data) : e)));
+    else await loadEnquiries();
   }, [loadEnquiries]);
 
   // ── Team ─────────────────────────────────────────────────
   const loadTeam = useCallback(async () => {
-    if (!liveRef.current) return;
     const res = await developerApi.listMembers();
     setLiveTeam((res?.data || []).map(mapMember));
     const projMap = res?.projects || {};
@@ -465,7 +329,6 @@ export function DeveloperProvider({ children }) {
   }, []);
 
   const loadRoles = useCallback(async () => {
-    if (!liveRef.current) return [];
     const res = await developerApi.listRoles().catch(() => null);
     const list = res?.data?.roles || [];
     setRoles(list);
@@ -474,147 +337,107 @@ export function DeveloperProvider({ children }) {
 
   // patch: { shownToBuyers?, projectIds?, brn?, languages? }
   const updateMember = useCallback(async (id, patch) => {
-    if (liveRef.current) {
-      const res = await developerApi.updateMember(id, patch);
-      if (res?.data && (res.data.id || res.data._id)) setLiveTeam((prev) => prev.map((m) => (m.id === id ? mapMember(res.data) : m)));
-      else await loadTeam();
-      return;
-    }
-    if (patch.shownToBuyers) {
-      const m = mockTeamRef.current.find((x) => x.id === id);
-      const brn = patch.brn ?? m?.brn;
-      if (!brn) throw Object.assign(new Error('Add a BRN before showing this person to buyers.'), { status: 400, data: { code: 'BRN_REQUIRED' } });
-    }
-    setMockTeam((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+    const res = await developerApi.updateMember(id, patch);
+    if (res?.data && (res.data.id || res.data._id)) setLiveTeam((prev) => prev.map((m) => (m.id === id ? mapMember(res.data) : m)));
+    else await loadTeam();
   }, [loadTeam]);
 
-  // Live: invite (existing route) phir developer fields PATCH
+  // Invite (existing route) phir developer fields PATCH
   const addMember = useCallback(async (member) => {
-    if (liveRef.current) {
-      const res = await developerApi.inviteMember({
-        firstName: member.firstName,
-        lastName: member.lastName || undefined,
-        email: member.email,
-        mobile: member.mobile,
-        roleId: member.roleId,
-        ...(member.brn ? { brn: member.brn } : {})
-      });
-      const newId = res?.data?.id || res?.data?._id || res?.data?.member?.id;
-      if (newId && (member.projectIds?.length || member.shownToBuyers)) {
-        await developerApi.updateMember(newId, { projectIds: member.projectIds, shownToBuyers: member.shownToBuyers, ...(member.brn ? { brn: member.brn } : {}) });
-      }
-      await loadTeam();
-      return;
+    const res = await developerApi.inviteMember({
+      firstName: member.firstName,
+      lastName: member.lastName || undefined,
+      email: member.email,
+      mobile: member.mobile,
+      roleId: member.roleId,
+      ...(member.brn ? { brn: member.brn } : {})
+    });
+    const newId = res?.data?.id || res?.data?._id || res?.data?.member?.id;
+    if (newId && (member.projectIds?.length || member.shownToBuyers)) {
+      await developerApi.updateMember(newId, { projectIds: member.projectIds, shownToBuyers: member.shownToBuyers, ...(member.brn ? { brn: member.brn } : {}) });
     }
-    setMockTeam((prev) => [...prev, member]);
+    await loadTeam();
   }, [loadTeam]);
 
   const removeMember = useCallback(async (id) => {
-    if (liveRef.current) {
-      await developerApi.setMemberStatus(id, 'INACTIVE');
-      await loadTeam();
-      return;
-    }
-    setMockTeam((prev) => prev.filter((m) => m.id !== id));
+    await developerApi.setMemberStatus(id, 'INACTIVE');
+    await loadTeam();
   }, [loadTeam]);
 
   // ── Profile ──────────────────────────────────────────────
   const loadProfile = useCallback(async () => {
-    if (!liveRef.current) return;
     const res = await developerApi.getProfile();
     setLiveProfile(mapProfile(res?.data));
   }, []);
 
   const saveProfile = useCallback(async (form) => {
-    if (liveRef.current) {
-      const payload = toProfilePayload(form, liveProfileRef.current);
-      if (!Object.keys(payload).length) return { requiresReview: false };
-      const res = await developerApi.updateProfile(payload);
-      let saved = null;
-      if (res?.data && (res.data.company || res.data.registration)) { saved = mapProfile(res.data); setLiveProfile(saved); }
-      else await loadProfile();
-      return { requiresReview: Boolean(res?.requiresReview ?? res?.data?.requiresReview), saved };
-    }
-    const requiresReview = REGISTRATION_FIELDS.some((k) => form[k] !== mockCompany[k]);
-    const saved = { ...form, verified: requiresReview ? false : form.verified };
-    setMockCompany(saved);
-    return { requiresReview, saved };
-  }, [loadProfile, mockCompany]);
+    const payload = toProfilePayload(form, liveProfileRef.current);
+    if (!Object.keys(payload).length) return { requiresReview: false };
+    const res = await developerApi.updateProfile(payload);
+    let saved = null;
+    if (res?.data && (res.data.company || res.data.registration)) { saved = mapProfile(res.data); setLiveProfile(saved); }
+    else await loadProfile();
+    return { requiresReview: Boolean(res?.requiresReview ?? res?.data?.requiresReview), saved };
+  }, [loadProfile]);
 
   // ── Home ─────────────────────────────────────────────────
   const loadHome = useCallback(async () => {
-    if (!liveRef.current) return;
     const res = await developerApi.home();
     setLiveHome(mapHome(res));
   }, []);
 
   // ── Uploads + exports ────────────────────────────────────
   // kind: photo | brochure | document | video | logo | cover
-  const uploadFile = useCallback(async (file, kind) => {
-    if (liveRef.current) {
-      return kind === 'logo' || kind === 'cover' ? developerApi.uploadLogo(file, kind) : developerApi.uploadProjectFile(file, kind);
-    }
-    return { url: URL.createObjectURL(file), public_id: '', fileName: file.name };
+  const uploadFile = useCallback(async (file, kind) => (
+    kind === 'logo' || kind === 'cover' ? developerApi.uploadLogo(file, kind) : developerApi.uploadProjectFile(file, kind)
+  ), []);
+
+  // Doosra argument (purana local CSV builder) ab istemal nahi hota — server CSV deta hai
+  const exportCsv = useCallback(async (what) => {
+    const blob = what === 'projects' ? await developerApi.exportProjects() : await developerApi.exportEnquiries();
+    saveBlob(blob, `${what}.csv`);
   }, []);
 
-  const exportCsv = useCallback(async (what, mockBuilder) => {
-    if (liveRef.current) {
-      const blob = what === 'projects' ? await developerApi.exportProjects() : await developerApi.exportEnquiries();
-      saveBlob(blob, `${what}.csv`);
-      return;
-    }
-    saveBlob(new Blob([mockBuilder()], { type: 'text/csv' }), `${what}.csv`);
-  }, []);
-
-  // ── Exposed state (same shape both modes) ────────────────
-  const projectOptions = useMemo(() => buildProjectOptions(live ? options : null), [live, options]);
+  // ── Exposed state ────────────────────────────────────────
+  const projectOptions = useMemo(() => buildProjectOptions(options), [options]);
 
   const value = useMemo(() => {
-    const projects = live ? liveProjects : mockProjects;
-    const enquiries = live ? liveEnquiries : mockEnquiries;
-    const team = live ? liveTeam : mockTeam;
+    const projects = liveProjects;
+    const enquiries = liveEnquiries;
+    const team = liveTeam;
 
-    const getProject = (id) => (live ? liveDetails[id] || liveProjects.find((p) => p.id === id) || null : mockProjects.find((p) => p.id === id) || null);
+    const getProject = (id) => liveDetails[id] || liveProjects.find((p) => p.id === id) || null;
 
-    const projectCounts = live && liveProjectMeta.counts
+    const projectCounts = liveProjectMeta.counts
       ? { ALL: 0, ...liveProjectMeta.counts }
       : countBy(projects, 'status', Object.keys(PROJECT_STATUS));
-    const projectTotals = live && liveProjectMeta.totals ? liveProjectMeta.totals : mockProjectTotals(projects, enquiries);
+    const projectTotals = liveProjectMeta.totals || projectTotalsOf(projects, enquiries);
 
-    const enquiryCounts = live && liveEnquiryMeta.counts
+    const enquiryCounts = liveEnquiryMeta.counts
       ? { ALL: 0, ...liveEnquiryMeta.counts }
       : countBy(enquiries, 'status', Object.keys(ENQUIRY_STATUS));
-    const notPickedUp = live ? liveEnquiryMeta.notPickedUp : enquiries.filter((e) => !e.pickedUpBy && e.status === 'NEW').length;
+    const notPickedUp = liveEnquiryMeta.notPickedUp;
 
     const projectName = (id) =>
       projects.find((p) => p.id === id)?.name || liveTeamMeta.projects?.[id]?.name || '';
 
-    const availability = live
-      ? liveAvailability
-      : {
-        projects: mockProjects.filter((p) => p.unitTypes.length).map((p) => ({ ...p, movesAllowed: p.status !== 'DRAFT' })),
-        totals: null
-      };
+    const teamSummary = liveTeamMeta.summary || {
+      total: team.length,
+      pendingInvites: team.filter((m) => m.status === 'Invited').length,
+      shownToBuyers: team.filter((m) => m.shownToBuyers).length,
+      projectsCovered: new Set(team.flatMap((m) => m.projectIds || [])).size
+    };
 
-    const teamSummary = live && liveTeamMeta.summary
-      ? liveTeamMeta.summary
-      : {
-        total: team.length,
-        pendingInvites: team.filter((m) => m.status === 'Invited').length,
-        shownToBuyers: team.filter((m) => m.shownToBuyers).length,
-        projectsCovered: new Set(team.flatMap((m) => m.projectIds)).size
-      };
-
-    // Assign karne layak projects (team page) — live mein team API ka map ya projects list
-    const assignableProjects = live && liveTeamMeta.projects && Object.keys(liveTeamMeta.projects).length
+    // Assign karne layak projects (team page) — team API ka map ya projects list
+    const assignableProjects = liveTeamMeta.projects && Object.keys(liveTeamMeta.projects).length
       ? Object.entries(liveTeamMeta.projects).map(([id, p]) => ({ id, name: p.name }))
       : projects.map((p) => ({ id: p.id, name: p.name }));
 
     return {
-      isLive: live,
+      isLive: true,
       isConnected: true,
       companyName,
-      company: live ? liveProfile : mockCompany,
+      company: liveProfile,
       options,
       projectOptions,
       roles,
@@ -633,7 +456,7 @@ export function DeveloperProvider({ children }) {
       deleteProject,
       markSoldOut,
 
-      availability,
+      availability: liveAvailability,
       loadAvailability,
       moveUnit,
       loadMovements,
@@ -657,15 +480,15 @@ export function DeveloperProvider({ children }) {
       loadProfile,
       saveProfile,
 
-      home: live ? liveHome : mockHome(mockProjects, mockEnquiries),
+      home: liveHome,
       loadHome,
 
       uploadFile,
       exportCsv
     };
   }, [
-    live, companyName, options, projectOptions, roles, liveProjects, mockProjects, liveProjectMeta, liveDetails,
-    liveEnquiries, mockEnquiries, liveEnquiryMeta, liveTeam, mockTeam, liveTeamMeta, liveProfile, mockCompany,
+    companyName, options, projectOptions, roles, liveProjects, liveProjectMeta, liveDetails,
+    liveEnquiries, liveEnquiryMeta, liveTeam, liveTeamMeta, liveProfile,
     liveHome, liveAvailability, loadProjects, loadProject, loadOptions, saveProject, updateProject, updateDocument,
     deleteProject, markSoldOut, loadAvailability, moveUnit, loadMovements, loadEnquiries, pickUpEnquiry, updateEnquiry,
     loadTeam, loadRoles, updateMember, addMember, removeMember, loadProfile, saveProfile, loadHome, uploadFile, exportCsv

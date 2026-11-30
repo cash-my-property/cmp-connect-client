@@ -12,43 +12,11 @@ import {
   AlertCircle,
   Info
 } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import OfferingTabs, { matchesOffering } from '../../components/common/OfferingTabs';
 import QualityScoreCircle from '../../components/ui/QualityScoreCircle';
 
-const mockEligibleListings = [
-  {
-    id: 'CLID-7K2M9QXA',
-    reference: 'CLID-7K2M9QXA',
-    title: 'Full marina view 2 bed in Marina Gate',
-    location: 'Dubai Marina',
-    listedBy: 'Karim Saleh',
-    purpose: 'SALE',
-    qualityScore: 94
-  },
-  {
-    id: 'CLID-8L3N0RYB',
-    reference: 'CLID-8L3N0RYB',
-    title: 'Burj Khalifa facing one bed in The Address',
-    location: 'Downtown Dubai',
-    listedBy: 'Layla Haddad',
-    purpose: 'SALE',
-    qualityScore: 88
-  },
-  {
-    id: 'CLID-9M4P1SZC',
-    reference: 'CLID-9M4P1SZC',
-    title: 'Duplex penthouse on the Palm',
-    location: 'Palm Jumeirah',
-    listedBy: 'Layla Haddad',
-    purpose: 'SALE',
-    qualityScore: 97
-  }
-];
-
 export default function SpotlightedPage() {
-  const { isLiveData } = useApp();
   const [copiedId, setCopiedId] = useState(null);
   const [offering, setOffering] = useState('all');
   const [apiData, setApiData] = useState(null);
@@ -56,7 +24,6 @@ export default function SpotlightedPage() {
   const [error, setError] = useState(null);
 
   const fetchSpotlightData = useCallback(async () => {
-    if (!isLiveData) return;
     try {
       setLoading(true);
       setError(null);
@@ -71,13 +38,13 @@ export default function SpotlightedPage() {
     } finally {
       setLoading(false);
     }
-  }, [isLiveData]);
+  }, []);
 
   useEffect(() => {
     fetchSpotlightData();
   }, [fetchSpotlightData]);
 
-  const eligibleListings = (isLiveData ? (apiData?.eligible || []) : mockEligibleListings)
+  const eligibleListings = (apiData?.eligible || [])
     .filter((l) => matchesOffering(offering, l.purpose));
 
   const minQuality = apiData?.minQuality || 80;
@@ -138,17 +105,15 @@ export default function SpotlightedPage() {
         </div>
 
         <div className="row" style={{ gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {isLiveData && (
-            <button
-              type="button"
-              onClick={fetchSpotlightData}
-              className="btn btn-outline btn-sm"
-              disabled={loading}
-              title="Refresh"
-            >
-              <RefreshCw size={14} className={loading ? 'spin' : ''} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={fetchSpotlightData}
+            className="btn btn-outline btn-sm"
+            disabled={loading}
+            title="Refresh"
+          >
+            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+          </button>
 
           <button
             type="button"

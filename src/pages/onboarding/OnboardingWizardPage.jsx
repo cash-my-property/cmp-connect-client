@@ -86,33 +86,15 @@ export default function OnboardingWizardPage() {
     adminMobile: '+971 50 772 3318'
   };
 
-  // Demo values only when there is no application token. A real applicant (token link) starts with
-  // empty fields and no files, so demo data is never saved to their application or shown as uploaded.
+  // Upar ke objects sirf fields ki list hain — form hamesha khali shuru hota hai (koi demo value nahi).
   const blankOf = (obj) => Object.fromEntries(Object.keys(obj).map((k) => [k, '']));
   const [details, setDetails] = useState(() => {
     const sample = initialType === 'DEVELOPER' ? developerInitial : agencyInitial;
-    return tokenParam ? blankOf(sample) : sample;
+    return blankOf(sample);
   });
 
-  // Demo only: pre-seeded sample files (never for a real token link)
-  const [documents, setDocuments] = useState(() => (tokenParam ? {} : {
-    tradeLicence: { name: 'trade-licence.pdf', size: '402 KB', date: '7 Oct' },
-    reraOrnCertificate: { name: 'orn.pdf', size: '402 KB', date: '7 Oct' },
-    dldDeveloperRegistration: { name: 'dev-registration.pdf', size: '402 KB', date: '7 Oct' },
-    adrecRegistration: { name: 'adrec.pdf', size: '402 KB', date: '7 Oct' },
-    trnVatCertificate: { name: 'trn.pdf', size: '402 KB', date: '7 Oct' },
-    memorandumOfAssociation: { name: 'moa.pdf', size: '402 KB', date: '7 Oct' },
-    companyLogo: { name: 'logo.pdf', size: '402 KB', date: '7 Oct' },
-    reraProjectRegistration: { name: 'project-registration.pdf', size: '402 KB', date: '7 Oct' },
-    escrowAccountLetter: { name: 'escrow.pdf', size: '402 KB', date: '7 Oct' },
-    landTitleDeed: { name: 'title-deed.pdf', size: '402 KB', date: '7 Oct' },
-    masterDeveloperNoc: { name: 'noc.pdf', size: '402 KB', date: '7 Oct' },
-    emiratesIdFront: { name: 'eid-front.pdf', size: '402 KB', date: '7 Oct' },
-    emiratesIdBack: { name: 'eid-back.pdf', size: '402 KB', date: '7 Oct' },
-    passport: { name: 'passport.pdf', size: '402 KB', date: '7 Oct' },
-    powerOfAttorney: { name: 'poa.pdf', size: '402 KB', date: '7 Oct' },
-    subscriptionContract: { name: 'contract.pdf', size: '402 KB', date: '7 Oct' }
-  }));
+  // Documents sirf jo user upload kare (koi demo file nahi)
+  const [documents, setDocuments] = useState({});
 
   // API #4: Load Portal State from token on mount if present
   useEffect(() => {

@@ -53,7 +53,7 @@ function formatCountdown(targetMs) {
 export default function RtoDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isLiveData, account, authToken, can: appCan } = useApp();
+  const { account, authToken, can: appCan } = useApp();
 
   const [property, setProperty] = useState(null);
   const [bidsData, setBidsData] = useState(null);
@@ -143,26 +143,29 @@ export default function RtoDetailPage() {
             auctionOpenTime: openTime,
             auctionDurationDays: p.schedule?.durationDays || 7
           });
-        } else {
-          // If in mock data mode or endpoint returned 401/404, fallback to mock object
-          setProperty(getMockRtoProperty(id));
+        } else if (!silent) {
+          // 401/404/network — error screen (Retry); silent refresh par purana data rehne do
+          setProperty(null);
+          setError(propRes.reason?.message || 'Unable to retrieve property data.');
         }
 
         if (bidsRes.status === 'fulfilled' && bidsRes.value?.data) {
           setBidsData(bidsRes.value.data);
-        } else {
-          setBidsData(getMockRtoBids());
+        } else if (!silent) {
+          setBidsData(null);
         }
       } catch (err) {
         console.error('Failed to load RTO property:', err);
-        setProperty(getMockRtoProperty(id));
-        setBidsData(getMockRtoBids());
+        if (!silent) {
+          setProperty(null);
+          setError(err.message || 'Unable to retrieve property data.');
+        }
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
       }
     },
-    [id, token, isLiveData]
+    [id, token]
   );
 
   useEffect(() => {
@@ -1697,78 +1700,4 @@ function formatDocTitle(key) {
     eSignature: 'E-signature'
   };
   return map[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase()).trim();
-}
-
-function getMockRtoProperty(id) {
-  return {
-    _id: id,
-    reference: id || 'CMP-RTO-1002',
-    propertyTitle: 'Marina view 2 bed in Marina Gate',
-    propertyDescription: 'High-floor luxury corner apartment with full panoramic marina and skyline vistas.',
-    propertyLocation: 'Marina Gate 1, Dubai Marina, Dubai',
-    propertyCategory: 'RESIDENTIAL',
-    propertyPlan: 'READY',
-    propertyType: 'APARTMENT',
-    propertyPrice: 2200000,
-    propertyArea: 1420,
-    propertyAreaUnit: 'sqft',
-    propertyBedrooms: '2',
-    propertyWashrooms: '3',
-    propertyBuiltUpArea: null,
-    trakheesiNumber: '7134567890',
-    emiratesIdExpiry: '2028-05-15',
-    propertyAmenities: ['Balcony', 'Shared Pool', 'Covered Parking', 'Gym', 'View of Water'],
-    propertyImages: [
-      { url: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=1200&auto=format&fit=crop&q=80' },
-      { url: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=1200&auto=format&fit=crop&q=80' },
-      { url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200&auto=format&fit=crop&q=80' },
-      { url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200&auto=format&fit=crop&q=80' },
-      { url: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1200&auto=format&fit=crop&q=80' },
-      { url: 'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?w=1200&auto=format&fit=crop&q=80' },
-      { url: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1200&auto=format&fit=crop&q=80' },
-      { url: 'https://images.unsplash.com/photo-1600573472550-8090b5e0745e?w=1200&auto=format&fit=crop&q=80' }
-    ],
-    documents: {
-      exclusiveContract: { fileName: 'FormA_ExclusiveContract.pdf', url: '#' },
-      propertyTitleDeed: { fileName: 'TitleDeed_Verified.pdf', url: '#' }
-    },
-    status: 'APPROVED',
-    rejectionReason: null,
-    soldPrice: null,
-    auction: {
-      status: 'ACTIVE',
-      startTime: new Date(Date.now() - 86400000 * 2).toISOString(),
-      endTime: new Date(Date.now() + 86400000 * 5).toISOString(),
-      currentHighestBid: 2450000,
-      offers: 6,
-      extensionCount: 0,
-      remainingMs: 86400000 * 5
-    },
-    approvedBuyers: 8,
-    can: { edit: true },
-    listedBy: { name: 'Layla Haddad', brn: '49210' }
-  };
-}
-
-function getMockRtoBids() {
-  return {
-    auction: {
-      status: 'ACTIVE',
-      currentHighestBid: 2450000,
-      offers: 6
-    },
-    bidders: [
-      { buyer: 'Buyer 1', latestOffer: 2450000, status: 'LEADING', offers: 3 },
-      { buyer: 'Buyer 2', latestOffer: 2400000, status: 'OUTBID', offers: 2 },
-      { buyer: 'Buyer 3', latestOffer: 2300000, status: 'OUTBID', offers: 1 }
-    ],
-    offers: [
-      { buyer: 'Buyer 1', amount: 2450000, at: new Date(Date.now() - 1000 * 60 * 15).toISOString() },
-      { buyer: 'Buyer 2', amount: 2400000, at: new Date(Date.now() - 1000 * 60 * 55).toISOString() },
-      { buyer: 'Buyer 1', amount: 2350000, at: new Date(Date.now() - 1000 * 60 * 120).toISOString() },
-      { buyer: 'Buyer 3', amount: 2300000, at: new Date(Date.now() - 1000 * 60 * 240).toISOString() },
-      { buyer: 'Buyer 2', amount: 2250000, at: new Date(Date.now() - 1000 * 60 * 360).toISOString() },
-      { buyer: 'Buyer 1', amount: 2200000, at: new Date(Date.now() - 1000 * 60 * 480).toISOString() }
-    ]
-  };
 }

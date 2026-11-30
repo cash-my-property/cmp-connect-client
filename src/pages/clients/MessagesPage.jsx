@@ -1,98 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { useApp } from '../../context/AppContext';
+import React, { useState } from 'react';
 import { Phone, MessageSquare, Send, CheckCheck, Search } from 'lucide-react';
 
-const initialConversations = [
-  {
-    id: 'conv-1',
-    name: 'Priya Nair',
-    role: 'Buyer',
-    propertyRef: 'CMP-S-001001',
-    propertyTitle: 'Full marina view 2 bed in Marina Gate',
-    phone: '+971 55 210 4477',
-    unreadCount: 0,
-    time: '09:48',
-    lastMessage: 'Also, what is the service charge per year?',
-    messages: [
-      { id: 'm1', sender: 'client', text: 'Hi, is the Marina Gate two bed still available?', time: '09:31' },
-      { id: 'm2', sender: 'agent', text: 'Hi Priya, yes it is. Vacant on transfer, so keys on the day the deed moves.', time: '09:36' },
-      { id: 'm3', sender: 'client', text: 'Great. Could I see it on Saturday morning?', time: '09:46' },
-      { id: 'm4', sender: 'client', text: 'Also, what is the service charge per year?', time: '09:48' }
-    ]
-  },
-  {
-    id: 'conv-2',
-    name: 'Marcus Ihle',
-    role: 'Buyer',
-    propertyRef: 'CMP-S-001004',
-    propertyTitle: 'Duplex penthouse on the Palm',
-    phone: '+971 52 880 1120',
-    unreadCount: 1,
-    time: '09:12',
-    lastMessage: 'Is the furniture included in the asking price, or negotiable separately?',
-    messages: [
-      { id: 'm1', sender: 'client', text: 'Good morning, saw the duplex penthouse listing.', time: '08:50' },
-      { id: 'm2', sender: 'client', text: 'Is the furniture included in the asking price, or negotiable separately?', time: '09:12' }
-    ]
-  },
-  {
-    id: 'conv-3',
-    name: 'Aisha Rahman',
-    role: 'Investor',
-    propertyRef: 'CMP-S-001002',
-    propertyTitle: 'Downtown modern apartment',
-    phone: '+971 50 123 9988',
-    unreadCount: 0,
-    time: 'Yesterday',
-    lastMessage: 'Thanks, that works for me as an investor.',
-    messages: [
-      { id: 'm1', sender: 'agent', text: 'Projected net ROI on this unit is around 7.2% based on current rental rates in the tower.', time: 'Yesterday 14:10' },
-      { id: 'm2', sender: 'client', text: 'Thanks, that works for me as an investor.', time: 'Yesterday 14:22' }
-    ]
-  },
-  {
-    id: 'conv-4',
-    name: 'Tom Whitfield',
-    role: 'Buyer',
-    propertyRef: 'CMP-S-001005',
-    propertyTitle: 'Arabian Ranches family villa',
-    phone: '+971 56 443 2190',
-    unreadCount: 0,
-    time: 'Tuesday',
-    lastMessage: 'You: Thursday at 5pm is booked. I will meet you at the Maple 2 gate.',
-    messages: [
-      { id: 'm1', sender: 'client', text: 'Can we do a viewing Thursday evening after 5?', time: 'Tuesday 11:00' },
-      { id: 'm2', sender: 'agent', text: 'Thursday at 5pm is booked. I will meet you at the Maple 2 gate.', time: 'Tuesday 11:15' }
-    ]
-  },
-  {
-    id: 'conv-5',
-    name: 'Nadia Karimi',
-    role: 'Tenant',
-    propertyRef: 'CMP-R-002003',
-    propertyTitle: 'Upgraded 3 bed in JLT',
-    phone: '+971 50 771 8833',
-    unreadCount: 0,
-    time: 'Monday',
-    lastMessage: 'You: Four is preferred, but six is possible with a slightly higher rent.',
-    messages: [
-      { id: 'm1', sender: 'client', text: 'Would the landlord consider 6 cheques instead of 4?', time: 'Monday 16:04' },
-      { id: 'm2', sender: 'agent', text: 'I have asked. Four is preferred, but six is possible with a slightly higher rent.', time: 'Monday 16:45' }
-    ]
-  }
-];
-
 export default function MessagesPage() {
-  const { isLiveData } = useApp();
-  const [conversations, setConversations] = useState(isLiveData ? [] : initialConversations);
-  const [selectedId, setSelectedId] = useState(isLiveData ? null : initialConversations[0]?.id);
+  // Messages ki API abhi nahi — khali (backend aane par yahan conversations aayengi)
+  const [conversations, setConversations] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [inputText, setInputText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-
-  useEffect(() => {
-    setConversations(isLiveData ? [] : initialConversations);
-    setSelectedId(isLiveData ? null : initialConversations[0]?.id);
-  }, [isLiveData]);
 
   const activeConv = conversations.find((c) => c.id === selectedId) || conversations[0] || null;
 
@@ -190,7 +104,7 @@ export default function MessagesPage() {
             <div style={{ padding: '36px 16px', textAlign: 'center' }}>
               <p className="muted" style={{ margin: 0, fontSize: '13.5px', fontWeight: 600 }}>No conversations</p>
               <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-                {isLiveData ? 'No live chats yet.' : 'No chats matching search.'}
+                {searchQuery.trim() ? 'No chats matching search.' : 'No chats yet.'}
               </p>
             </div>
           ) : (
@@ -283,9 +197,7 @@ export default function MessagesPage() {
               </div>
               <h3 style={{ margin: 0, fontSize: '17px' }}>No conversation selected</h3>
               <p className="muted" style={{ margin: '8px 0 0', fontSize: '13.5px', maxWidth: '340px' }}>
-                {isLiveData
-                  ? 'Direct buyer messages for your active listings will appear here.'
-                  : 'Select a conversation from the left to read messages.'}
+                Direct buyer messages for your active listings will appear here.
               </p>
             </div>
           </div>

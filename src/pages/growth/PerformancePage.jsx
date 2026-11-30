@@ -15,68 +15,6 @@ import {
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import OfferingTabs from '../../components/common/OfferingTabs';
 
-// Mock Daily data for 30 days (19 Aug to 17 Sep)
-const MOCK_DAILY_DATA = [
-  { day: '17 Sep', views: 564, leads: 9 },
-  { day: '16 Sep', views: 586, leads: 10 },
-  { day: '15 Sep', views: 607, leads: 12 },
-  { day: '14 Sep', views: 624, leads: 13 },
-  { day: '13 Sep', views: 635, leads: 13 },
-  { day: '12 Sep', views: 758, leads: 15 },
-  { day: '11 Sep', views: 752, leads: 14 },
-  { day: '10 Sep', views: 616, leads: 11 },
-  { day: '9 Sep', views: 592, leads: 9 },
-  { day: '8 Sep', views: 562, leads: 8 },
-  { day: '7 Sep', views: 528, leads: 7 },
-  { day: '6 Sep', views: 494, leads: 7 },
-  { day: '5 Sep', views: 583, leads: 9 },
-  { day: '4 Sep', views: 557, leads: 9 },
-  { day: '3 Sep', views: 418, leads: 8 },
-  { day: '2 Sep', views: 409, leads: 9 },
-  { day: '1 Sep', views: 409, leads: 9 },
-  { day: '31 Aug', views: 418, leads: 9 },
-  { day: '30 Aug', views: 433, leads: 9 },
-  { day: '29 Aug', views: 574, leads: 10 },
-  { day: '28 Aug', views: 596, leads: 10 },
-  { day: '27 Aug', views: 497, leads: 7 },
-  { day: '26 Aug', views: 513, leads: 7 },
-  { day: '25 Aug', views: 523, leads: 7 },
-  { day: '24 Aug', views: 525, leads: 7 },
-  { day: '23 Aug', views: 517, leads: 8 },
-  { day: '22 Aug', views: 620, leads: 11 },
-  { day: '21 Aug', views: 595, leads: 11 },
-  { day: '20 Aug', views: 444, leads: 9 },
-  { day: '19 Aug', views: 410, leads: 9 }
-];
-
-const MOCK_KPI_TABS = [
-  { key: 'credits', label: 'Credits spent', value: '4,266', desc: 'The credits used on publishing and upgrading your listings in the selected period and filters.' },
-  { key: 'published', label: 'Published listings', value: '24', desc: 'Total listings marketed on Cash My Property across the chosen dates.' },
-  { key: 'live', label: 'Live listings', value: '4', desc: 'Active listings currently visible to buyers and tenants in search results.' },
-  { key: 'impressions', label: 'Impressions', value: '305,175', desc: 'Times your property cards appeared on search, category and map results.' },
-  { key: 'clicks', label: 'Listing clicks', value: '18,611', desc: 'Detailed views where a prospective client clicked into your property page.' },
-  { key: 'leads', label: 'Leads', value: '1,809', desc: 'Direct enquiries received via Phone, WhatsApp, Email, Chat and Booking requests.' },
-  { key: 'leads_per_listing', label: 'Leads per listing', value: '452.3', desc: 'Average conversion volume generated per published property.' }
-];
-
-const MOCK_COMMUNITIES = [
-  { name: 'Dubai Marina', live: '1 live of 1', views: '4,120', leads: 63, share: '40%', per100: '1.5', avgSqft: 'AED 2,007', pctWidth: 100 },
-  { name: 'Downtown Dubai', live: '1 live of 1', views: '2,890', leads: 41, share: '26%', per100: '1.4', avgSqft: 'AED 2,500', pctWidth: 65.1 },
-  { name: 'Palm Jumeirah', live: '1 live of 1', views: '6,340', leads: 28, share: '18%', per100: '0.4', avgSqft: 'AED 3,152', pctWidth: 44.4 },
-  { name: 'Dubai Hills Estate', live: '1 live of 1', views: '1,740', leads: 22, share: '14%', per100: '1.3', avgSqft: 'AED 2,024', pctWidth: 34.9 },
-  { name: 'Jumeirah Village Circle', live: '0 live of 1', views: '210', leads: 3, share: '2%', per100: '1.4', avgSqft: 'AED 1,511', pctWidth: 4.8 },
-  { name: 'Arabian Ranches', live: '0 live of 1', views: '0', leads: 0, share: '0%', per100: '—', avgSqft: 'AED 1,712', pctWidth: 0 },
-  { name: 'Business Bay', live: '0 live of 1', views: '0', leads: 0, share: '0%', per100: '—', avgSqft: '—', pctWidth: 0 },
-  { name: 'Jumeirah Lake Towers', live: '0 live of 1', views: '0', leads: 0, share: '0%', per100: '—', avgSqft: '—', pctWidth: 0 }
-];
-
-const MOCK_RANKED_LISTINGS = [
-  { title: 'Full marina view 2 bed in Marina Gate', ref: 'CMP-S-001001', location: 'Dubai Marina', views: '4,120', leads: 63, per100: '1.5', quality: 94 },
-  { title: 'Burj Khalifa facing one bed in The Address', ref: 'CMP-S-001002', location: 'Downtown Dubai', views: '2,890', leads: 41, per100: '1.4', quality: 88 },
-  { title: 'Duplex penthouse on the Palm', ref: 'CMP-S-001004', location: 'Palm Jumeirah', views: '6,340', leads: 28, per100: '0.4', quality: 97 },
-  { title: 'Three bed townhouse near the park', ref: 'CMP-S-001005', location: 'Dubai Hills Estate', views: '1,740', leads: 22, per100: '1.3', quality: 81 }
-];
-
 const KPI_DESCRIPTIONS = {
   credits: 'The credits used on publishing and upgrading your listings in the selected period and filters.',
   published: 'Total listings marketed on Cash My Property across the chosen dates.',
@@ -109,11 +47,54 @@ function getSeriesValue(point, kpiKey) {
   }
 }
 
+// Din-ba-din chart (overview.daily) — views bars, leads area. Scale data se banta hai.
+function DailyChart({ rows = [], field, kind, label }) {
+  const n = rows.length;
+  if (!n) return null;
+  const vals = rows.map((r) => Number(r[field]) || 0);
+  const max = Math.max(1, ...vals);
+  const x0 = 44, x1 = 584, y0 = 184, y1 = 18;
+  const slot = (x1 - x0) / n;
+  const cx = (i) => (kind === 'bar' ? x0 + (i + 0.5) * slot : n > 1 ? x0 + (i / (n - 1)) * (x1 - x0) : (x0 + x1) / 2);
+  const yAt = (v) => y0 - (v / max) * (y0 - y1);
+  const every = Math.max(1, Math.ceil(n / 6));
+  const line = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${cx(i)},${yAt(v)}`).join(' ');
+  const barW = Math.max(3, Math.min(14, slot - 4));
+  return (
+    <svg width="100%" height="210" viewBox="0 0 596 210" role="group" aria-label={label} style={{ display: 'block' }}>
+      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+        <g key={t}>
+          <line x1={x0} x2={x1} y1={yAt(max * t)} y2={yAt(max * t)} stroke="var(--cmp-border)" strokeWidth="1" />
+          <text x="36" y={yAt(max * t) + 4} textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">
+            {Math.round(max * t).toLocaleString()}
+          </text>
+        </g>
+      ))}
+      {kind === 'bar'
+        ? vals.map((v, i) => {
+            const h = (v / max) * (y0 - y1);
+            return <rect key={i} x={cx(i) - barW / 2} y={y0 - h} width={barW} height={h} rx="3" fill="var(--cmp-brand)" />;
+          })
+        : (
+          <>
+            <path d={`${line} L${cx(n - 1)},${y0} L${cx(0)},${y0} Z`} fill="var(--cmp-brand)" fillOpacity="0.12" />
+            <path d={line} fill="none" stroke="var(--cmp-brand)" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+          </>
+        )}
+      {rows.map((r, i) => (i % every === 0 ? (
+        <text key={`l${i}`} x={cx(i)} y="202" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">
+          {r.date || r.day || r.label || ''}
+        </text>
+      ) : null))}
+    </svg>
+  );
+}
+
 // Permission redirect alag wrapper mein — andar wale component ke hooks hamesha ek hi order mein chalen
 export default function PerformancePage() {
-  const { isMockData, account, can } = useApp();
+  const { account, can } = useApp();
 
-  if (!isMockData && account && !can('insights.listings_view')) {
+  if (account && !can('insights.listings_view')) {
     if (can('insights.leads_view')) {
       return <Navigate to="/growth/insights" replace />;
     }
@@ -130,7 +111,7 @@ export default function PerformancePage() {
 }
 
 function PerformanceContent() {
-  const { isLiveData, authToken } = useApp();
+  const { authToken } = useApp();
 
   const [showSecurityBanner, setShowSecurityBanner] = useState(true);
   const [selectedKpi, setSelectedKpi] = useState('published');
@@ -150,7 +131,6 @@ function PerformanceContent() {
 
   // Fetch Section 1: Performance figures from GET /api/cmpConnect/insights/performance
   const fetchPerformance = useCallback(async () => {
-    if (!isLiveData) return;
     setIsLoadingPerformance(true);
     try {
       const params = {
@@ -169,11 +149,10 @@ function PerformanceContent() {
     } finally {
       setIsLoadingPerformance(false);
     }
-  }, [isLiveData, authToken, agentFilter, propertyTypeFilter, offeringFilter, locationFilter, periodFilter]);
+  }, [authToken, agentFilter, propertyTypeFilter, offeringFilter, locationFilter, periodFilter]);
 
   // Fetch Section 2: Overview numbers from GET /api/cmpConnect/insights/overview
   const fetchOverview = useCallback(async () => {
-    if (!isLiveData) return;
     try {
       const rangeNum = dateRangeChip.includes('7') ? '7' : dateRangeChip.includes('14') ? '14' : '30';
       const res = await cmpConnectApi.getInsightsOverview({ range: rangeNum }, authToken);
@@ -183,7 +162,7 @@ function PerformanceContent() {
     } catch (err) {
       console.warn('[PerformancePage] Failed to fetch insights overview:', err);
     }
-  }, [isLiveData, authToken, dateRangeChip]);
+  }, [authToken, dateRangeChip]);
 
   useEffect(() => {
     fetchPerformance();
@@ -195,7 +174,6 @@ function PerformanceContent() {
 
   // Build dynamic KPI tiles list
   const activeKpis = useMemo(() => {
-    if (!isLiveData) return MOCK_KPI_TABS;
 
     const tiles = performanceData?.tiles || {};
     return [
@@ -242,7 +220,7 @@ function PerformanceContent() {
         desc: KPI_DESCRIPTIONS.leads_per_listing
       }
     ];
-  }, [isLiveData, performanceData]);
+  }, [performanceData]);
 
   const activeTabMeta = useMemo(() => {
     return activeKpis.find((t) => t.key === selectedKpi) || activeKpis[0];
@@ -250,20 +228,6 @@ function PerformanceContent() {
 
   // Resolve Health Data
   const healthData = useMemo(() => {
-    if (!isLiveData) {
-      return {
-        score: 58,
-        headline: 'A few fixes will lift your results',
-        weakest: { label: 'auto renew on', value: 38, href: '/properties' },
-        factors: [
-          { label: 'Quality score 80+', value: 50 },
-          { label: 'Valid DLD permit', value: 50 },
-          { label: 'Form F', value: 75 },
-          { label: '10+ photos', value: 75 },
-          { label: 'Auto renew on', value: 38 }
-        ]
-      };
-    }
 
     const h = performanceData?.health;
     const score = h?.score ?? 0;
@@ -280,21 +244,19 @@ function PerformanceContent() {
         ];
 
     return { score, headline, weakest, factors };
-  }, [isLiveData, performanceData]);
+  }, [performanceData]);
 
   // Check if series has numeric data for the currently selected KPI
   const seriesList = useMemo(() => {
-    if (!isLiveData) return [];
     return performanceData?.series || [];
-  }, [isLiveData, performanceData]);
+  }, [performanceData]);
 
   const seriesHasValues = useMemo(() => {
-    if (!isLiveData) return true;
     return seriesList.some((pt) => {
       const v = getSeriesValue(pt, selectedKpi);
       return v !== null && v !== undefined && v > 0;
     });
-  }, [isLiveData, seriesList, selectedKpi]);
+  }, [seriesList, selectedKpi]);
 
   // Generate dynamic SVG polyline for the series
   const chartSvgData = useMemo(() => {
@@ -325,55 +287,28 @@ function PerformanceContent() {
   const filterOptions = performanceData?.filterOptions;
 
   const agentDropdownOptions = useMemo(() => {
-    if (!isLiveData) {
-      return [
-        { label: 'All agents', value: '' },
-        { label: 'Layla Haddad', value: 'Layla Haddad' },
-        { label: 'Karim Saleh', value: 'Karim Saleh' },
-        { label: 'Emma Clarke', value: 'Emma Clarke' },
-        { label: 'Arjun Mehta', value: 'Arjun Mehta' }
-      ];
-    }
     const apiAgents = filterOptions?.agents || [];
     return [
       { label: 'All agents', value: '' },
       ...apiAgents.map((a) => ({ label: a.label || a.name || 'Agent', value: a.value || a.id }))
     ];
-  }, [isLiveData, filterOptions]);
+  }, [filterOptions]);
 
   const propertyTypeDropdownOptions = useMemo(() => {
-    if (!isLiveData) {
-      return [
-        { label: 'All property types', value: '' },
-        { label: 'Apartment', value: 'APARTMENT' },
-        { label: 'Villa', value: 'VILLA' },
-        { label: 'Townhouse', value: 'TOWNHOUSE' },
-        { label: 'Office', value: 'OFFICE' }
-      ];
-    }
     const apiTypes = filterOptions?.propertyTypes || [];
     return [
       { label: 'All property types', value: '' },
       ...apiTypes.map((t) => ({ label: t.label || t.name, value: t.value || t.key }))
     ];
-  }, [isLiveData, filterOptions]);
+  }, [filterOptions]);
 
   const locationDropdownOptions = useMemo(() => {
-    if (!isLiveData) {
-      return [
-        { label: 'All locations', value: '' },
-        { label: 'Dubai Marina', value: 'Dubai Marina' },
-        { label: 'Downtown Dubai', value: 'Downtown Dubai' },
-        { label: 'Palm Jumeirah', value: 'Palm Jumeirah' },
-        { label: 'Dubai Hills Estate', value: 'Dubai Hills Estate' }
-      ];
-    }
     const apiLocs = filterOptions?.locations || [];
     return [
       { label: 'All locations', value: '' },
       ...apiLocs.map((loc) => ({ label: loc, value: loc }))
     ];
-  }, [isLiveData, filterOptions]);
+  }, [filterOptions]);
 
   return (
     <div>
@@ -633,7 +568,7 @@ function PerformanceContent() {
         </p>
 
         {/* Dynamic Chart vs Empty State */}
-        {isLiveData && !seriesHasValues ? (
+        {!seriesHasValues ? (
           <div
             style={{
               padding: '60px 20px',
@@ -664,7 +599,7 @@ function PerformanceContent() {
           >
             {/* Main SVG Trend Chart */}
             <div style={{ position: 'relative' }}>
-              {isLiveData && chartSvgData ? (
+              {chartSvgData ? (
                 <svg viewBox="0 0 760 240" width="100%" role="img" aria-label={activeTabMeta.label}>
                   <g>
                     <line x1="48" x2="744" y1="210" y2="210" stroke="var(--cmp-border)" strokeWidth="1" />
@@ -723,54 +658,7 @@ function PerformanceContent() {
                     return null;
                   })}
                 </svg>
-              ) : (
-                // Mock SVG Chart
-                <svg viewBox="0 0 760 240" width="100%" role="img" aria-label={activeTabMeta.label}>
-                  <g>
-                    <line x1="48" x2="744" y1="210" y2="210" stroke="var(--cmp-border)" strokeWidth="1" />
-                    <text x="40" y="214" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">0</text>
-                  </g>
-                  <g>
-                    <line x1="48" x2="744" y1="144.6" y2="144.6" stroke="var(--cmp-border)" strokeWidth="1" />
-                    <text x="40" y="148.6" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">200</text>
-                  </g>
-                  <g>
-                    <line x1="48" x2="744" y1="79.3" y2="79.3" stroke="var(--cmp-border)" strokeWidth="1" />
-                    <text x="40" y="83.3" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">400</text>
-                  </g>
-                  <g>
-                    <line x1="48" x2="744" y1="14" y2="14" stroke="var(--cmp-border)" strokeWidth="1" />
-                    <text x="40" y="18" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">600</text>
-                  </g>
-
-                  <text x="48" y="232" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">19 Aug</text>
-                  <text x="168" y="232" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">24 Aug</text>
-                  <text x="288" y="232" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">29 Aug</text>
-                  <text x="408" y="232" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">3 Sep</text>
-                  <text x="528" y="232" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">8 Sep</text>
-                  <text x="648" y="232" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">13 Sep</text>
-                  <text x="744" y="232" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">17 Sep</text>
-
-                  <g>
-                    <path
-                      d="M48,46.99 L72,180.92 L96,177.00 L120,169.16 L144,179.94 L168,86.52 L192,173.74 L216,180.6 L240,184.19 L264,163.61 L288,188.76 L312,182.88 L336,179.62 L360,170.8 L384,170.47 L408,160.01 L432,172.43 L456,175.04 L480,181.25 L504,120.82 L528,174.06 L552,181.58 L576,172.43 L600,176.68 L624,183.21 L648,178.96 L672,89.46 L696,149.56 L720,179.62 L744,176.02"
-                      fill="none"
-                      stroke="var(--cmp-accent)"
-                      strokeWidth="2.2"
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                    />
-                    <circle
-                      cx="744"
-                      cy="176.02"
-                      r="4"
-                      fill="var(--cmp-accent)"
-                      stroke="var(--cmp-surface)"
-                      strokeWidth="2"
-                    />
-                  </g>
-                </svg>
-              )}
+              ) : null}
             </div>
 
             {/* Listing Tier Spend Breakdown */}
@@ -787,19 +675,19 @@ function PerformanceContent() {
               >
                 <div style={{ flex: '1 1 0%', display: 'grid', justifyItems: 'center', gap: '4px', height: '100%', alignContent: 'end' }}>
                   <span style={{ fontSize: '12px', fontWeight: 700 }}>
-                    {isLiveData ? (performanceData?.creditsBreakdown?.standard ?? '—') : '2,170'}
+                    {(performanceData?.creditsBreakdown?.standard ?? '—')}
                   </span>
                   <span style={{ width: 'min(28px, 70%)', height: '160px', background: 'var(--cmp-text-faint)', borderRadius: '4px 4px 0 0' }} />
                 </div>
                 <div style={{ flex: '1 1 0%', display: 'grid', justifyItems: 'center', gap: '4px', height: '100%', alignContent: 'end' }}>
                   <span style={{ fontSize: '12px', fontWeight: 700 }}>
-                    {isLiveData ? (performanceData?.creditsBreakdown?.featured ?? '—') : '1,246'}
+                    {(performanceData?.creditsBreakdown?.featured ?? '—')}
                   </span>
                   <span style={{ width: 'min(28px, 70%)', height: '91.8px', background: 'var(--cmp-brand)', borderRadius: '4px 4px 0 0' }} />
                 </div>
                 <div style={{ flex: '1 1 0%', display: 'grid', justifyItems: 'center', gap: '4px', height: '100%', alignContent: 'end' }}>
                   <span style={{ fontSize: '12px', fontWeight: 700 }}>
-                    {isLiveData ? (performanceData?.creditsBreakdown?.premium ?? '—') : '850'}
+                    {(performanceData?.creditsBreakdown?.premium ?? '—')}
                   </span>
                   <span style={{ width: 'min(28px, 70%)', height: '62.6px', background: 'var(--cmp-accent)', borderRadius: '4px 4px 0 0' }} />
                 </div>
@@ -856,12 +744,10 @@ function PerformanceContent() {
             Listing views
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '28px', fontWeight: 700 }}>
-            {isLiveData
-              ? (overviewData?.kpis?.views != null ? formatNumber(overviewData.kpis.views) : '—')
-              : '16,359'}
+            {(overviewData?.kpis?.views != null ? formatNumber(overviewData.kpis.views) : '—')}
           </p>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--cmp-text-faint)' }}>
-            {isLiveData && overviewData?.kpis?.viewsChange != null
+            {overviewData?.kpis?.viewsChange != null
               ? `${overviewData.kpis.viewsChange > 0 ? '+' : ''}${overviewData.kpis.viewsChange}% vs previous period`
               : 'No earlier period to compare'}
           </p>
@@ -872,12 +758,10 @@ function PerformanceContent() {
             Leads
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '28px', fontWeight: 700 }}>
-            {isLiveData
-              ? (overviewData?.kpis?.leads != null ? formatNumber(overviewData.kpis.leads) : '—')
-              : '286'}
+            {(overviewData?.kpis?.leads != null ? formatNumber(overviewData.kpis.leads) : '—')}
           </p>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--cmp-text-faint)' }}>
-            {isLiveData && overviewData?.kpis?.leadsChange != null
+            {overviewData?.kpis?.leadsChange != null
               ? `${overviewData.kpis.leadsChange > 0 ? '+' : ''}${overviewData.kpis.leadsChange}% vs previous period`
               : 'No earlier period to compare'}
           </p>
@@ -888,12 +772,10 @@ function PerformanceContent() {
             Leads per 100 views
           </p>
           <p style={{ margin: '8px 0 0', fontSize: '28px', fontWeight: 700 }}>
-            {isLiveData
-              ? (overviewData?.kpis?.rate != null ? overviewData.kpis.rate : '—')
-              : '1.7'}
+            {(overviewData?.kpis?.rate != null ? overviewData.kpis.rate : '—')}
           </p>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--cmp-text-faint)' }}>
-            {isLiveData && overviewData?.kpis?.rateChange != null
+            {overviewData?.kpis?.rateChange != null
               ? `${overviewData.kpis.rateChange > 0 ? '+' : ''}${overviewData.kpis.rateChange}% vs previous period`
               : 'No earlier period to compare'}
           </p>
@@ -915,7 +797,7 @@ function PerformanceContent() {
           <p className="faint" style={{ margin: '4px 0 12px', fontSize: '12px' }}>
             Every time a listing page was opened
           </p>
-          {isLiveData && (!overviewData?.daily || !overviewData.daily.some((d) => d.views != null && d.views > 0)) ? (
+          {(!overviewData?.daily || !overviewData.daily.some((d) => d.views != null && d.views > 0)) ? (
             <div
               style={{
                 height: '210px',
@@ -937,59 +819,7 @@ function PerformanceContent() {
             </div>
           ) : (
             <div style={{ position: 'relative' }}>
-              <svg
-                width="100%"
-                height="210"
-                viewBox="0 0 596 210"
-                role="group"
-                aria-label="Listing views per day"
-                style={{ display: 'block' }}
-              >
-                <g>
-                  <line x1="44" x2="584" y1="184" y2="184" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="188" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">0</text>
-                </g>
-                <g>
-                  <line x1="44" x2="584" y1="142.5" y2="142.5" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="146.5" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">250</text>
-                </g>
-                <g>
-                  <line x1="44" x2="584" y1="101" y2="101" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="105" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">500</text>
-                </g>
-                <g>
-                  <line x1="44" x2="584" y1="59.5" y2="59.5" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="63.5" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">750</text>
-                </g>
-                <g>
-                  <line x1="44" x2="584" y1="18" y2="18" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="22" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">1,000</text>
-                </g>
-
-                {/* Day Bars */}
-                {MOCK_DAILY_DATA.slice().reverse().map((d, idx) => {
-                  const x = 45 + idx * 18;
-                  const barHeight = (d.views / 1000) * 166;
-                  const y = 184 - barHeight;
-                  return (
-                    <g key={d.day}>
-                      <rect
-                        x={x}
-                        y={y}
-                        width="12"
-                        height={barHeight}
-                        rx="3"
-                        fill="var(--cmp-brand)"
-                      />
-                      {idx % 5 === 4 && (
-                        <text x={x + 6} y="202" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">
-                          {d.day}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-              </svg>
+              <DailyChart rows={overviewData.daily} field="views" kind="bar" label="Listing views per day" />
             </div>
           )}
         </section>
@@ -1000,7 +830,7 @@ function PerformanceContent() {
           <p className="faint" style={{ margin: '4px 0 12px', fontSize: '12px' }}>
             Calls, WhatsApp, email, chat and viewing requests
           </p>
-          {isLiveData && (!overviewData?.daily || !overviewData.daily.some((d) => d.leads != null && d.leads > 0)) ? (
+          {(!overviewData?.daily || !overviewData.daily.some((d) => d.leads != null && d.leads > 0)) ? (
             <div
               style={{
                 height: '210px',
@@ -1022,58 +852,7 @@ function PerformanceContent() {
             </div>
           ) : (
             <div style={{ position: 'relative' }}>
-              <svg
-                width="100%"
-                height="210"
-                viewBox="0 0 596 210"
-                role="group"
-                aria-label="Leads per day"
-                style={{ display: 'block' }}
-              >
-                <g>
-                  <line x1="44" x2="584" y1="184" y2="184" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="188" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">0</text>
-                </g>
-                <g>
-                  <line x1="44" x2="584" y1="142.5" y2="142.5" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="146.5" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">5</text>
-                </g>
-                <g>
-                  <line x1="44" x2="584" y1="101" y2="101" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="105" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">10</text>
-                </g>
-                <g>
-                  <line x1="44" x2="584" y1="59.5" y2="59.5" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="63.5" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">15</text>
-                </g>
-                <g>
-                  <line x1="44" x2="584" y1="18" y2="18" stroke="var(--cmp-border)" strokeWidth="1" />
-                  <text x="36" y="22" textAnchor="end" fontSize="11" fill="var(--cmp-text-faint)">20</text>
-                </g>
-
-                {/* Area path */}
-                <path
-                  d="M44,109.3 L81,92.7 L118,117.6 L155,125.9 L192,125.9 L230,101 L267,109.3 L304,109.3 L341,109.3 L379,125.9 L416,117.6 L453,92.7 L472,67.8 L490,59.5 L509,76.1 L546,84.4 L584,109.3 L584,184 L44,184 Z"
-                  fill="var(--cmp-brand)"
-                  fillOpacity="0.12"
-                />
-                <path
-                  d="M44,109.3 L81,92.7 L118,117.6 L155,125.9 L192,125.9 L230,101 L267,109.3 L304,109.3 L341,109.3 L379,125.9 L416,117.6 L453,92.7 L472,67.8 L490,59.5 L509,76.1 L546,84.4 L584,109.3"
-                  fill="none"
-                  stroke="var(--cmp-brand)"
-                  strokeWidth="2.2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-
-                {/* Dates */}
-                <text x="118" y="202" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">23 Aug</text>
-                <text x="211" y="202" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">28 Aug</text>
-                <text x="304" y="202" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">2 Sep</text>
-                <text x="397" y="202" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">7 Sep</text>
-                <text x="490" y="202" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">12 Sep</text>
-                <text x="584" y="202" textAnchor="middle" fontSize="11" fill="var(--cmp-text-faint)">17 Sep</text>
-              </svg>
+              <DailyChart rows={overviewData.daily} field="leads" kind="area" label="Leads per day" />
             </div>
           )}
         </section>
@@ -1094,7 +873,7 @@ function PerformanceContent() {
               </tr>
             </thead>
             <tbody>
-              {isLiveData ? (
+              {(
                 Array.isArray(overviewData?.daily) && overviewData.daily.length > 0 ? (
                   overviewData.daily.map((row, idx) => (
                     <tr key={idx}>
@@ -1114,18 +893,6 @@ function PerformanceContent() {
                     </td>
                   </tr>
                 )
-              ) : (
-                MOCK_DAILY_DATA.map((row) => (
-                  <tr key={row.day}>
-                    <td className="muted">{row.day}</td>
-                    <td style={{ textAlign: 'end', fontVariantNumeric: 'tabular-nums' }}>
-                      {formatNumber(row.views)}
-                    </td>
-                    <td style={{ textAlign: 'end', fontVariantNumeric: 'tabular-nums' }}>
-                      {row.leads}
-                    </td>
-                  </tr>
-                ))
               )}
             </tbody>
           </table>
@@ -1138,7 +905,7 @@ function PerformanceContent() {
         <p className="faint" style={{ margin: '4px 0 14px', fontSize: '12px' }}>
           How buyers and tenants got in touch
         </p>
-        {isLiveData && (!overviewData?.channels || !overviewData.channels.some((c) => c.count != null)) ? (
+        {(!overviewData?.channels || !overviewData.channels.some((c) => c.count != null)) ? (
           <div
             style={{
               padding: '36px 20px',
@@ -1154,12 +921,7 @@ function PerformanceContent() {
           </div>
         ) : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '10px' }}>
-            {(isLiveData && overviewData?.channels ? overviewData.channels : [
-              { channel: 'WhatsApp', count: 116, pct: '41%', width: '100%' },
-              { channel: 'Phone call', count: 78, pct: '27%', width: '67.2%' },
-              { channel: 'Email', count: 71, pct: '25%', width: '61.2%' },
-              { channel: 'Chat', count: 21, pct: '7%', width: '18.1%' }
-            ]).map((item) => (
+            {(overviewData?.channels || []).map((item) => (
               <li
                 key={item.channel}
                 style={{
@@ -1212,7 +974,7 @@ function PerformanceContent() {
         <p className="faint" style={{ margin: '4px 0 12px', fontSize: '12px' }}>
           Your listings grouped by community, always the last 30 days
         </p>
-        {isLiveData && (!overviewData?.locations || overviewData.locations.length === 0) ? (
+        {(!overviewData?.locations || overviewData.locations.length === 0) ? (
           <div
             style={{
               padding: '40px 20px',
@@ -1235,7 +997,7 @@ function PerformanceContent() {
               Leads by community
             </h3>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '10px' }}>
-              {(isLiveData && overviewData?.locations ? overviewData.locations : MOCK_COMMUNITIES).map((com) => {
+              {(overviewData?.locations || []).map((com) => {
                 const name = com.location || com.name;
                 const leads = com.leads != null ? com.leads : '—';
                 const share = com.shareOfLeads != null ? `${com.shareOfLeads}%` : com.share || '—';
@@ -1301,7 +1063,7 @@ function PerformanceContent() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(isLiveData && overviewData?.locations ? overviewData.locations : MOCK_COMMUNITIES).map((row) => {
+                  {(overviewData?.locations || []).map((row) => {
                     const name = row.location || row.name;
                     const liveStr = row.live != null && row.total != null ? `${row.live} live of ${row.total}` : row.live || '—';
                     const viewsStr = row.views != null ? formatNumber(row.views) : '—';
@@ -1344,10 +1106,10 @@ function PerformanceContent() {
       {/* Listings Ranked by Leads Table Card */}
       <section style={{ marginTop: '24px' }}>
         <h2 style={{ fontSize: '18px', marginBottom: '4px' }}>
-          {isLiveData && overviewData?.rankedBy === 'quality' ? 'Top listings by quality' : 'Listings ranked by leads'}
+          {overviewData?.rankedBy === 'quality' ? 'Top listings by quality' : 'Listings ranked by leads'}
         </h2>
         <p className="faint" style={{ margin: '0 0 12px', fontSize: '12px' }}>
-          {isLiveData && overviewData?.rankedBy === 'quality'
+          {overviewData?.rankedBy === 'quality'
             ? 'Ranked by listing quality score until consumer enquiry tracking goes live'
             : 'Always the last 30 days, whatever range is selected above'}
         </p>
@@ -1363,7 +1125,7 @@ function PerformanceContent() {
               </tr>
             </thead>
             <tbody>
-              {isLiveData ? (
+              {(
                 Array.isArray(overviewData?.topListings) && overviewData.topListings.length > 0 ? (
                   overviewData.topListings.map((l) => (
                     <tr key={l.id || l.reference}>
@@ -1394,29 +1156,6 @@ function PerformanceContent() {
                     </td>
                   </tr>
                 )
-              ) : (
-                MOCK_RANKED_LISTINGS.map((l) => (
-                  <tr key={l.ref}>
-                    <td style={{ minWidth: '240px' }}>
-                      <span style={{ fontWeight: 600 }}>{l.title}</span>
-                      <span className="faint" style={{ display: 'block', fontSize: '12px' }}>
-                        {l.ref} · {l.location}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'end', fontVariantNumeric: 'tabular-nums' }}>
-                      {l.views}
-                    </td>
-                    <td style={{ textAlign: 'end', fontVariantNumeric: 'tabular-nums' }}>
-                      {l.leads}
-                    </td>
-                    <td style={{ textAlign: 'end', fontVariantNumeric: 'tabular-nums' }}>
-                      {l.per100}
-                    </td>
-                    <td style={{ textAlign: 'end', fontVariantNumeric: 'tabular-nums' }}>
-                      {l.quality}
-                    </td>
-                  </tr>
-                ))
               )}
             </tbody>
           </table>

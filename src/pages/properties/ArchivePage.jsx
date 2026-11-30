@@ -18,40 +18,8 @@ import {
   X
 } from 'lucide-react';
 
-const defaultMockArchived = [
-  {
-    id: 'CMP-A-000991',
-    listingRef: 'CMP-A-000991',
-    title: 'Luxury 3 Bed Duplex with Private Pool',
-    location: 'Palm Jumeirah',
-    type: 'Penthouse',
-    typeLabel: 'Penthouse',
-    purpose: 'Sale',
-    price: 12800000,
-    archivedDate: '12 Sep 2026',
-    reason: 'Sold via external network',
-    agent: 'Layla Haddad',
-    qualityScore: 92
-  },
-  {
-    id: 'CMP-A-000985',
-    listingRef: 'CMP-A-000985',
-    title: 'Studio Apartment with Canal View',
-    location: 'Business Bay',
-    type: 'Apartment',
-    typeLabel: 'Apartment',
-    purpose: 'Rent',
-    rentalPeriod: 'YEARLY',
-    price: 65000,
-    archivedDate: '01 Sep 2026',
-    reason: 'Owner withdrawn listing',
-    agent: 'Karim Saleh',
-    qualityScore: 84
-  }
-];
-
 export default function ArchivePage() {
-  const { isLiveData, authToken, can } = useApp();
+  const { authToken, can } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'grid'
@@ -61,7 +29,7 @@ export default function ArchivePage() {
   const [isSelectMode, setIsSelectMode] = useState(false);
 
   // Live API states
-  const [archivedListings, setArchivedListings] = useState(() => (isLiveData ? [] : defaultMockArchived));
+  const [archivedListings, setArchivedListings] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState(null);
   const [actionLoadingId, setActionLoadingId] = useState(null);
@@ -85,12 +53,8 @@ export default function ArchivePage() {
     return () => clearTimeout(timer);
   }, [feedbackMessage]);
 
-  // Fetch archived listings from live API or use mock
+  // Fetch archived listings from live API
   const fetchArchivedListings = useCallback(async () => {
-    if (!isLiveData) {
-      setArchivedListings(defaultMockArchived);
-      return;
-    }
     if (!authToken) return;
 
     setIsLoading(true);
@@ -117,7 +81,7 @@ export default function ArchivePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [isLiveData, authToken, debouncedSearch, sortBy]);
+  }, [authToken, debouncedSearch, sortBy]);
 
   useEffect(() => {
     fetchArchivedListings();
@@ -137,20 +101,12 @@ export default function ArchivePage() {
     setFeedbackMessage(null);
 
     try {
-      if (isLiveData && authToken) {
-        await cmpConnectApi.restoreListing(listingId, authToken);
-        setFeedbackMessage({
-          type: 'success',
-          text: `Listing ${listingRef || listingId} restored to active portfolio (Draft).`
-        });
-        await fetchArchivedListings();
-      } else {
-        setArchivedListings((prev) => prev.filter((l) => l.id !== listingId));
-        setFeedbackMessage({
-          type: 'success',
-          text: `Listing ${listingRef || listingId} restored to active portfolio.`
-        });
-      }
+      await cmpConnectApi.restoreListing(listingId, authToken);
+      setFeedbackMessage({
+        type: 'success',
+        text: `Listing ${listingRef || listingId} restored to active portfolio (Draft).`
+      });
+      await fetchArchivedListings();
     } catch (err) {
       console.error('[ArchivePage] Restore failed:', err);
       setFeedbackMessage({
@@ -172,20 +128,12 @@ export default function ArchivePage() {
     setFeedbackMessage(null);
 
     try {
-      if (isLiveData && authToken) {
-        await cmpConnectApi.deleteListing(listingId, authToken);
-        setFeedbackMessage({
-          type: 'success',
-          text: `Listing ${listingRef || listingId} permanently deleted.`
-        });
-        await fetchArchivedListings();
-      } else {
-        setArchivedListings((prev) => prev.filter((l) => l.id !== listingId));
-        setFeedbackMessage({
-          type: 'success',
-          text: `Listing ${listingRef || listingId} permanently deleted.`
-        });
-      }
+      await cmpConnectApi.deleteListing(listingId, authToken);
+      setFeedbackMessage({
+        type: 'success',
+        text: `Listing ${listingRef || listingId} permanently deleted.`
+      });
+      await fetchArchivedListings();
     } catch (err) {
       console.error('[ArchivePage] Delete failed:', err);
       setFeedbackMessage({
@@ -205,27 +153,17 @@ export default function ArchivePage() {
     setFeedbackMessage(null);
 
     try {
-      if (isLiveData && authToken) {
-        const res = await cmpConnectApi.bulkListingsAction(
-          { ids: selectedIds, action },
-          authToken
-        );
-        setFeedbackMessage({
-          type: 'success',
-          text: res?.message || `Successfully executed bulk ${action}.`
-        });
-        setSelectedIds([]);
-        setIsSelectMode(false);
-        await fetchArchivedListings();
-      } else {
-        setArchivedListings((prev) => prev.filter((l) => !selectedIds.includes(l.id)));
-        setFeedbackMessage({
-          type: 'success',
-          text: `${selectedIds.length} listings ${action === 'restore' ? 'restored' : 'deleted'}.`
-        });
-        setSelectedIds([]);
-        setIsSelectMode(false);
-      }
+      const res = await cmpConnectApi.bulkListingsAction(
+        { ids: selectedIds, action },
+        authToken
+      );
+      setFeedbackMessage({
+        type: 'success',
+        text: res?.message || `Successfully executed bulk ${action}.`
+      });
+      setSelectedIds([]);
+      setIsSelectMode(false);
+      await fetchArchivedListings();
     } catch (err) {
       console.error(`[ArchivePage] Bulk ${action} failed:`, err);
       setFeedbackMessage({
@@ -285,20 +223,8 @@ export default function ArchivePage() {
     return item.listedBy?.fullName || item.agent || '—';
   };
 
-  // Local filtering for mock data
-  const displayedListings = useMemo(() => {
-    if (isLiveData) {
-      return archivedListings;
-    }
-    const q = searchTerm.toLowerCase();
-    return archivedListings.filter((item) => {
-      const title = (item.title || '').toLowerCase();
-      const location = (item.location || '').toLowerCase();
-      const ref = (item.listingRef || item.id || '').toLowerCase();
-      const agent = getAgentName(item).toLowerCase();
-      return title.includes(q) || location.includes(q) || ref.includes(q) || agent.includes(q);
-    });
-  }, [archivedListings, searchTerm, isLiveData]);
+  // Search server par hota hai (debouncedSearch) — list jaisi aayi waisi
+  const displayedListings = archivedListings;
 
   // Select all helper
   const allIds = useMemo(() => displayedListings.map((l) => l.id), [displayedListings]);
