@@ -297,6 +297,7 @@ export function AppProvider({ children }) {
           needed: Number(d.details?.needed) || null,
           balance: d.details?.balance != null ? Number(d.details.balance) : null,
           location: d.details?.price?.location?.name || d.details?.price?.input?.location || null,
+          kind: d.details?.kind || 'LISTING',
           message: d.message || null,
           at: Date.now()
         });

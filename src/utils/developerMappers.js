@@ -254,7 +254,9 @@ export function mapEnquiry(e) {
 }
 
 // ── Team ────────────────────────────────────────────────────
-const roleLabel = (k) => String(k || '').toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+// Developer ki zabaan mein system roles (backend /roles bhi yehi naam deta hai)
+const DEV_ROLE = { OWNER: 'Owner', DIRECTOR: 'Admin', AGENT: 'Sales', COORDINATOR: 'Marketing', VIEWER: 'Viewer', OFFICE_ADMIN: 'Office admin', ACCOUNTS: 'Accounts' };
+const roleLabel = (k) => DEV_ROLE[String(k || '').toUpperCase()] || String(k || '').toLowerCase().replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const MEMBER_STATUS = { ACTIVE: 'Active', INVITED: 'Invited', INACTIVE: 'Inactive' };
 export function mapMember(m) {
   const name = str(m.fullName || [m.firstName, m.lastName].filter(Boolean).join(' '));
@@ -266,7 +268,7 @@ export function mapMember(m) {
     position: str(m.jobTitle || m.position || m.designation || m.profile?.jobTitle),
     email: str(m.email),
     mobile: str(m.mobile),
-    access: str(typeof m.role === 'string' ? roleLabel(m.role) : m.role?.name || m.access),
+    access: str(typeof m.role === 'string' ? roleLabel(m.role) : (m.role?.isSystem !== false && DEV_ROLE[m.role?.key]) || m.role?.name || m.access),
     roleId: str(m.role?.id),
     isOwner: Boolean(m.isOwner || m.role?.key === 'OWNER' || m.role === 'OWNER'),
     isSelf: Boolean(m.isSelf),

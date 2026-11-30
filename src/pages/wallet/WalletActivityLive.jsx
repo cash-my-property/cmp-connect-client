@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Coins, Download, Plus, RefreshCw } from 'luc
 import { useApp } from '../../context/AppContext';
 import { exportToCsv } from '../../utils';
 import {
-  LEDGER_TYPE, fmtCredits, fmtDate, fmtDateTime, isManagedPlan, ledgerDetail, ledgerTitle, periodLabel
+  LEDGER_TYPE, fmtCredits, fmtDate, fmtDateTime, isManagedPlan, ledgerDetail, ledgerLink, ledgerTitle, periodLabel
 } from '../../utils/billing';
 import useWallet from './useWallet';
 import CreditCalculatorModal from './CreditCalculatorModal';
@@ -25,7 +25,8 @@ function Stat({ label, value, hint, tone }) {
 }
 
 export default function WalletActivityLive() {
-  const { subscription, walletBalance } = useApp();
+  const { subscription, walletBalance, can } = useApp();
+  const canReturn = can('credits.return_request');
   const [page, setPage] = useState(1);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const { loading, error, data, reload } = useWallet({ page, limit: PAGE_SIZE });
@@ -89,7 +90,7 @@ export default function WalletActivityLive() {
         <Stat
           label={since ? `Used since ${since}` : 'Used this period'}
           value={data ? Number(data.period?.used || 0).toLocaleString('en-US') : '—'}
-          hint="Credits are used when a listing first goes live"
+          hint="Used when a listing, RTO property or project first goes in"
         />
         <Stat
           label="All time"
@@ -132,6 +133,7 @@ export default function WalletActivityLive() {
                 {rows.map((e) => {
                   const t = LEDGER_TYPE[e.type] || LEDGER_TYPE.ADJUST;
                   const detail = ledgerDetail(e);
+                  const link = ledgerLink(e);
                   return (
                     <tr key={e.id}>
                       <td className="wal-date">{fmtDateTime(e.at)}</td>
@@ -140,11 +142,14 @@ export default function WalletActivityLive() {
                           <span className={`badge badge-${t.tone}`}>{t.label}</span>
                           <span className="wal-act-title">{ledgerTitle(e)}</span>
                         </div>
-                        {(detail || e.ref?.listingId) && (
+                        {(detail || link || (canReturn && e.type === 'DEDUCT')) && (
                           <div className="wal-act-detail">
                             {detail}
-                            {e.ref?.listingId && (
-                              <> {detail ? '· ' : ''}<Link to={`/properties/${e.ref.listingId}/edit`}>View listing</Link></>
+                            {link && (
+                              <> {detail ? '· ' : ''}<Link to={link.to}>{link.label}</Link></>
+                            )}
+                            {canReturn && e.type === 'DEDUCT' && (
+                              <> {detail || link ? '· ' : ''}<Link to="/wallet/refunds" state={{ ledgerEntryId: e.id }}>Request return</Link></>
                             )}
                           </div>
                         )}

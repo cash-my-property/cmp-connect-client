@@ -9,9 +9,11 @@ export default function CreditShortfallBanner() {
   const { creditShortfall, clearCreditShortfall, canChangePackage } = useApp();
   if (!creditShortfall) return null;
 
-  const { needed, balance, location } = creditShortfall;
+  const { needed, balance, location, kind } = creditShortfall;
+  // Kis cheez ke credits: listing publish / RTO property / project submit
+  const what = kind === 'RTO' ? 'Entering this Real Time Offer property' : kind === 'PROJECT' ? 'Submitting this project' : 'Publishing this listing';
   const text = needed != null && balance != null
-    ? `${location ? `Publishing in ${location}` : 'This listing'} needs ${needed.toLocaleString('en-US')} credits and your wallet has ${balance.toLocaleString('en-US')}.`
+    ? `${what}${location ? ` in ${location}` : ''} needs ${needed.toLocaleString('en-US')} credits and your wallet has ${balance.toLocaleString('en-US')}.`
     : (creditShortfall.message || 'Your wallet does not have enough credits to publish this listing.');
 
   return (

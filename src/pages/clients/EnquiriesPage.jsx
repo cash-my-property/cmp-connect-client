@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import {
@@ -68,7 +69,11 @@ const mapLeadToRow = (lead) => ({
 export default function EnquiriesPage() {
   const { authToken, can } = useApp();
   const canExport = can('leads.export');
-  const [search, setSearch] = useState('');
+  // Ctrl K (client search) yahan ?q= ke saath bhejta hai
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
+  // Kaun poochh raha hai: '' sab · DIRECT buyer/owner khud · AGENT doosri agency ka agent
+  const [source, setSource] = useState('');
   const [copiedId, setCopiedId] = useState(null);
 
 
@@ -91,7 +96,7 @@ export default function EnquiriesPage() {
     setLoadError('');
     try {
       const res = await cmpConnectApi.listLeads(
-        { tab: 'ENQUIRIES', search: debouncedSearch.trim(), page, limit: PAGE_LIMIT },
+        { tab: 'ENQUIRIES', search: debouncedSearch.trim(), source: source || undefined, page, limit: PAGE_LIMIT },
         authToken
       );
       if (reqId !== requestIdRef.current) return; // purana response ignore
@@ -108,7 +113,7 @@ export default function EnquiriesPage() {
     } finally {
       if (reqId === requestIdRef.current) setLoading(false);
     }
-  }, [authToken, debouncedSearch, page]);
+  }, [authToken, debouncedSearch, source, page]);
 
   useEffect(() => {
     loadLeads();
@@ -272,13 +277,22 @@ export default function EnquiriesPage() {
       {/* Segmented Source Tabs matching leads.html */}
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
         <div role="tablist" aria-label="Enquiry source" className="segmented" style={{ marginBottom: '18px' }}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected
-          >
-            Everything {enquiriesTabCount}
-          </button>
+          {[
+            { key: '', label: `Everything ${enquiriesTabCount}` },
+            { key: 'DIRECT', label: 'Direct' },
+            { key: 'AGENT', label: 'Via agents' }
+          ].map((t) => (
+            <button
+              key={t.key || 'all'}
+              type="button"
+              role="tab"
+              aria-selected={source === t.key}
+              onClick={() => { setSource(t.key); setPage(1); }}
+              title={t.key === 'DIRECT' ? 'Buyers and owners who contacted you themselves' : t.key === 'AGENT' ? 'Agents from other agencies asking for their clients' : undefined}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 

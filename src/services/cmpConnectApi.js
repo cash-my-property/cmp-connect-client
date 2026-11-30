@@ -197,7 +197,13 @@ async function apiRequest(endpoint, options = {}) {
       QUOTA_ENDPOINT.test(endpoint.split('?')[0]) &&
       typeof window !== 'undefined'
     ) {
-      window.dispatchEvent(new CustomEvent(QUOTA_EVENT, { detail: { status: response.status, code: data?.code || null, details: data?.details || null, message: data?.message || null } }));
+      // Project save 200 deta hai magar submit ruk sakta hai: data.blocked { code, message, details } → 402 jaisa batao
+      const blocked = response.ok ? data?.data?.blocked : null;
+      window.dispatchEvent(new CustomEvent(QUOTA_EVENT, {
+        detail: blocked
+          ? { status: 402, code: blocked.code || null, details: blocked.details || null, message: blocked.message || null }
+          : { status: response.status, code: data?.code || null, details: data?.details || null, message: data?.message || null }
+      }));
     }
 
     if (!response.ok) {
@@ -563,6 +569,21 @@ export const cmpConnectApi = {
   },
   async premiumListing(id, options = {}) {
     return apiRequest(`/api/cmpConnect/listings/${id}/premium`, { method: 'POST', ...options });
+  },
+  // Credit return requests (credits.return_request): { data, counts{PENDING,APPROVED,REJECTED,CANCELLED}, pagination }
+  async listCreditReturns(params = {}, options = {}) {
+    return apiRequest(`/api/cmpConnect/billing/refunds${toQuery(params)}`, { method: 'GET', ...options });
+  },
+  // { credits, reason, ledgerEntryId? | listingId? }
+  async createCreditReturn(payload, options = {}) {
+    return apiRequest('/api/cmpConnect/billing/refunds', { method: 'POST', body: JSON.stringify(payload), ...options });
+  },
+  async cancelCreditReturn(id, options = {}) {
+    return apiRequest(`/api/cmpConnect/billing/refunds/${id}/cancel`, { method: 'POST', ...options });
+  },
+  // Company ke contracts (admin upload karta hai): { data: [{ id, number, title, products, startDate, endDate, status, pdfUrl, fileName, notes }] }
+  async listContracts(options = {}) {
+    return apiRequest('/api/cmpConnect/billing/contracts', { method: 'GET', ...options });
   },
   // Credits ka khata: balance, is period ka jama/kharch, history (GRANT/DEDUCT/REVERSAL/ADJUST/EXPIRE)
   async getWallet({ page = 1, limit = 50 } = {}, options = {}) {
@@ -1808,6 +1829,32 @@ export const cmpConnectApi = {
     return apiRequest('/api/cmpConnect/company/security', { method: 'PATCH', token, body: JSON.stringify({ twoFactorEnabled: !!twoFactorEnabled }) });
   },
 
+  // ── Apna 2FA (Sign-in & security) ──
+  /** GET /auth/2fa — { method: OFF|EMAIL|APP, enabledAt, backupCodesLeft, companyRequiresEmailCode, methods } */
+  async getMyTwoFactor() {
+    return apiRequest('/api/cmpConnect/auth/2fa', { method: 'GET' });
+  },
+  /** POST /auth/2fa/app/setup — { secret, otpauthUrl, issuer } (QR + manual key) */
+  async setupTwoFactorApp() {
+    return apiRequest('/api/cmpConnect/auth/2fa/app/setup', { method: 'POST' });
+  },
+  /** POST /auth/2fa/app/enable { code } — { method: 'APP', backupCodes: [...] } (ek dafa dikhao) */
+  async enableTwoFactorApp(code) {
+    return apiRequest('/api/cmpConnect/auth/2fa/app/enable', { method: 'POST', body: JSON.stringify({ code: String(code || '').trim() }) });
+  },
+  /** POST /auth/2fa/email/enable — naye device par email code */
+  async enableTwoFactorEmail() {
+    return apiRequest('/api/cmpConnect/auth/2fa/email/enable', { method: 'POST' });
+  },
+  /** POST /auth/2fa/disable { password, code? } — APP ho to app/backup code bhi */
+  async disableTwoFactor({ password, code } = {}) {
+    return apiRequest('/api/cmpConnect/auth/2fa/disable', { method: 'POST', body: JSON.stringify({ password, ...(code ? { code: String(code).trim() } : {}) }) });
+  },
+  /** POST /auth/2fa/backup-codes { code } — naye backup codes (purane band) */
+  async regenerateBackupCodes(code) {
+    return apiRequest('/api/cmpConnect/auth/2fa/backup-codes', { method: 'POST', body: JSON.stringify({ code: String(code || '').trim() }) });
+  },
+
   /** GET /api/cmpConnect/follow-ups?status=PENDING|DONE — { data: [{ id, title, notes, dueAt, status, doneAt, lead, listingId }], pagination } */
   async listFollowUps(params = {}, token) {
     return apiRequest(`/api/cmpConnect/follow-ups${toQuery(params)}`, { method: 'GET', token });
@@ -1858,6 +1905,28 @@ export const cmpConnectApi = {
   /** POST /api/cmpConnect/rto/registrations/cheques/bulk — { ids, action: RETURN_READY } → { updated, skipped, results } */
   async rtoChequeBulkReturnReady(ids, token) {
     return apiRequest('/api/cmpConnect/rto/registrations/cheques/bulk', { method: 'POST', token, body: JSON.stringify({ ids, action: 'RETURN_READY' }) });
+  },
+
+  // ── /rto/cheques page: sirf APPROVED buyers, cheque ki nazar se ──
+  /**
+   * GET /api/cmpConnect/rto/cheques?chequeStatus=&propertyId=&search=&page=&limit=
+   * Row: { id, contractId, property{id,ref,title}, buyer{id,name,email}, registration, cheque{status,note,updatedAt}, createdAt }
+   * counts.cheques { NOT_RECEIVED, RECEIVED, RETURN_READY, RETURNED, CASHED, BOUNCED }
+   */
+  async listRtoCheques(params = {}, token) {
+    return apiRequest(`/api/cmpConnect/rto/cheques${toQuery(params)}`, { method: 'GET', token });
+  },
+
+  /** POST /api/cmpConnect/rto/cheques/:id/received|return-ready|returned|cashed|bounced — { note? } */
+  async setRtoCheque(id, action, note, token) {
+    const path = { RECEIVED: 'received', RETURN_READY: 'return-ready', RETURNED: 'returned', CASHED: 'cashed', BOUNCED: 'bounced' }[action];
+    if (!path) throw new Error('Unknown cheque action.');
+    return apiRequest(`/api/cmpConnect/rto/cheques/${id}/${path}`, { method: 'POST', token, body: JSON.stringify(note ? { note } : {}) });
+  },
+
+  /** POST /api/cmpConnect/rto/cheques/bulk — { ids } → sab RETURN_READY: { updated, skipped, results } */
+  async rtoChequesBulkReady(ids, token) {
+    return apiRequest('/api/cmpConnect/rto/cheques/bulk', { method: 'POST', token, body: JSON.stringify({ ids, action: 'RETURN_READY' }) });
   }
 };
 

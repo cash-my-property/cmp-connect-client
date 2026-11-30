@@ -95,9 +95,11 @@ export default function CmpConnectLoginPage() {
 
       // 2FA: naya device → tokens nahi aaye, email pe code gaya. Code screen dikhao.
       if (response?.data?.twoFactorRequired) {
-        setTwoFa({ email: response.data.email || email.trim(), minutes: response.data.codeValidMinutes || 10 });
+        // method: EMAIL (code email par) · APP (authenticator / backup code)
+        const method = response.data.method === 'APP' ? 'APP' : 'EMAIL';
+        setTwoFa({ email: response.data.email || email.trim(), minutes: response.data.codeValidMinutes || 10, method });
         setTwoFaCode('');
-        setTwoFaInfo(response?.message || 'We sent a sign-in code to your email.');
+        setTwoFaInfo(method === 'APP' ? '' : response?.message || 'We sent a sign-in code to your email.');
         return;
       }
 
@@ -125,8 +127,10 @@ export default function CmpConnectLoginPage() {
   const handleTwoFaVerify = async (e) => {
     e.preventDefault();
     const code = twoFaCode.trim();
-    if (!/^\d{6}$/.test(code)) {
-      setError('Enter the 6-digit code from your email.');
+    const isApp = twoFa?.method === 'APP';
+    const okCode = isApp ? /^(\d{6}|[0-9a-fA-F]{4}-?[0-9a-fA-F]{4})$/.test(code) : /^\d{6}$/.test(code);
+    if (!okCode) {
+      setError(isApp ? 'Enter the 6-digit code from your authenticator app, or a backup code.' : 'Enter the 6-digit code from your email.');
       return;
     }
     setError('');
@@ -282,20 +286,32 @@ export default function CmpConnectLoginPage() {
                 marginBottom: 16
               }}
             >
-              {twoFaInfo || 'We sent a sign-in code to your email.'} New device check: enter the 6-digit code sent to{' '}
-              <strong>{twoFa.email}</strong>. It is valid for {twoFa.minutes} minutes.
+              {twoFa.method === 'APP' ? (
+                <>New device check: open your authenticator app and enter the 6-digit code for CMP Connect. Lost your phone? Enter one of your backup codes.</>
+              ) : (
+                <>
+                  {twoFaInfo || 'We sent a sign-in code to your email.'} New device check: enter the 6-digit code sent to{' '}
+                  <strong>{twoFa.email}</strong>. It is valid for {twoFa.minutes} minutes.
+                </>
+              )}
             </div>
 
             <div className="field">
               <label htmlFor="login-2fa-code">Sign-in code *</label>
               <input
                 id="login-2fa-code"
-                inputMode="numeric"
+                inputMode={twoFa.method === 'APP' ? 'text' : 'numeric'}
                 autoComplete="one-time-code"
-                placeholder="6-digit code"
-                maxLength={6}
+                placeholder={twoFa.method === 'APP' ? '6-digit or backup code' : '6-digit code'}
+                maxLength={twoFa.method === 'APP' ? 9 : 6}
                 value={twoFaCode}
-                onChange={(e) => setTwoFaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) =>
+                  setTwoFaCode(
+                    twoFa.method === 'APP'
+                      ? e.target.value.replace(/[^0-9a-fA-F-]/g, '').slice(0, 9)
+                      : e.target.value.replace(/\D/g, '').slice(0, 6)
+                  )
+                }
                 disabled={loading}
                 autoFocus
                 required
@@ -306,21 +322,25 @@ export default function CmpConnectLoginPage() {
             <button
               type="submit"
               className="btn btn-primary btn-block"
-              disabled={loading || twoFaCode.length !== 6}
+              disabled={loading || twoFaCode.length < 6}
               style={{ marginTop: 4, padding: '12px 18px' }}
             >
               {loading ? 'Verifying...' : 'Verify and sign in'}
             </button>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14, gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={handleTwoFaResend}
-                disabled={resending || loading}
-                style={{ background: 'none', border: 'none', color: 'var(--cmp-brand)', fontSize: '13px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
-              >
-                {resending ? 'Sending...' : 'Send a new code'}
-              </button>
+              {twoFa.method !== 'APP' ? (
+                <button
+                  type="button"
+                  onClick={handleTwoFaResend}
+                  disabled={resending || loading}
+                  style={{ background: 'none', border: 'none', color: 'var(--cmp-brand)', fontSize: '13px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                >
+                  {resending ? 'Sending...' : 'Send a new code'}
+                </button>
+              ) : (
+                <span />
+              )}
               <button
                 type="button"
                 onClick={cancelTwoFa}

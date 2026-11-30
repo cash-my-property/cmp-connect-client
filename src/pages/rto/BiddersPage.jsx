@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { RefreshCw } from 'lucide-react';
@@ -49,6 +49,17 @@ const LIVE_FILTER_PARAMS = {
   cheque_awaiting: { chequeStatus: 'NOT_RECEIVED' },
   cheque_returned: { chequeStatus: 'RETURNED' }
 };
+
+// /rto/cheques: GET /rto/cheques (sirf APPROVED buyers) — chip → chequeStatus
+const CHEQUE_FILTERS = [
+  { key: 'all', label: 'All', count: 'approved' },
+  { key: 'NOT_RECEIVED', label: 'Awaiting cheque', count: 'chequeAwaiting' },
+  { key: 'RECEIVED', label: 'Received', count: 'chequeReceived' },
+  { key: 'RETURN_READY', label: 'Ready to return', count: 'chequeReady' },
+  { key: 'RETURNED', label: 'Returned', count: 'chequeReturned' },
+  { key: 'CASHED', label: 'Cashed', count: 'chequeCashed' },
+  { key: 'BOUNCED', label: 'Bounced', count: 'chequeBouncedOnly' }
+];
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -106,6 +117,8 @@ const LIVE_DOC_LINKS = [
 
 export default function BiddersPage() {
   const { authToken, can } = useApp();
+  // Wahi page teen raston par: /rto/offers, /rto/bidders, /rto/cheques (cheque ki nazar se)
+  const isChequesPage = useLocation().pathname.startsWith('/rto/cheques');
   const token = authToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('cmp_connect_auth_token') : null);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -127,10 +140,13 @@ export default function BiddersPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await cmpConnectApi.listRtoRegistrations({ limit: 100, page: 1, ...(LIVE_FILTER_PARAMS[filter] || {}) }, token);
+      const res = isChequesPage
+        ? await cmpConnectApi.listRtoCheques({ limit: 100, page: 1, chequeStatus: CHEQUE_FILTERS.some((ch) => ch.key === filter && filter !== 'all') ? filter : undefined }, token)
+        : await cmpConnectApi.listRtoRegistrations({ limit: 100, page: 1, ...(LIVE_FILTER_PARAMS[filter] || {}) }, token);
       if (seq !== reqSeq.current) return; // purana response, ignore
       const list = Array.isArray(res?.data) ? res.data : [];
-      setRows(list.map(mapRegistration));
+      // Cheques API: registration status 'registration' field mein aata hai
+      setRows(list.map((r) => mapRegistration(isChequesPage ? { ...r, status: r.status || r.registration } : r)));
       setLiveCounts(res?.counts || null);
     } catch (err) {
       if (seq !== reqSeq.current) return;
@@ -140,7 +156,10 @@ export default function BiddersPage() {
     } finally {
       if (seq === reqSeq.current) setLoading(false);
     }
-  }, [token, filter]);
+  }, [token, filter, isChequesPage]);
+
+  // Raasta badla (offers ↔ cheques) → filter wapas 'all' (dono ke chips alag hain)
+  useEffect(() => { setFilter('all'); }, [isChequesPage]);
 
   useEffect(() => {
     fetchLiveOffers();
@@ -183,7 +202,7 @@ export default function BiddersPage() {
     if (opt.confirm && !window.confirm(`${opt.confirm} (${row.name})`)) return;
     runLiveAction(
       row.id,
-      () => cmpConnectApi.rtoChequeAction(row.id, opt.action, undefined, token),
+      () => (isChequesPage ? cmpConnectApi.setRtoCheque(row.id, opt.action, undefined, token) : cmpConnectApi.rtoChequeAction(row.id, opt.action, undefined, token)),
       `Cheque for ${row.name} ${CHEQUE_ACTION_DONE[opt.action] || 'updated'}.`
     );
   };
@@ -192,14 +211,16 @@ export default function BiddersPage() {
   const handleLiveBulkReady = async () => {
     setBulkBusy(true);
     try {
-      const res = await cmpConnectApi.listRtoRegistrations({ chequeStatus: 'RECEIVED', limit: 100, page: 1 }, token);
+      const res = isChequesPage
+        ? await cmpConnectApi.listRtoCheques({ chequeStatus: 'RECEIVED', limit: 100, page: 1 }, token)
+        : await cmpConnectApi.listRtoRegistrations({ chequeStatus: 'RECEIVED', limit: 100, page: 1 }, token);
       const ids = (Array.isArray(res?.data) ? res.data : []).map((r) => r.id).filter(Boolean);
       if (ids.length === 0) {
         showNotice('No held cheques to mark ready for return.');
         return;
       }
       if (!window.confirm(`Mark ${ids.length} held cheque${ids.length === 1 ? '' : 's'} as ready to return?`)) return;
-      const out = await cmpConnectApi.rtoChequeBulkReturnReady(ids, token);
+      const out = isChequesPage ? await cmpConnectApi.rtoChequesBulkReady(ids, token) : await cmpConnectApi.rtoChequeBulkReturnReady(ids, token);
       const updated = out?.data?.updated ?? 0;
       const skipped = out?.data?.skipped ?? 0;
       showNotice(`${updated} updated, ${skipped} skipped.`);
@@ -226,7 +247,9 @@ export default function BiddersPage() {
     chequeReceived: lc.RECEIVED || 0,
     chequeReady: lc.RETURN_READY || 0,
     chequeReturned: lc.RETURNED || 0,
-    chequeBounced: (lc.BOUNCED || 0) + (lc.CASHED || 0)
+    chequeBounced: (lc.BOUNCED || 0) + (lc.CASHED || 0),
+    chequeCashed: lc.CASHED || 0,
+    chequeBouncedOnly: lc.BOUNCED || 0
   };
 
   const renderIdentity = (status) => {
@@ -396,9 +419,11 @@ export default function BiddersPage() {
       {/* Title */}
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '26px' }}>Offers</h1>
+          <h1 style={{ fontSize: '26px' }}>{isChequesPage ? 'Deposit cheques' : 'Offers'}</h1>
           <p className="muted" style={{ margin: '6px 0 0', fontSize: '14px', maxWidth: '820px' }}>
-            Registered buyers, live offer activity, identity verification, and 10% security deposit cheques in one unified view.
+            {isChequesPage
+              ? '10% security deposit cheques from approved buyers: receive, hold, return, cash or mark bounced.'
+              : 'Registered buyers, live offer activity, identity verification, and 10% security deposit cheques in one unified view.'}
           </p>
         </div>
 
@@ -490,6 +515,14 @@ export default function BiddersPage() {
 
       {/* Unified Filter Chips & Batch Action */}
       <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '14px', alignItems: 'center' }}>
+        {isChequesPage ? (
+          CHEQUE_FILTERS.map((ch) => (
+            <button key={ch.key} type="button" className="chip" aria-pressed={filter === ch.key} onClick={() => setFilter(ch.key)}>
+              {ch.label} ({counts[ch.count]})
+            </button>
+          ))
+        ) : (
+        <>
         <button
           type="button"
           className="chip"
@@ -546,6 +579,8 @@ export default function BiddersPage() {
         >
           Declined ({counts.declined})
         </button>
+        </>
+        )}
 
         {canManageCheques && counts.chequeReceived > 0 && (
           <button

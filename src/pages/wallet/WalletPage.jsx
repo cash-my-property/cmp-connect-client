@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { billingErrorText, fmtAed, fmtDate, fmtDateTime, goToTopupCheckout, isManagedPlan, ledgerDetail, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel } from '../../utils/billing';
+import { billingErrorText, fmtAed, fmtDate, fmtDateTime, goToTopupCheckout, isManagedPlan, ledgerDetail, ledgerLink, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel } from '../../utils/billing';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import useWallet from './useWallet';
 import { ArrowUpDown, Loader2, Mail, Phone } from 'lucide-react';
@@ -90,35 +90,24 @@ function WalletContent() {
     balance: agency.credits || 0,
     monthlyAllowance: 0,
     accountManager: wallet.data?.accountManager || subscription?.accountManager || { name: 'Support Desk', email: null, phone: null },
-    meters: [
-      {
-        id: "live_slots",
-        label: "Live listing slots",
-        used: 0,
-        total: 0,
-        pct: 0,
-        left: 0,
-        unit: "slots left"
-      },
-      {
-        id: "featured_slots",
-        label: "Featured placements",
-        used: 0,
-        total: 0,
-        pct: 0,
-        left: 0,
-        unit: "slots left"
-      },
-      {
-        id: "premium_slots",
-        label: "Premium placements",
-        used: 0,
-        total: 0,
-        pct: 0,
-        left: 0,
-        unit: "slots left"
-      }
-    ],
+    // GET /billing/wallet meters: live / featured / premium abhi (total null = package mein koi had nahi)
+    meters: (Array.isArray(wallet.data?.meters) ? wallet.data.meters : [
+      { key: 'live', label: 'Live listing slots', used: 0, total: null },
+      { key: 'featured', label: 'Featured placements', used: 0, total: null },
+      { key: 'premium', label: 'Premium placements', used: 0, total: null }
+    ]).map((m) => {
+      const used = Number(m.used) || 0;
+      const total = m.total == null ? null : Number(m.total) || 0;
+      return {
+        id: `${m.key}_slots`,
+        label: m.label,
+        used,
+        total,
+        pct: total ? Math.min(100, Math.round((used / total) * 100)) : 0,
+        left: total == null ? null : Math.max(0, total - used),
+        unit: 'slots left'
+      };
+    }),
     pricingCatalog: creditRates.length
       ? creditRates.map((r) => ({ title: r.durationDays ? `${r.title}, ${r.durationDays} days` : r.title, desc: r.desc, credits: r.credits }))
       : CREDIT_USES,
@@ -126,6 +115,7 @@ function WalletContent() {
       ? topups.map((p) => ({ id: p.key, credits: p.credits, priceAED: p.priceAed, rateDisplay: `${Number(p.aedPerCredit).toFixed(2)} AED per credit`, priceDisplay: fmtAed(p.priceAed), live: true }))
       : TOP_UP_PACKAGES,
     creditHistory: (wallet.data?.history || []).map((e) => ({
+      link: ledgerLink(e),
       id: e.id,
       date: fmtDateTime(e.at),
       description: [ledgerTitle(e), ledgerDetail(e)].filter(Boolean).join(' · '),
@@ -217,7 +207,7 @@ function WalletContent() {
                   // Plan credits mahine ke aakhir par expire, top-up kabhi nahi
                   Number(wallet.data?.topupBalance) > 0
                     ? `Plan ${Number(wallet.data.planBalance || 0).toLocaleString('en-US')}${subEnds ? ` (expire ${subEnds})` : ''} · Top-up ${Number(wallet.data.topupBalance).toLocaleString('en-US')} (no expiry)`
-                    : (subEnds && !subCancels ? `Unused plan credits expire ${subEnds}` : null)
+                    : (wallet.data?.expiring > 0 && wallet.data?.expiresAt ? `${Number(wallet.data.expiring).toLocaleString('en-US')} plan credits expire ${fmtDate(wallet.data.expiresAt)}${wallet.data.daysLeft != null ? ` (${wallet.data.daysLeft} day${wallet.data.daysLeft === 1 ? '' : 's'} left)` : ''}` : subEnds && !subCancels ? `Unused plan credits expire ${subEnds}` : null)
                 ].filter(Boolean).join(' · ') || 'Credits are added when your package is paid'}
           </p>
         </div>
@@ -281,13 +271,13 @@ function WalletContent() {
             </div>
 
             <p style={{ margin: '8px 0 10px', fontSize: '26px', fontWeight: 800 }}>
-              {meter.used}{' '}
+              {meter.used.toLocaleString('en-US')}{' '}
               <span className="faint" style={{ fontSize: '15px', fontWeight: 600 }}>
-                of {meter.total}
+                {meter.total == null ? 'now' : `of ${meter.total.toLocaleString('en-US')}`}
               </span>
             </p>
 
-            <div
+            {meter.total != null && (<div
               className="meter"
               role="meter"
               aria-label={meter.label}
@@ -306,10 +296,10 @@ function WalletContent() {
                       : 'var(--cmp-brand)'
                 }}
               />
-            </div>
+            </div>)}
 
             <p className="faint" style={{ margin: '8px 0 0', fontSize: '12px' }}>
-              {meter.left} {meter.unit}
+              {meter.total == null ? 'No limit on your package' : `${meter.left} ${meter.unit}`}
             </p>
           </div>
         ))}
@@ -439,7 +429,10 @@ function WalletContent() {
                   <td className="muted" style={{ whiteSpace: 'nowrap' }}>
                     {item.date}
                   </td>
-                  <td>{item.description}</td>
+                  <td>
+                    {item.description}
+                    {item.link && <> · <Link to={item.link.to} style={{ color: 'var(--cmp-brand)', fontWeight: 600 }}>{item.link.label}</Link></>}
+                  </td>
                   <td
                     style={{
                       textAlign: 'end',

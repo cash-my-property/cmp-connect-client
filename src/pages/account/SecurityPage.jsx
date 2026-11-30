@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi, getDeviceId } from '../../services/cmpConnectApi';
+import MyTwoFactor from './MyTwoFactor';
 
 const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[!@#$%^&*]).{8,}$/;
 
@@ -472,7 +473,10 @@ export default function SecurityPage() {
         </p>
       </section>
 
-      {/* Section 2: 2-Factor Authentication */}
+      {/* Apna 2FA: authenticator app / email code (GET/POST /auth/2fa…) */}
+      <MyTwoFactor email={account?.email} onNotice={showNotice} />
+
+      {/* Section 2: 2-Factor Authentication (company switch) */}
       <section style={{ marginBottom: '36px' }}>
         <div
           className="row"
@@ -484,7 +488,7 @@ export default function SecurityPage() {
           }}
         >
           <h2 style={{ fontSize: '18px', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>2-Factor Authentication</span>
+            <span>Company 2-Factor Authentication</span>
             <span
               className="badge"
               style={{

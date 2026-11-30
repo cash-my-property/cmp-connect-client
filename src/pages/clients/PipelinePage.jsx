@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useDebounce } from '../../hooks';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -49,7 +49,9 @@ export default function PipelinePage() {
   const { authToken, can } = useApp();
   const canManage = can('leads.manage');
 
-  const [searchQuery, setSearchQuery] = useState('');
+  // Ctrl K (client search) yahan ?q= ke saath bhejta hai
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
   const debouncedSearch = useDebounce(searchQuery, 200);
 
   const [selectedAgent, setSelectedAgent] = useState('All agents');

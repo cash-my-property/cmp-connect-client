@@ -1,23 +1,118 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
-import {
-  Phone,
-  MessageSquare,
-  Mail,
-  MessageCircle,
-  TrendingUp,
-  Calendar,
-  ArrowUpRight,
-  Info,
-  RefreshCw,
-  AlertCircle
-} from 'lucide-react';
+import { Info, RefreshCw, AlertCircle } from 'lucide-react';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 
+// Enquiry insights — GET /insights/enquiries?range=7|30|90
+// Portal / app ke CTA clicks (WhatsApp / call / email) channel aur din ke hisab se. Chat abhi track nahi (0).
+// Call "answered" hum nahi jaan sakte (seedha phone) → answering rate N/A.
+const CHANNELS = [
+  { key: 'whatsapp', label: 'WhatsApp', color: 'var(--cmp-brand)' },
+  { key: 'call', label: 'Calls', color: 'var(--cmp-accent)' },
+  { key: 'email', label: 'Email', color: 'var(--cmp-info)' },
+  { key: 'chat', label: 'Chat', color: 'var(--cmp-warning)' }
+];
+const FILTERS = [
+  { key: 'all', label: 'All leads' },
+  { key: 'whatsapp', label: 'WhatsApp' },
+  { key: 'call', label: 'Calls' },
+  { key: 'email', label: 'Email' }
+];
+
+const n = (v) => (v == null ? null : Number(v) || 0);
+const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString('en-US'));
+
+function ChangeText({ value, prevLabel }) {
+  if (value == null) return <span className="faint" style={{ fontSize: '12px' }}>New this period</span>;
+  const up = value > 0;
+  const color = value === 0 ? 'var(--cmp-text-faint)' : up ? 'var(--cmp-success)' : 'var(--cmp-danger)';
+  return (
+    <span style={{ fontSize: '12px', fontWeight: 600, color }}>
+      {value > 0 ? '+' : ''}{value}% vs {prevLabel}
+    </span>
+  );
+}
+
+// Donut: har channel ka hissa
+function Donut({ channels, total }) {
+  const R = 74;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  return (
+    <div style={{ position: 'relative', width: '170px', height: '170px', margin: '0 auto' }}>
+      <svg width="170" height="170" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
+        <circle cx="85" cy="85" r={R} fill="none" stroke="var(--cmp-surface-sunken)" strokeWidth="22" />
+        {total > 0 &&
+          channels.map((c) => {
+            const len = (c.count / total) * C;
+            const el = len > 0 ? (
+              <circle
+                key={c.key}
+                cx="85"
+                cy="85"
+                r={R}
+                fill="none"
+                stroke={c.color}
+                strokeWidth="22"
+                strokeDasharray={`${Math.max(0, len - 1.5)} ${C}`}
+                strokeDashoffset={-offset}
+              />
+            ) : null;
+            offset += len;
+            return el;
+          })}
+      </svg>
+      <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', alignContent: 'center', textAlign: 'center' }}>
+        <span style={{ fontSize: '26px', fontWeight: 800, color: 'var(--cmp-text)' }}>{fmt(total)}</span>
+        <span className="faint" style={{ fontSize: '12px' }}>Total leads</span>
+      </div>
+    </div>
+  );
+}
+
+// Din-ba-din bars (stacked jab "All"), hover par title
+function DailyBars({ days, keys, height = 220 }) {
+  const totals = days.map((d) => keys.reduce((a, k) => a + (Number(d[k.key]) || 0), 0));
+  const max = Math.max(1, ...totals);
+  const every = days.length > 31 ? 14 : days.length > 10 ? 5 : 1;
+  return (
+    <div>
+      <div
+        role="img"
+        aria-label={`Leads per day: ${totals.reduce((a, b) => a + b, 0)} in total`}
+        style={{ height, display: 'flex', alignItems: 'flex-end', gap: days.length > 31 ? '1px' : '4px', borderBottom: '1px solid var(--cmp-border)', padding: '0 2px' }}
+      >
+        {days.map((d, i) => (
+          <div
+            key={d.date}
+            title={`${d.label}: ${keys.map((k) => `${k.label} ${Number(d[k.key]) || 0}`).join(' · ')}`}
+            style={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column-reverse' }}
+          >
+            {keys.map((k) => {
+              const v = Number(d[k.key]) || 0;
+              return v > 0 ? (
+                <div key={k.key} style={{ height: `${(v / max) * 100}%`, background: k.color, borderRadius: '2px 2px 0 0', minHeight: '2px' }} />
+              ) : null;
+            })}
+            {totals[i] === 0 && <div style={{ height: '2px', background: 'var(--cmp-border)' }} />}
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: days.length > 31 ? '1px' : '4px', padding: '6px 2px 0' }}>
+        {days.map((d, i) => (
+          <span key={d.date} className="faint" style={{ flex: 1, minWidth: 0, fontSize: '11px', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'visible' }}>
+            {i % every === 0 ? d.label : ''}
+          </span>
+        ))}
+      </div>
+      <p className="faint" style={{ margin: '6px 0 0', fontSize: '12px' }}>Most in one day: {fmt(Math.max(0, ...totals))}</p>
+    </div>
+  );
+}
+
 export default function LeadInsightsPage() {
-  const [period, setPeriod] = useState('7d'); // '7d' | '30d' | '90d'
-  const [channelFilter, setChannelFilter] = useState('all'); // 'all' | 'whatsapp' | 'calls' | 'email'
-  const [callChartTab, setCallChartTab] = useState('calls'); // 'calls' | 'rate'
+  const [period, setPeriod] = useState('7d');
+  const [channelFilter, setChannelFilter] = useState('all');
   const [apiData, setApiData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -26,14 +121,9 @@ export default function LeadInsightsPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await cmpConnectApi.getInsightsEnquiries({
-        range: period.replace('d', '')
-      });
-      if (res && res.data) {
-        setApiData(res.data);
-      }
+      const res = await cmpConnectApi.getInsightsEnquiries({ range: period.replace('d', '') });
+      if (res && res.data) setApiData(res.data);
     } catch (err) {
-      console.error('Error fetching enquiry insights:', err);
       setError(err.message || 'Failed to fetch enquiry insights.');
     } finally {
       setLoading(false);
@@ -45,158 +135,95 @@ export default function LeadInsightsPage() {
   }, [fetchEnquiriesData]);
 
   const isAvailable = Boolean(apiData && apiData.available === true);
+  const prevLabel = { '7d': 'previous 7 days', '30d': 'previous 30 days', '90d': 'previous 90 days' }[period];
+
+  const channels = useMemo(
+    () => CHANNELS.map((c) => {
+      const row = (apiData?.channels || []).find((x) => x.key === c.key) || {};
+      return { ...c, count: n(row.count) ?? 0, share: n(row.share) };
+    }),
+    [apiData]
+  );
+  const total = isAvailable ? n(apiData.total) ?? channels.reduce((a, c) => a + c.count, 0) : null;
+  const days = apiData?.daily || [];
+  const chartKeys = channelFilter === 'all' ? CHANNELS : CHANNELS.filter((c) => c.key === channelFilter);
+  const calls = apiData?.calls || {};
 
   return (
     <div style={{ display: 'grid', gap: '20px' }}>
-      {/* Title & Filter */}
-      <div
-        className="row"
-        style={{
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: '16px',
-          flexWrap: 'wrap'
-        }}
-      >
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ fontSize: '26px', margin: 0, fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Enquiry insights
-          </h1>
+          <h1 style={{ fontSize: '26px', margin: 0, fontWeight: 700, letterSpacing: '-0.02em' }}>Enquiry insights</h1>
           <p className="muted" style={{ margin: '6px 0 0', fontSize: '14px' }}>
-            Where your enquiries originate across WhatsApp, phone calls, portal forms and instant chat.
+            How buyers contact you from your listings on the Cash My Property website and app.
           </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ width: '160px' }}>
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              style={{ width: '100%', height: '38px', fontSize: '13px' }}
-            >
+            <select value={period} onChange={(e) => setPeriod(e.target.value)} style={{ width: '100%', height: '38px', fontSize: '13px' }} aria-label="Period">
               <option value="7d">Last 7 days</option>
               <option value="30d">Last 30 days</option>
               <option value="90d">Last 90 days</option>
             </select>
           </div>
-          <button
-              type="button"
-              onClick={fetchEnquiriesData}
-              className="btn btn-outline btn-sm"
-              disabled={loading}
-              title="Refresh enquiry data"
-            >
-              <RefreshCw size={14} className={loading ? 'spin' : ''} />
-            </button>
+          <button type="button" onClick={fetchEnquiriesData} className="btn btn-outline btn-sm" disabled={loading} title="Refresh enquiry data" aria-label="Refresh">
+            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+          </button>
         </div>
       </div>
 
-      {/* Offline Notice Banner for Live Data */}
-      <div
-          className="card"
-          style={{
-            padding: '14px 18px',
-            background: 'var(--cmp-surface-sunken)',
-            borderColor: 'var(--cmp-border)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            fontSize: '13px'
-          }}
-        >
+      {apiData && !isAvailable && (
+        <div className="card" style={{ padding: '14px 18px', background: 'var(--cmp-surface-sunken)', display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13px' }}>
           <Info size={18} style={{ color: 'var(--cmp-brand)', flexShrink: 0 }} />
           <span style={{ color: 'var(--cmp-text-muted)' }}>
-            <strong>Consumer Enquiry Tracking:</strong> Enquiries will automatically begin tracking once your CMP Connect listings are active and synced on the consumer Cash My Property web portal and mobile app.
+            Enquiries start counting once your listings are live on the Cash My Property website and app.
           </span>
         </div>
+      )}
 
       {error && (
-        <div
-          className="card"
-          style={{
-            padding: '14px 18px',
-            background: 'var(--cmp-danger-subtle, rgba(220, 38, 38, 0.08))',
-            borderColor: 'var(--cmp-danger)',
-            color: 'var(--cmp-danger)',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px'
-          }}
-        >
+        <div className="card" style={{ padding: '14px 18px', borderColor: 'var(--cmp-danger)', color: 'var(--cmp-danger)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <AlertCircle size={18} />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Row 1: Source Donut + Over Time Line Chart */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(280px, 1fr) minmax(0, 2.2fr)',
-          gap: '16px'
-        }}
-      >
-        {/* Source Donut Card */}
-        <section className="card" style={{ padding: '20px', display: 'grid', gap: '16px', alignContent: 'start' }}>
-          <h2 style={{ fontSize: '16px', margin: 0, fontWeight: 700 }}>Direct leads source</h2>
-
-          <div style={{ position: 'relative', width: '170px', height: '170px', margin: '0 auto' }}>
-            <svg width="170" height="170" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
-              <circle cx="85" cy="85" r="74" fill="none" stroke="var(--cmp-surface-sunken)" strokeWidth="22" />
-              
-            </svg>
-            <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', alignContent: 'center', textAlign: 'center' }}>
-              <span style={{ fontSize: '26px', fontWeight: 800, color: 'var(--cmp-text)' }}>
-                {'N/A'}
-              </span>
-              <span className="faint" style={{ fontSize: '12px' }}>Total Leads</span>
-            </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'stretch' }}>
+        <section className="card" style={{ padding: '20px', display: 'grid', gap: '16px', alignContent: 'start', flex: '1 1 280px', minWidth: 0 }}>
+          <div>
+            <h2 style={{ fontSize: '16px', margin: 0, fontWeight: 700 }}>Direct leads source</h2>
+            {isAvailable && <div style={{ marginTop: 4 }}><ChangeText value={apiData.change} prevLabel={prevLabel} /></div>}
           </div>
 
-          <ul className="row" style={{ listStyle: 'none', margin: 0, padding: 0, gap: '14px', flexWrap: 'wrap', fontSize: '12.5px' }}>
-            <li className="row" style={{ gap: '6px' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--cmp-brand)' }} />
-              <span className="muted">WhatsApp</span>
-              <strong>{'N/A'}</strong>
-            </li>
-            <li className="row" style={{ gap: '6px' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--cmp-accent)' }} />
-              <span className="muted">Calls</span>
-              <strong>{'N/A'}</strong>
-            </li>
-            <li className="row" style={{ gap: '6px' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--cmp-info)' }} />
-              <span className="muted">Email</span>
-              <strong>{'N/A'}</strong>
-            </li>
-            <li className="row" style={{ gap: '6px' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--cmp-warning)' }} />
-              <span className="muted">Chat</span>
-              <strong>{'N/A'}</strong>
-            </li>
+          <Donut channels={channels} total={total || 0} />
+
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '8px', fontSize: '13px' }}>
+            {channels.map((c) => (
+              <li key={c.key} className="row" style={{ gap: '8px' }}>
+                <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: c.color }} />
+                <span className="muted" style={{ flex: 1 }}>{c.label}</span>
+                <strong>{isAvailable ? fmt(c.count) : '—'}</strong>
+                <span className="faint" style={{ width: '48px', textAlign: 'end' }}>{isAvailable && c.share != null ? `${c.share}%` : ''}</span>
+              </li>
+            ))}
           </ul>
 
-          <NavLink to="/clients" style={{ color: 'var(--cmp-brand)', fontWeight: 600, fontSize: '13.5px' }}>
+          <NavLink to="/clients/enquiries" style={{ color: 'var(--cmp-brand)', fontWeight: 600, fontSize: '13.5px' }}>
             View all client enquiries →
           </NavLink>
         </section>
 
-        {/* Over Time Line Chart Card */}
-        <section className="card" style={{ padding: '20px' }}>
+        <section className="card" style={{ padding: '20px', flex: '2.2 1 360px', minWidth: 0 }}>
           <div className="row" style={{ justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
             <h2 style={{ fontSize: '16px', margin: 0, fontWeight: 700 }}>Direct leads over time</h2>
-
-            <div className="row" style={{ border: '1px solid var(--cmp-border)', borderRadius: '8px', overflow: 'hidden' }}>
-              {[
-                { key: 'all', label: 'All leads' },
-                { key: 'whatsapp', label: 'WhatsApp' },
-                { key: 'calls', label: 'Calls' },
-                { key: 'email', label: 'Email' }
-              ].map((tab) => (
+            <div className="row" style={{ border: '1px solid var(--cmp-border)', borderRadius: '8px', overflow: 'hidden' }} role="tablist" aria-label="Channel">
+              {FILTERS.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
+                  role="tab"
+                  aria-selected={channelFilter === tab.key}
                   className="chip"
                   style={{
                     borderRadius: 0,
@@ -213,123 +240,52 @@ export default function LeadInsightsPage() {
             </div>
           </div>
 
-          <div
-              style={{
-                height: '240px',
-                display: 'grid',
-                placeItems: 'center',
-                textAlign: 'center',
-                background: 'var(--cmp-surface-sunken)',
-                borderRadius: 'var(--cmp-radius-md)',
-                border: '1px dashed var(--cmp-border)',
-                padding: '24px'
-              }}
-            >
-              <div style={{ maxWidth: '360px' }}>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: '14.5px', color: 'var(--cmp-text)' }}>
-                  Enquiry tracking offline (N/A)
-                </p>
-                <p className="muted" style={{ margin: '6px 0 0', fontSize: '12.5px', lineHeight: 1.4 }}>
-                  Day-by-day conversion across WhatsApp, direct phone calls, email forms and live chat will be charted here once web tracking is connected.
-                </p>
-              </div>
-            </div>
+          {isAvailable && days.length ? (
+            <DailyBars days={days} keys={chartKeys} />
+          ) : (
+            <EmptyChart text={loading ? 'Loading…' : 'Daily enquiries by WhatsApp, calls and email appear here.'} />
+          )}
         </section>
       </div>
 
-      {/* Row 2: Call Insights */}
       <h2 style={{ fontSize: '18px', margin: '12px 0 0', display: 'flex', gap: '10px', alignItems: 'center', fontWeight: 700 }}>
         <span aria-hidden="true" style={{ width: '4px', height: '18px', borderRadius: '2px', background: 'var(--cmp-accent)' }} />
         Call insights
       </h2>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(280px, 1fr) minmax(0, 2.2fr)',
-          gap: '16px'
-        }}
-      >
-        <section className="card" style={{ padding: '20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', alignContent: 'start' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'stretch' }}>
+        <section className="card" style={{ padding: '20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', alignContent: 'start', flex: '1 1 280px', minWidth: 0 }}>
           <div>
             <p className="muted" style={{ margin: 0, fontSize: '13px' }}>Total calls</p>
-            <p style={{ margin: '6px 0 0', fontSize: '28px', fontWeight: 800 }}>{'N/A'}</p>
-            <p style={{ margin: '4px 0 0', fontSize: '12px', fontWeight: 600, color: 'var(--cmp-text-faint)' }}>
-              {'Tracking starts on sync'}
-            </p>
+            <p style={{ margin: '6px 0 0', fontSize: '28px', fontWeight: 800 }}>{isAvailable ? fmt(calls.total) : '—'}</p>
+            <p style={{ margin: '4px 0 0' }}>{isAvailable ? <ChangeText value={calls.change} prevLabel={prevLabel} /> : null}</p>
           </div>
           <div>
             <p className="muted" style={{ margin: 0, fontSize: '13px' }}>Answering rate</p>
-            <p style={{ margin: '6px 0 0', fontSize: '28px', fontWeight: 800 }}>{'N/A'}</p>
+            <p style={{ margin: '6px 0 0', fontSize: '28px', fontWeight: 800 }}>{calls.answeringRate != null ? `${calls.answeringRate}%` : 'N/A'}</p>
             <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-              {'Requires phone telemetry'}
+              Calls go straight to your phone, so we can't see if they were answered.
             </p>
           </div>
         </section>
 
-        <section className="card" style={{ padding: '20px' }}>
-          <div className="row" role="tablist" style={{ gap: '16px', marginBottom: '14px' }}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={callChartTab === 'calls'}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                padding: '4px 2px',
-                cursor: 'pointer',
-                font: 'inherit',
-                fontSize: '14px',
-                fontWeight: callChartTab === 'calls' ? 700 : 500,
-                color: callChartTab === 'calls' ? 'var(--cmp-text)' : 'var(--cmp-text-muted)',
-                borderBottom: callChartTab === 'calls' ? '2px solid var(--cmp-accent)' : '2px solid transparent'
-              }}
-              onClick={() => setCallChartTab('calls')}
-            >
-              Total calls
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={callChartTab === 'rate'}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                padding: '4px 2px',
-                cursor: 'pointer',
-                font: 'inherit',
-                fontSize: '14px',
-                fontWeight: callChartTab === 'rate' ? 700 : 500,
-                color: callChartTab === 'rate' ? 'var(--cmp-text)' : 'var(--cmp-text-muted)',
-                borderBottom: callChartTab === 'rate' ? '2px solid var(--cmp-accent)' : '2px solid transparent'
-              }}
-              onClick={() => setCallChartTab('rate')}
-            >
-              Answering rate
-            </button>
-          </div>
-
-          <div
-              style={{
-                height: '220px',
-                display: 'grid',
-                placeItems: 'center',
-                textAlign: 'center',
-                background: 'var(--cmp-surface-sunken)',
-                borderRadius: 'var(--cmp-radius-md)',
-                border: '1px dashed var(--cmp-border)',
-                padding: '16px'
-              }}
-            >
-              <div style={{ maxWidth: '340px' }}>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>No call activity recorded (N/A)</p>
-                <p className="muted" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-                  Call volume and answering rates will appear here once phone forwarding & call metrics are integrated.
-                </p>
-              </div>
-            </div>
+        <section className="card" style={{ padding: '20px', flex: '2.2 1 360px', minWidth: 0 }}>
+          <h3 style={{ fontSize: '14px', margin: '0 0 14px', fontWeight: 700 }}>Calls per day</h3>
+          {isAvailable && days.length ? (
+            <DailyBars days={days} keys={CHANNELS.filter((c) => c.key === 'call')} height={180} />
+          ) : (
+            <EmptyChart text={loading ? 'Loading…' : 'Call taps on your listings appear here.'} />
+          )}
         </section>
       </div>
+    </div>
+  );
+}
+
+function EmptyChart({ text }) {
+  return (
+    <div style={{ height: '200px', display: 'grid', placeItems: 'center', textAlign: 'center', background: 'var(--cmp-surface-sunken)', borderRadius: 'var(--cmp-radius-md)', border: '1px dashed var(--cmp-border)', padding: '16px' }}>
+      <p className="muted" style={{ margin: 0, fontSize: '13px', maxWidth: '340px' }}>{text}</p>
     </div>
   );
 }

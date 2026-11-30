@@ -142,7 +142,46 @@ const LEDGER_REASON = {
   LISTING_FEATURED: 'Featured placement',
   LISTING_PREMIUM: 'Premium placement',
   PLAN_EXPIRE: 'Unused plan credits expired',
-  EXPIRE: 'Unused plan credits expired'
+  PERIOD_END: 'Unused plan credits expired',
+  EXPIRE: 'Unused plan credits expired',
+  RTO_SUBMIT: 'Real Time Offer property entered',
+  PROJECT_SUBMIT: 'Project submitted',
+  CREDIT_RETURN: 'Credits returned by CMP'
+};
+
+// Ledger entry kis cheez ki hai → link (ref.listingId RTO/project ke liye unka id hota hai)
+export function ledgerLink(e) {
+  const id = e?.ref?.listingId;
+  if (!id) return null;
+  if (e.reason === 'RTO_SUBMIT') return { to: `/rto/${id}`, label: 'View property' };
+  if (e.reason === 'PROJECT_SUBMIT') return { to: `/developer/projects/${id}`, label: 'View project' };
+  return { to: `/properties/${id}/edit`, label: 'View listing' };
+}
+
+// Credit return requests (Wallet → Refunds)
+export const RETURN_STATUS = {
+  PENDING: { label: 'Pending', tone: 'warning' },
+  APPROVED: { label: 'Approved', tone: 'success' },
+  REJECTED: { label: 'Rejected', tone: 'danger' },
+  CANCELLED: { label: 'Cancelled', tone: 'neutral' }
+};
+
+// Contracts (Wallet → Contract)
+export const CONTRACT_STATUS = {
+  ACTIVE: { label: 'Active', tone: 'success' },
+  EXPIRED: { label: 'Expired', tone: 'neutral' },
+  TERMINATED: { label: 'Terminated', tone: 'danger' },
+  DRAFT: { label: 'Not started', tone: 'warning' }
+};
+
+const TONE_VAR = { success: 'var(--cmp-success)', warning: 'var(--cmp-warning)', danger: 'var(--cmp-danger)', accent: 'var(--cmp-brand)', neutral: 'var(--cmp-text-muted)' };
+// Chhota rang wala pill (status) — inline style
+export const pillStyle = (tone = 'neutral') => {
+  const c = TONE_VAR[tone] || TONE_VAR.neutral;
+  return {
+    display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, whiteSpace: 'nowrap',
+    color: c, border: `1px solid color-mix(in srgb, ${c} 55%, transparent)`, background: `color-mix(in srgb, ${c} 10%, transparent)`
+  };
 };
 
 export function ledgerTitle(e) {

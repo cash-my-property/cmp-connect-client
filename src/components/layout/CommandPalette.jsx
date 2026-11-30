@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import cmpConnectApi from '../../services/cmpConnectApi';
 
+const EMPTY = { listings: [], members: [], clients: [] };
+const STAGE = { NEW: 'New', CONTACTED: 'Contacted', QUALIFIED: 'Qualified', UNQUALIFIED: 'Unqualified' };
+
 export default function CommandPalette() {
   const {
     isSearchOpen,
@@ -27,7 +30,7 @@ export default function CommandPalette() {
     hasAny
   } = useApp();
   const [query, setQuery] = useState('');
-  const [liveResults, setLiveResults] = useState({ listings: [], members: [] });
+  const [liveResults, setLiveResults] = useState(EMPTY);
   const [isSearchingLive, setIsSearchingLive] = useState(false);
   const navigate = useNavigate();
   const inputRef = useRef(null);
@@ -35,7 +38,7 @@ export default function CommandPalette() {
   useEffect(() => {
     if (isSearchOpen) {
       setQuery('');
-      setLiveResults({ listings: [], members: [] });
+      setLiveResults(EMPTY);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [isSearchOpen]);
@@ -45,7 +48,7 @@ export default function CommandPalette() {
     if (!authToken || !isSearchOpen) return;
     const clean = query.trim();
     if (clean.length < 2) {
-      setLiveResults({ listings: [], members: [] });
+      setLiveResults(EMPTY);
       setIsSearchingLive(false);
       return;
     }
@@ -57,11 +60,12 @@ export default function CommandPalette() {
         const data = res?.data || res || {};
         setLiveResults({
           listings: Array.isArray(data.listings) ? data.listings : [],
-          members: Array.isArray(data.members) ? data.members : []
+          members: Array.isArray(data.members) ? data.members : [],
+          clients: Array.isArray(data.clients) ? data.clients : []
         });
       } catch (err) {
         console.warn('[CommandPalette] Live search error:', err.message);
-        setLiveResults({ listings: [], members: [] });
+        setLiveResults(EMPTY);
       } finally {
         setIsSearchingLive(false);
       }
@@ -124,7 +128,7 @@ export default function CommandPalette() {
           {isSearchingLive && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 16px', color: 'var(--cmp-text-muted)', fontSize: '13px' }}>
               <Loader2 size={16} className="spin" />
-              <span>Searching inventory and team members...</span>
+              <span>Searching properties, clients and team members...</span>
             </div>
           )}
 
@@ -184,6 +188,30 @@ export default function CommandPalette() {
             </div>
           )}
 
+          {/* Clients / leads — naam, phone, email (GET /search → clients) */}
+          {liveResults.clients.length > 0 && (
+            <div>
+              <p className="palette-group">Clients ({liveResults.clients.length})</p>
+              {liveResults.clients.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="palette-item"
+                  onClick={() => handleSelect(`${c.kind === 'CTA' ? '/clients/enquiries' : '/clients'}?q=${encodeURIComponent(c.name || c.phone || c.email || '')}`)}
+                >
+                  <Users size={16} style={{ color: 'var(--cmp-success)' }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || c.phone || c.email || 'Client'}</div>
+                    <div className="faint" style={{ fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {[c.phone, c.email, c.listing?.listingRef].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                  <span className="badge badge-neutral">{STAGE[c.stage] || (c.kind === 'CTA' ? 'Enquiry' : 'Contact')}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Live Data Mode: Live Team Members */}
           {liveResults.members.length > 0 && (
             <div>
@@ -214,7 +242,7 @@ export default function CommandPalette() {
           {/* Empty State */}
           {!isSearchingLive &&
             filteredPages.length === 0 &&
-            liveResults.listings.length === 0 && liveResults.members.length === 0 && (
+            liveResults.listings.length === 0 && liveResults.members.length === 0 && liveResults.clients.length === 0 && (
               <div style={{ padding: '30px 20px', textAlign: 'center' }} className="muted">
                 No matching results found for "{query}".
               </div>
