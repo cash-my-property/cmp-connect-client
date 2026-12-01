@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Coins, Download, Plus, RefreshCw } from 'luc
 import { useApp } from '../../context/AppContext';
 import { exportToCsv } from '../../utils';
 import {
-  LEDGER_TYPE, fmtCredits, fmtDate, fmtDateTime, isManagedPlan, ledgerDetail, ledgerLink, ledgerTitle, periodLabel
+  LEDGER_TYPE, fmtCredits, fmtDate, fmtDateTime, isManagedPlan, ledgerDetail, ledgerLink, ledgerTitle, periodLabel, topupGrantInfo
 } from '../../utils/billing';
 import useWallet from './useWallet';
 import CreditCalculatorModal from './CreditCalculatorModal';
@@ -44,7 +44,7 @@ export default function WalletActivityLive() {
       fmtDateTime(e.at),
       LEDGER_TYPE[e.type]?.label || e.type,
       ledgerTitle(e),
-      ledgerDetail(e),
+      [ledgerDetail(e), topupGrantInfo(e)].filter(Boolean).join(' · '),
       e.credits,
       e.balanceAfter ?? '',
       e.ref?.invoice || '',
@@ -132,7 +132,7 @@ export default function WalletActivityLive() {
               <tbody>
                 {rows.map((e) => {
                   const t = LEDGER_TYPE[e.type] || LEDGER_TYPE.ADJUST;
-                  const detail = ledgerDetail(e);
+                  const detail = [ledgerDetail(e), topupGrantInfo(e)].filter(Boolean).join(' · ');
                   const link = ledgerLink(e);
                   return (
                     <tr key={e.id}>

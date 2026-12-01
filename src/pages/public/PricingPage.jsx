@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Gift, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Gift, Loader2, RefreshCw } from 'lucide-react';
 import PublicPageShell from './PublicPageShell';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
+import PlanChangeNotice, { planChangeResultText, usePlanChanges } from '../../components/common/PlanChange';
 import {
   billingErrorText, compareToCurrent, fmtDate, goToCheckout, goToPortal, isManagedPlan, overdueText, periodLabel, subEndsAt
 } from '../../utils/billing';
@@ -14,8 +15,8 @@ import {
 //
 // Owner (Agency/Developer) ke button:
 //   koi plan nahi → "Choose X" → POST /billing/checkout → Stripe ka hosted page
-//   plan hai      → current card par "Current plan", baqi Upgrade/Downgrade → Stripe portal
-//                   (checkout chalu plan par 409 deta hai; badalna portal se hota hai)
+//   plan hai      → current card par "Current plan", baqi Upgrade/Downgrade → POST /billing/plan-changes
+//                   (CMP approve kare ya policy se foran; ek waqt mein ek hi request)
 
 // Poore number par decimals nahi; adhoore par hamesha 2 (238.10, 238.1 nahi)
 const aed = (n) => {
@@ -120,9 +121,12 @@ export default function PricingPage() {
   const [period, setPeriod] = useState('MONTHLY');
   const [busyKey, setBusyKey] = useState('');
   const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
   const periodTouched = useRef(false);
 
   const currentSub = isAuthenticated && isManagedPlan(subscription) ? subscription : null;
+  const pc = usePlanChanges({ enabled: !!currentSub && cta === 'owner' });
+  const changePending = !!pc.pending;
 
   const load = useCallback(async () => {
     setState({ loading: true, error: '', data: null });
@@ -161,13 +165,42 @@ export default function PricingPage() {
     : 0;
   const vatPct = data?.rates?.vatPct;
 
+  // Chalu plan badalna: request → CMP (ya policy se foran). Upgrade = farq abhi card se; downgrade = period end par.
+  const requestChange = async (plan, relation) => {
+    const up = relation === 'upgrade';
+    const msg = up
+      ? `Upgrade to ${plan.name}?\n\nOnce CMP confirms, the difference for the rest of this period is charged to the card on file and the extra credits are added straight away.`
+      : relation === 'period'
+        ? `Switch to ${plan.name} (${periodLabel(plan.billingPeriod)})?\n\nCMP confirms the change before it is made.`
+        : `Downgrade to ${plan.name}?\n\nOnce CMP confirms, your current package stays until the end of this period, then ${plan.name} starts.`;
+    if (!window.confirm(msg)) return;
+    setActionError(''); setNotice('');
+    setBusyKey(plan.key);
+    try {
+      const res = await cmpConnectApi.requestPlanChange({ key: plan.key }, { _silent: true });
+      const row = res?.data;
+      if (row?.status === 'FAILED') setActionError(planChangeResultText(row));
+      else setNotice(planChangeResultText(row));
+      if (row?.status === 'APPLIED') refreshSubscription();
+    } catch (err) {
+      if (err?.status === 409) refreshSubscription();
+      // Stripe ne mana kiya → request FAILED ban gayi; us ka card (PlanChangeNotice) hi kaafi hai
+      const fresh = await pc.reload();
+      const failedNow = fresh?.latest?.status === 'FAILED' && fresh.latest.to?.key === plan.key && Date.now() - new Date(fresh.latest.createdAt).getTime() < 120000;
+      if (!failedNow) setActionError(billingErrorText(err, 'Could not send the request.'));
+      setBusyKey('');
+      return;
+    }
+    setBusyKey('');
+    pc.reload();
+  };
+
   const onAction = async (plan, relation) => {
+    if (currentSub && relation) return requestChange(plan, relation);
     setActionError('');
     setBusyKey(plan.key);
     try {
-      // Chalu plan par checkout 409 deta hai — badalna Stripe portal se
-      if (currentSub && relation) await goToPortal({ changeTo: plan.key });
-      else await goToCheckout(plan.key);
+      await goToCheckout(plan.key);
       // Browser Stripe par ja raha hai — button busy hi rehne do
     } catch (err) {
       setBusyKey('');
@@ -204,7 +237,7 @@ export default function PricingPage() {
         {cta === 'owner' && (
           <p className="pub-change-note">
             {currentSub
-              ? `You are on ${currentSub.plan?.name || 'a package'} (${periodLabel(currentSub.plan?.billingPeriod)})${subEndsAt(currentSub) ? `, which ends on ${fmtDate(subEndsAt(currentSub))}` : ''}. Upgrading or downgrading opens Stripe, where you confirm the change.`
+              ? `You are on ${currentSub.plan?.name || 'a package'} (${periodLabel(currentSub.plan?.billingPeriod)})${subEndsAt(currentSub) ? `, which ends on ${fmtDate(subEndsAt(currentSub))}` : ''}. CMP confirms an upgrade or downgrade before it is made: upgrades start straight away, downgrades at the end of the current period.`
               : 'Choose a package to pay securely with Stripe. Your card details never reach CMP.'}
           </p>
         )}
@@ -238,10 +271,23 @@ export default function PricingPage() {
       {actionError && (
         <div className="pub-alert danger" role="alert">
           <AlertTriangle size={18} />
-          <div><p>{actionError}</p></div>
+          <div>
+            <p>{actionError}</p>
+            {/declin|card|payment/i.test(actionError) && currentSub && <p><Link to="/billing">Update the card in Billing</Link>, then try again.</p>}
+          </div>
           <button type="button" className="pub-alert-x" onClick={() => setActionError('')} aria-label="Dismiss">×</button>
         </div>
       )}
+
+      {notice && (
+        <div className="bill-banner success" role="status" style={{ margin: '0 0 16px' }}>
+          <CheckCircle2 size={18} />
+          <div><p style={{ color: 'inherit' }}>{notice}</p></div>
+          <button type="button" className="bill-x" onClick={() => setNotice('')} aria-label="Dismiss">×</button>
+        </div>
+      )}
+
+      {cta === 'owner' && currentSub && <PlanChangeNotice pc={pc} canManage style={{ margin: '0 0 16px' }} />}
 
       {state.loading && (
         <section className="pub-plans" style={{ '--cols': 3 }} aria-busy="true" aria-label="Loading packages">
@@ -278,7 +324,7 @@ export default function PricingPage() {
               relation={currentSub ? compareToCurrent(p, currentSub) : null}
               startsAt={fmtDate(currentSub?.scheduledPlan?.startsAt)}
               busy={busyKey === p.key}
-              disabled={!!busyKey || ownerWaiting}
+              disabled={!!busyKey || ownerWaiting || changePending || (!!currentSub && pc.loading)}
               onAction={onAction}
             />
           ))}

@@ -109,9 +109,8 @@ export async function goToTopupCheckout(key) {
 // Rate card se ek cheez ({ key, credits, durationDays })
 export const rateOf = (rates, key) => (Array.isArray(rates) ? rates.find((r) => r.key === key) : null) || null;
 
-// Stripe billing portal.
-//   goToPortal()                    card, invoices (plan picker ab aam portal mein nahi)
-//   goToPortal({ changeTo: key })   seedha us plan ka confirm page → /billing/success?change=success&key=…
+// Stripe billing portal (plan badalna yahan nahi — POST /billing/plan-changes).
+//   goToPortal()                    card, invoices
 //   goToPortal({ cancel: true })    cancel flow → /billing/success?change=cancelled
 export async function goToPortal(body = {}) {
   const res = await cmpConnectApi.openBillingPortal({ _silent: true }, body);
@@ -146,7 +145,30 @@ const LEDGER_REASON = {
   EXPIRE: 'Unused plan credits expired',
   RTO_SUBMIT: 'Real Time Offer property entered',
   PROJECT_SUBMIT: 'Project submitted',
-  CREDIT_RETURN: 'Credits returned by CMP'
+  CREDIT_RETURN: 'Credits returned by CMP',
+  TOPUP_EXPIRED: 'Top-up credits expired'
+};
+
+// Top-up grant row: "450 of 500 left · valid until 30 Dec 2026" (expiresAt null = kabhi expire nahi)
+export function topupGrantInfo(e) {
+  if (!e || e.bucket !== 'TOPUP' || !(Number(e.credits) > 0)) return '';
+  const parts = [];
+  if (e.remaining != null) parts.push(Number(e.remaining) > 0 ? `${Number(e.remaining).toLocaleString('en-US')} of ${Number(e.credits).toLocaleString('en-US')} left` : 'all used or expired');
+  if (Number(e.remaining) > 0 || e.remaining == null) {
+    const d = fmtDate(e.expiresAt);
+    parts.push(d ? (new Date(e.expiresAt) < new Date() ? `expired ${d}` : `valid until ${d}`) : 'never expires');
+  }
+  return parts.join(' · ');
+}
+
+// Plan change requests (POST /billing/plan-changes)
+export const PLAN_CHANGE_STATUS = {
+  PENDING: { label: 'Waiting for CMP', tone: 'warning' },
+  APPROVED: { label: 'Approved, being applied', tone: 'accent' },
+  APPLIED: { label: 'Done', tone: 'success' },
+  REJECTED: { label: 'Not approved', tone: 'danger' },
+  CANCELLED: { label: 'Cancelled', tone: 'neutral' },
+  FAILED: { label: 'Payment failed', tone: 'danger' }
 };
 
 // Quote → credits (backend creditsFor jaisa: rate ke credits, warna net ÷ AED per credit)
@@ -200,7 +222,8 @@ export function ledgerTitle(e) {
 // "Dubai Marina · SALE · AED 450" jaisa note, warna location / package
 export function ledgerDetail(e) {
   if (!e) return '';
-  if (e.note) return e.note;
+  // Top-up note mein "· valid until 2027-01-01" — expiry topupGrantInfo dikhata hai (remaining ke saath)
+  if (e.note) return e.bucket === 'TOPUP' ? e.note.replace(/\s*·\s*valid until \d{4}-\d{2}-\d{2}/, '') : e.note;
   return e.ref?.location || e.ref?.packageKey || '';
 }
 

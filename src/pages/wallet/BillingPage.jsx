@@ -8,6 +8,7 @@ import {
 } from '../../utils/billing';
 import './billing.css';
 import { InvoiceTable, useInvoices } from './InvoicesLive';
+import PlanChangeNotice, { usePlanChanges } from '../../components/common/PlanChange';
 
 // /billing — company ka package (Stripe). Stripe yahin wapas bhejta hai:
 //   ?checkout=success&session_id=cs_…  → /billing/verify (webhook ka intezar nahi)
@@ -139,6 +140,8 @@ export default function BillingPage() {
   const location = useLocation();
   // Owner: pichli invoices (Stripe) — PDF + Stripe page
   const inv = useInvoices(5);
+  // Plan change request (pending ho to Change package band)
+  const pc = usePlanChanges({ enabled: isManagedPlan(subscription) });
 
   // Aam portal: card + invoices. { cancel: true } → Stripe ka cancel flow, phir /billing/success?change=cancelled
   const openPortal = async (body = {}, which = 'portal') => {
@@ -161,6 +164,7 @@ export default function BillingPage() {
 
   const sub = isManagedPlan(subscription) ? subscription : null;
   const plan = sub?.plan || {};
+  const changePending = !!pc.pending;
   const st = SUB_STATUS[sub?.status] || SUB_STATUS.ACTIVE;
   const yearly = plan.billingPeriod === 'YEARLY';
   const endsOn = fmtDate(sub?.currentPeriodEnd);
@@ -216,7 +220,13 @@ export default function BillingPage() {
                 <button type="button" className="btn btn-primary" onClick={() => openPortal()} disabled={!!busy}>
                   {busy === 'portal' ? <Loader2 size={16} className="bill-spin" /> : <CreditCard size={16} />} Manage billing
                 </button>
-                <Link to="/pricing" className="btn btn-outline"><ArrowUpDown size={16} /> Change package</Link>
+                {changePending ? (
+                  <button type="button" className="btn btn-outline" disabled title="A plan change is already waiting for CMP">
+                    <ArrowUpDown size={16} /> Change package
+                  </button>
+                ) : (
+                  <Link to="/pricing" className="btn btn-outline"><ArrowUpDown size={16} /> Change package</Link>
+                )}
                 {!cancelsOn && ['ACTIVE', 'TRIALING'].includes(sub.status) && (
                   <button type="button" className="btn btn-ghost bill-cancel" onClick={() => openPortal({ cancel: true }, 'cancel')} disabled={!!busy}>
                     {busy === 'cancel' && <Loader2 size={16} className="bill-spin" />} Cancel package
@@ -238,6 +248,8 @@ export default function BillingPage() {
               {plan.bonusCredits && plan.bonusMonths ? `${Number(plan.bonusCredits).toLocaleString('en-US')} a month for the first ${plan.bonusMonths} months` : null}
             </Row>
           </dl>
+
+          <PlanChangeNotice pc={pc} canManage={canChangePackage} />
 
           {next && !cancelsOn && (
             <div className="bill-banner info">

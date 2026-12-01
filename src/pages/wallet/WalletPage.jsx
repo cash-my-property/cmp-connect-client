@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { billingErrorText, fmtAed, fmtDate, fmtDateTime, goToTopupCheckout, isManagedPlan, ledgerDetail, ledgerLink, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel } from '../../utils/billing';
+import { billingErrorText, fmtAed, fmtDate, fmtDateTime, goToTopupCheckout, isManagedPlan, ledgerDetail, ledgerLink, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel, topupGrantInfo } from '../../utils/billing';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import useWallet from './useWallet';
+import PlanChangeNotice, { usePlanChanges } from '../../components/common/PlanChange';
 import { ArrowUpDown, Loader2, Mail, Phone } from 'lucide-react';
 
 // Rate card / top-up packs — asal data GET /billing/rates + /billing/topups se; ye sirf tab jab API na chale
@@ -17,6 +18,16 @@ const TOP_UP_PACKAGES = [
   { id: 'pack_1000', credits: 1000, priceAED: 2300, rateDisplay: '2.30 AED per credit', priceDisplay: 'AED 2,300' },
   { id: 'pack_2500', credits: 2500, priceAED: 5250, rateDisplay: '2.10 AED per credit', priceDisplay: 'AED 5,250' }
 ];
+
+// GET /billing/wallet topupExpiry: { next: { credits, expiresAt } | null, within } — field na ho to kuch na kaho
+function topupExpiryText(w) {
+  const t = w?.topupExpiry;
+  if (!t) return '';
+  if (!t.next) return ' (no expiry)';
+  const within = Number(t.within) || 0;
+  const next = `${Number(t.next.credits).toLocaleString('en-US')} expire ${fmtDate(t.next.expiresAt)}`;
+  return ` (${next}${within > Number(t.next.credits) ? `; ${within.toLocaleString('en-US')} in the next 30 days` : ''})`;
+}
 
 // Permission redirect alag wrapper mein — andar wale component ke hooks hamesha ek hi order mein chalen
 export default function WalletPage() {
@@ -56,13 +67,20 @@ function WalletContent() {
   const { agency, canChangePackage, subscription, walletBalance, creditRates } = useApp();
   // Top-up packs (GET /billing/topups) — API na chale to upar wale constants
   const [topups, setTopups] = useState(null);
+  // loading · ok · empty (admin ne koi pack nahi banaya) · error (API nahi chali) — Buy band kyun hai, yahi batata hai
+  const [topupsStatus, setTopupsStatus] = useState('loading');
   const [buying, setBuying] = useState('');
   const [buyError, setBuyError] = useState('');
   useEffect(() => {
     let alive = true;
     cmpConnectApi.getTopupPacks({ _silent: true })
-      .then((res) => { if (alive) setTopups(Array.isArray(res?.data) ? res.data.filter((p) => p.isActive !== false) : null); })
-      .catch(() => { if (alive) setTopups(null); });
+      .then((res) => {
+        if (!alive) return;
+        const list = Array.isArray(res?.data) ? res.data.filter((p) => p.isActive !== false) : [];
+        setTopups(list);
+        setTopupsStatus(list.length ? 'ok' : 'empty');
+      })
+      .catch(() => { if (alive) { setTopups(null); setTopupsStatus('error'); } });
     return () => { alive = false; };
   }, []);
   const buyTopup = async (pkg) => {
@@ -78,6 +96,7 @@ function WalletContent() {
   // Live: asal package Stripe subscription se (GET /billing/subscription)
   const sub = isManagedPlan(subscription) ? subscription : null;
   const subCancels = fmtDate(subEndsAt(sub));
+  const pc = usePlanChanges({ enabled: isManagedPlan(subscription) });
   const subEnds = subCancels || fmtDate(sub?.currentPeriodEnd);
   // Credits: balance ki API abhi nahi — plan ke mahana credits dikhao (GET /billing/subscription)
   const planMonthly = Number(sub?.plan?.monthlyCredits) || 0;
@@ -118,7 +137,7 @@ function WalletContent() {
       link: ledgerLink(e),
       id: e.id,
       date: fmtDateTime(e.at),
-      description: [ledgerTitle(e), ledgerDetail(e)].filter(Boolean).join(' · '),
+      description: [ledgerTitle(e), ledgerDetail(e), topupGrantInfo(e)].filter(Boolean).join(' · '),
       credits: Number(e.credits) || 0,
       balance: e.balanceAfter != null ? Number(e.balanceAfter).toLocaleString('en-US') : '—',
       status: LEDGER_TYPE[e.type]?.label || e.type
@@ -133,6 +152,8 @@ function WalletContent() {
       <p className="muted" style={{ margin: '6px 0 20px', fontSize: '14px' }}>
         What your agency’s plan includes, what is used, and where the credits went.
       </p>
+
+      {sub && <PlanChangeNotice pc={pc} canManage={canChangePackage} style={{ margin: '0 0 16px' }} />}
 
       {/* Plan summary hero card */}
       <section
@@ -166,11 +187,15 @@ function WalletContent() {
               : `${subCancels ? 'Ends' : 'Renews'} ${planData.renewalDate}`}
           </p>
           {/* Upgrade / downgrade — sirf Owner (Agency/Developer). Plans pricing page par. */}
-          {canChangePackage && (
+          {canChangePackage && (pc.pending ? (
+            <button type="button" className="btn btn-primary btn-sm" style={{ marginTop: '10px' }} disabled title="A plan change is already waiting for CMP">
+              <ArrowUpDown size={14} /> Change package
+            </button>
+          ) : (
             <Link to="/pricing" className="btn btn-primary btn-sm" style={{ marginTop: '10px' }}>
               <ArrowUpDown size={14} /> {!sub ? 'Choose a package' : 'Change package'}
             </Link>
-          )}
+          ))}
           <Link to="/billing" className="btn btn-ghost btn-sm" style={{ marginTop: '10px', marginLeft: canChangePackage ? 6 : 0 }}>
             Billing details
           </Link>
@@ -204,9 +229,9 @@ function WalletContent() {
                 : [
                   planMonthly ? `${sub.plan?.name || 'Package'} adds ${planMonthly.toLocaleString('en-US')} a month${planBonus && planBonusMonths ? ` (+${planBonus.toLocaleString('en-US')} bonus for ${planBonusMonths} months)` : ''}` : null,
                   period ? `This period: +${Number(period.granted || 0).toLocaleString('en-US')} added · ${Number(period.used || 0).toLocaleString('en-US')} used` : null,
-                  // Plan credits mahine ke aakhir par expire, top-up kabhi nahi
+                  // Plan credits period ke aakhir par expire; top-up ki expiry CMP ki setting se (API ki dates hi maano)
                   Number(wallet.data?.topupBalance) > 0
-                    ? `Plan ${Number(wallet.data.planBalance || 0).toLocaleString('en-US')}${subEnds ? ` (expire ${subEnds})` : ''} · Top-up ${Number(wallet.data.topupBalance).toLocaleString('en-US')} (no expiry)`
+                    ? `Plan ${Number(wallet.data.planBalance || 0).toLocaleString('en-US')}${subEnds ? ` (expire ${subEnds})` : ''} · Top-up ${Number(wallet.data.topupBalance).toLocaleString('en-US')}${topupExpiryText(wallet.data)}`
                     : (wallet.data?.expiring > 0 && wallet.data?.expiresAt ? `${Number(wallet.data.expiring).toLocaleString('en-US')} plan credits expire ${fmtDate(wallet.data.expiresAt)}${wallet.data.daysLeft != null ? ` (${wallet.data.daysLeft} day${wallet.data.daysLeft === 1 ? '' : 's'} left)` : ''}` : subEnds && !subCancels ? `Unused plan credits expire ${subEnds}` : null)
                 ].filter(Boolean).join(' · ') || 'Credits are added when your package is paid'}
           </p>
@@ -353,10 +378,18 @@ function WalletContent() {
         <section className="card" style={{ padding: '20px' }}>
           <h2 style={{ fontSize: '17px' }}>Add credits</h2>
           <p className="muted" style={{ margin: '6px 0 14px', fontSize: '13px' }}>
-            Pay by card. Top-up credits are added straight away and do not expire.
+            Pay by card. Top-up credits are added straight away. If they have an expiry date, it is shown in your credit history.
           </p>
 
           {buyError && <p style={{ color: 'var(--cmp-danger)', fontSize: '13px', margin: '0 0 10px' }}>{buyError}</p>}
+          {/* Asli packs nahi mile → neeche sirf misaal ke daam; Buy band */}
+          {(topupsStatus === 'empty' || topupsStatus === 'error') && (
+            <p className="bill-banner warning" role="status" style={{ margin: '0 0 12px', fontSize: '13px' }}>
+              {topupsStatus === 'empty'
+                ? 'Credit packs are not on sale yet. CMP is setting them up — the prices below are examples. Contact your account manager to add credits now.'
+                : 'Could not load the credit packs right now, so buying is paused. Refresh the page to try again.'}
+            </p>
+          )}
           <div style={{ display: 'grid', gap: '10px' }}>
             {planData.topUpPackages.map((pkg) => (
               <div
@@ -384,7 +417,7 @@ function WalletContent() {
                     className="btn btn-primary btn-sm"
                     onClick={() => buyTopup(pkg)}
                     disabled={!!buying || !pkg.live}
-                    title={pkg.live ? undefined : 'Top-ups are not available yet'}
+                    title={pkg.live ? undefined : topupsStatus === 'loading' ? 'Loading credit packs…' : 'Credit packs are not on sale yet'}
                   >
                     {buying === pkg.id && <Loader2 size={14} className="bill-spin" />} Buy
                   </button>

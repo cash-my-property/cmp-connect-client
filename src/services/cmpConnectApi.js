@@ -608,9 +608,20 @@ export const cmpConnectApi = {
   async verifyCheckout(sessionId, options = {}) {
     return apiRequest('/api/cmpConnect/billing/verify', { method: 'POST', body: JSON.stringify({ sessionId }), ...options });
   },
-  // Stripe billing portal — card, plan badalna, cancel, invoices → { url }
-  // body: { returnPath? } aam portal (card, invoices) · { changeTo: key } plan badlo · { cancel: true } cancel
-  //   changeTo / cancel → Stripe confirm ke baad khud /billing/success?change=success|cancelled par
+  // Plan badalna (upgrade / downgrade) — CMP approve karta hai (ya policy se foran lagta hai)
+  // GET → { data: [row], pending: row | null } · row = { id, status, direction, from, to, effectiveAt, error, … }
+  async listPlanChanges(options = {}) {
+    return apiRequest('/api/cmpConnect/billing/plan-changes', { method: 'GET', ...options });
+  },
+  // { key, note? } (Owner) → 201 { data: row } — status PENDING (CMP ka intezar) ya APPLIED
+  async requestPlanChange(payload, options = {}) {
+    return apiRequest('/api/cmpConnect/billing/plan-changes', { method: 'POST', body: JSON.stringify(payload), ...options });
+  },
+  async cancelPlanChange(id, options = {}) {
+    return apiRequest(`/api/cmpConnect/billing/plan-changes/${id}/cancel`, { method: 'POST', ...options });
+  },
+  // Stripe billing portal — card, invoices, cancel → { url } (plan badalna ab yahan nahi: changeTo = 410)
+  // body: { returnPath? } aam portal · { cancel: true } cancel flow → /billing/success?change=cancelled
   async openBillingPortal(options = {}, body = {}) {
     return apiRequest('/api/cmpConnect/billing/portal', { method: 'POST', body: JSON.stringify(body), ...options });
   },
