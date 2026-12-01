@@ -68,6 +68,28 @@ export default function HubBar() {
       window.removeEventListener('cmp:notifications-changed', fetchCount);
     };
   }, [authToken]);
+
+  // Messages tab badge: buyer threads jin mein unread hai — GET /messages/unread-count (har 60s + page ka signal)
+  const canSeeMessages = !account || can('leads.view');
+  const [msgUnread, setMsgUnread] = useState(0);
+  useEffect(() => {
+    if (!authToken || !account || !canSeeMessages) { setMsgUnread(0); return undefined; }
+    let cancelled = false;
+    const fetchCount = () => {
+      if (document.visibilityState === 'hidden') return;
+      cmpConnectApi.getMessagesUnreadCount()
+        .then((res) => { if (!cancelled) setMsgUnread(Number(res?.data?.threads) || 0); })
+        .catch(() => {});
+    };
+    fetchCount();
+    const timer = setInterval(fetchCount, 60000);
+    window.addEventListener('cmp:messages-changed', fetchCount);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener('cmp:messages-changed', fetchCount);
+    };
+  }, [authToken, account, canSeeMessages]);
   const bellCount = liveUnread;
   const userMenuRef = useRef(null);
 
@@ -224,7 +246,7 @@ export default function HubBar() {
         tabs.push({ label: 'Contacts', path: '/clients/contacts' });
       }
       if (!account || can('leads.whatsapp_view') || can('leads.call_view') || can('leads.view')) {
-        tabs.push({ label: 'Messages', path: '/clients/messages' });
+        tabs.push({ label: 'Messages', path: '/clients/messages', badge: msgUnread });
       }
 
       return {
@@ -632,6 +654,11 @@ export default function HubBar() {
             }
           >
             {tab.label}
+            {tab.badge > 0 && (
+              <span className="badge badge-accent" style={{ marginInlineStart: 6, minWidth: 18, justifyContent: 'center', padding: '0 6px' }} aria-label={`${tab.badge} unread`}>
+                {tab.badge > 99 ? '99+' : tab.badge}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

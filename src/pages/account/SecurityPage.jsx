@@ -3,7 +3,6 @@ import {
   ShieldCheck,
   Smartphone,
   Mail,
-  Key,
   Lock,
   Check,
   AlertCircle,
@@ -52,7 +51,6 @@ export default function SecurityPage() {
       });
     return () => { cancelled = true; };
   }, [canManageSecurity, authToken]);
-  const [isPasswordlessEnforced, setIsPasswordlessEnforced] = useState(false);
   const [notice, setNotice] = useState(null);
 
   // Change Password Form State
@@ -217,11 +215,6 @@ export default function SecurityPage() {
     } finally {
       setIsSaving2Fa(false);
     }
-  };
-
-  const handleTogglePasswordless = () => {
-    setIsPasswordlessEnforced(!isPasswordlessEnforced);
-    showNotice(isPasswordlessEnforced ? 'Passwordless login is no longer enforced.' : 'Passwordless login enforced for all agency team members.');
   };
 
   return (
@@ -441,38 +434,6 @@ export default function SecurityPage() {
         </div>
       </section>
 
-      {/* Section 2: Passwordless login */}
-      <section style={{ marginBottom: '36px' }}>
-        <div
-          className="row"
-          style={{
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingBottom: '12px',
-            borderBottom: '1px solid var(--cmp-border)'
-          }}
-        >
-          <h2 style={{ fontSize: '18px', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>Passwordless login</span>
-            <span className="badge badge-neutral">
-              {isPasswordlessEnforced ? 'Enforced' : 'Not enforced'}
-            </span>
-          </h2>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={handleTogglePasswordless}
-          >
-            {isPasswordlessEnforced ? 'Revoke enforcement' : 'Enforce for everyone'}
-          </button>
-        </div>
-        <p className="muted" style={{ margin: '10px 0 0', fontSize: '14px' }}>
-          {isPasswordlessEnforced
-            ? 'All agency members must use one-time magic links sent to their verified email or phone.'
-            : 'Passwordless login is not enforced. Team members may still log in with traditional passwords.'}
-        </p>
-      </section>
-
       {/* Apna 2FA: authenticator app / email code (GET/POST /auth/2fa…) */}
       <MyTwoFactor email={account?.email} onNotice={showNotice} />
 
@@ -559,65 +520,8 @@ export default function SecurityPage() {
         )}
       </section>
 
-      {/* Section 3: PassKey (My Profile) */}
+      {/* Active Sessions & Connected Devices (API Section 3.5) */}
       <section>
-        <div
-          className="row"
-          style={{
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingBottom: '12px',
-            borderBottom: '1px solid var(--cmp-border)'
-          }}
-        >
-          <h2 style={{ fontSize: '18px', margin: 0 }}>PassKey (My Profile)</h2>
-        </div>
-        <p style={{ margin: '12px 0', fontSize: '14px' }} className="muted">
-          Log in without a password using a biometric sensor such as a fingerprint or face unlock, a PIN, or a hardware security key.
-        </p>
-
-        <div className="card" style={{ padding: '6px 20px' }}>
-          <div
-            className="row"
-            style={{
-              gap: '12px',
-              padding: '14px 0',
-              alignItems: 'flex-start'
-            }}
-          >
-            <span
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                display: 'grid',
-                placeItems: 'center',
-                background: 'var(--cmp-brand-subtle)',
-                color: 'var(--cmp-brand)',
-                flexShrink: 0
-              }}
-            >
-              <Key size={16} />
-            </span>
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: 0, fontWeight: 700, fontSize: '14px' }}>PassKey</p>
-              <p className="muted" style={{ margin: '2px 0 0', fontSize: '13px' }}>
-                Log in without a password using Windows Hello, Touch ID or Android Biometrics.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => showNotice('PassKey registration initiated with your device.')}
-            >
-              Add PassKey
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 4: Active Sessions & Connected Devices (API Section 3.5) */}
-      <section style={{ marginTop: '36px' }}>
         <div
           className="row"
           style={{

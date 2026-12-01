@@ -5,11 +5,12 @@ import cmpConnectApi from '../../services/cmpConnectApi';
 import { Bell, X, ArrowRight } from 'lucide-react';
 
 // Server ka data.url website path bhi ho sakta hai → sirf CRM routes pe navigate
-const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
+const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/messages', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
 const isCrmPath = (url) =>
   typeof url === 'string' && CRM_PREFIXES.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
 const TYPE_LINKS = [
   ['LEAD', '/clients/enquiries'],
+  ['MESSAGE', '/clients/messages'],
   ['RTO', '/rto/offers'],
   ['LISTING', '/properties'],
   ['TRANSACTION', '/transactions'],

@@ -7,13 +7,14 @@ import cmpConnectApi from '../../services/cmpConnectApi';
 const LIVE_PAGE_LIMIT = 50;
 
 // CRM ke route prefixes — server ka data.url website path bhi ho sakta hai (/real-time-offers/..), wo yahan nahi khulega
-const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
+const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/messages', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
 const isCrmPath = (url) =>
   typeof url === 'string' && CRM_PREFIXES.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
 
 // type prefix → category label + fallback route
 const TYPE_MAP = [
   { prefix: 'LEAD', category: 'Leads', link: '/clients/enquiries' },
+  { prefix: 'MESSAGE', category: 'Messages', link: '/clients/messages' },
   { prefix: 'RTO', category: 'Real Time Offer', link: '/rto/offers' },
   { prefix: 'LISTING', category: 'Listings', link: '/properties' },
   { prefix: 'TRANSACTION', category: 'Transactions', link: '/transactions' },

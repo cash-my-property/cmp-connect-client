@@ -576,6 +576,29 @@ export const cmpConnectApi = {
   async getPricingQuote({ location, offering }, options = {}) {
     return apiRequest(`/api/cmpConnect/pricing/quote${toQuery({ location, offering })}`, { method: 'GET', _silent: true, ...options });
   },
+  // ── Messages (buyer ↔ agent threads) — /messages ──
+  // { status OPEN|CLOSED, unread 1, agentId, listingId, search, page, limit } → { data, counts{OPEN,CLOSED,unreadMessages,unreadThreads}, pagination }
+  async listConversations(params = {}, options = {}) {
+    return apiRequest(`/api/cmpConnect/messages${toQuery(params)}`, { method: 'GET', ...options });
+  },
+  // { threads, messages } — sidebar / tab badge
+  async getMessagesUnreadCount(options = {}) {
+    return apiRequest('/api/cmpConnect/messages/unread-count', { method: 'GET', _silent: true, ...options });
+  },
+  // Thread + messages (khulte hi buyer ke messages read)
+  async getConversation(id, params = {}, options = {}) {
+    return apiRequest(`/api/cmpConnect/messages/${id}${toQuery(params)}`, { method: 'GET', ...options });
+  },
+  async replyConversation(id, text, options = {}) {
+    return apiRequest(`/api/cmpConnect/messages/${id}/reply`, { method: 'POST', body: JSON.stringify({ text }), ...options });
+  },
+  async assignConversation(id, agentId, options = {}) {
+    return apiRequest(`/api/cmpConnect/messages/${id}/assign`, { method: 'PATCH', body: JSON.stringify({ agentId }), ...options });
+  },
+  // action: 'close' | 'reopen'
+  async setConversationStatus(id, action, options = {}) {
+    return apiRequest(`/api/cmpConnect/messages/${id}/${action}`, { method: 'POST', ...options });
+  },
   // Bani hui listing ka daam (uski location + purpose se)
   async getListingPrice(id, options = {}) {
     return apiRequest(`/api/cmpConnect/listings/${id}/price`, { method: 'GET', _silent: true, ...options });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 
 import DashboardPage from '../pages/home/DashboardPage';
@@ -16,6 +16,12 @@ import PipelinePage from '../pages/clients/PipelinePage';
 import EnquiriesPage from '../pages/clients/EnquiriesPage';
 import ContactsPage from '../pages/clients/ContactsPage';
 import MessagesPage from '../pages/clients/MessagesPage';
+
+// /messages/:id (notification link) → /clients/messages/:id
+function MessageLinkRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/clients/messages/${id}`} replace />;
+}
 
 import TransactionsPage from '../pages/transactions/TransactionsPage';
 import PerformancePage from '../pages/growth/PerformancePage';
@@ -212,6 +218,10 @@ export default function AppRoutes() {
           <Route path="/clients/enquiries" element={<EnquiriesPage />} />
           <Route path="/clients/contacts" element={<ContactsPage />} />
           <Route path="/clients/messages" element={<MessagesPage />} />
+          <Route path="/clients/messages/:id" element={<MessagesPage />} />
+          {/* Bell / push ka link /messages/:id hai */}
+          <Route path="/messages" element={<Navigate to="/clients/messages" replace />} />
+          <Route path="/messages/:id" element={<MessageLinkRedirect />} />
         </Route>
 
         {/* Transactions Hub */}

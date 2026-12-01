@@ -1,0 +1,59 @@
+/* Messages — inbox (list + thread) */
+.msg-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+  min-height: 600px;
+  padding: 0;
+  overflow: hidden;
+}
+.msg-list { border-right: 1px solid var(--cmp-border); min-width: 0; display: flex; flex-direction: column; }
+.msg-list-head { padding: 12px; border-bottom: 1px solid var(--cmp-border); }
+.msg-search { position: relative; }
+.msg-search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.msg-search input { height: 38px; padding-left: 32px; width: 100%; font-size: 13px; }
+.msg-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.msg-items { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 560px; }
+.msg-item {
+  width: 100%; text-align: start; border: none; cursor: pointer; font: inherit; padding: 12px 14px;
+  display: grid; gap: 3px; border-bottom: 1px solid var(--cmp-border); background: transparent; color: var(--cmp-text);
+}
+.msg-item:hover { background: var(--cmp-surface-sunken); }
+.msg-item[aria-current='true'] { background: var(--cmp-brand-subtle); }
+.msg-item-top, .msg-item-bottom { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-width: 0; }
+.msg-item-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-item.unread .msg-item-name, .msg-item.unread .msg-item-last { font-weight: 800; }
+.msg-item-last { font-size: 13px; color: var(--cmp-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-item-ref { font-size: 12px; color: var(--cmp-text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-time { font-size: 12px; color: var(--cmp-text-faint); white-space: nowrap; }
+
+.msg-thread { display: flex; flex-direction: column; min-width: 0; min-height: 600px; }
+.msg-thread-head { display: flex; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--cmp-border); flex-wrap: wrap; align-items: center; }
+.msg-thread-head .msg-who { min-width: 0; flex: 1 1 220px; }
+.msg-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.msg-actions select { height: 32px; font-size: 13px; max-width: 180px; }
+.msg-body { flex: 1; overflow-y: auto; padding: 18px; display: grid; gap: 10px; align-content: start; max-height: 460px; }
+.msg-bubble { max-width: 78%; padding: 10px 14px; border-radius: var(--cmp-radius-lg); }
+.msg-bubble p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-bubble .msg-meta { margin: 4px 0 0; font-size: 11px; opacity: 0.8; }
+.msg-bubble.agent { justify-self: end; background: var(--cmp-brand); color: var(--cmp-text-on-brand); }
+.msg-bubble.agent .msg-meta { text-align: end; }
+.msg-bubble.buyer { justify-self: start; background: var(--cmp-surface-sunken); color: var(--cmp-text); border: 1px solid var(--cmp-border); }
+.msg-compose { padding: 14px; border-top: 1px solid var(--cmp-border); }
+.msg-compose form { display: flex; gap: 8px; align-items: flex-end; }
+.msg-compose textarea { flex: 1; min-height: 40px; max-height: 140px; resize: vertical; font-size: 13.5px; padding: 9px 12px; font-family: inherit; }
+.msg-empty { display: grid; place-items: center; padding: 60px 24px; text-align: center; height: 100%; }
+.msg-empty-icon { width: 56px; height: 56px; border-radius: 50%; background: var(--cmp-surface-sunken); display: grid; place-items: center; margin: 0 auto 16px; color: var(--cmp-text-faint); }
+.msg-back { display: none; }
+.msg-spin { animation: msg-spin 1s linear infinite; }
+@keyframes msg-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 760px) {
+  .msg-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .msg-list { border-right: 0; }
+  .msg-grid.has-thread .msg-list { display: none; }
+  .msg-grid:not(.has-thread) .msg-thread { display: none; }
+  .msg-thread { min-height: 70vh; }
+  .msg-back { display: inline-flex; }
+  .msg-bubble { max-width: 90%; }
+  .msg-items { max-height: none; }
+}
