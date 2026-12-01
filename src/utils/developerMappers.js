@@ -82,6 +82,8 @@ export function mapProject(p) {
     emirate: p.emirate || 'Dubai',
     stage: str(p.stage),
     status: p.status || 'DRAFT',
+    // Pehli dafa submit kab hua (credits sirf pehli dafa) — null = kabhi nahi
+    firstSubmittedAt: p.firstSubmittedAt || null,
     rejectionReason: str(p.rejectionReason),
     handoverDate: dateOnly(p.handoverDate),
     launchDate: dateOnly(p.launchDate),

@@ -348,7 +348,7 @@ function ProjectForm({ existing }) {
       {/* Muft projects: naya ya draft hi apna slot lega (review mein ja chuka project nahi) */}
       {(!existing || existing.status === 'DRAFT') && <FreeAllowanceNote kind="PROJECT" />}
       {/* Plan wale: review mein jaate waqt community ke Sale rate se credits */}
-      {(!existing || existing.status === 'DRAFT') && <CreditCostNote kind="PROJECT" location={form.community} style={{ marginBottom: '16px' }} />}
+      {(!existing || existing.status === 'DRAFT') && <CreditCostNote kind="PROJECT" location={form.community} already={!!existing?.firstSubmittedAt} style={{ marginBottom: '16px' }} />}
       {existing?.status === 'LIVE' && (
         <InfoNote>
           This project is live. Changing its registration or escrow details sends it back to Cash My Property for review.

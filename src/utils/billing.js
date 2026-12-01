@@ -90,9 +90,11 @@ export function billingErrorText(err, fallback = 'Something went wrong. Please t
 }
 
 // Plan kharido → Stripe Checkout par bhej do
+// Pehli khareed CMP approval mangti ho (202, approvalRequired) → redirect nahi, { approvalRequired, request } wapas
 export async function goToCheckout(key) {
   // Pay ke baad seedha confirmation page; cancel par Billing
   const res = await cmpConnectApi.startCheckout(key, { _silent: true }, { successPath: '/billing/success', cancelPath: '/billing' });
+  if (res?.data?.approvalRequired) return { approvalRequired: true, request: res.data.request || null };
   const url = res?.data?.url;
   if (!url) throw new Error('Could not open the payment page. Please try again.');
   window.location.assign(url);

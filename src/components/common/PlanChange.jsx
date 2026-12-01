@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowDown, ArrowUp, Clock, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Clock, CreditCard, Loader2 } from 'lucide-react';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
-import { fmtDate, periodLabel } from '../../utils/billing';
+import { billingErrorText, fmtDate, goToCheckout, periodLabel } from '../../utils/billing';
 import '../../pages/wallet/billing.css';
 
 // Plan change requests — GET /billing/plan-changes → { data, pending }
@@ -51,6 +51,58 @@ export function planChangeResultText(r) {
   return `Request sent. CMP will confirm the change to ${to} and email the account owner.`;
 }
 
+// Pehli khareed (direction NEW): PENDING → CMP ka intezar · APPROVED → "Pay and start" (Stripe) · dono Cancel ho sakti hain
+function NewPlanCard({ r, pc, canManage, onChanged, style }) {
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const approved = r.status === 'APPROVED';
+  const cancel = async () => {
+    if (!window.confirm(`Cancel the request for ${planLabel(r.to)}?`)) return;
+    setErr(''); setBusy('cancel');
+    try { await cmpConnectApi.cancelPlanChange(r.id, { _silent: true }); await pc.reload(); onChanged?.(); }
+    catch (e) { setErr(e?.message || 'Could not cancel the request.'); }
+    finally { setBusy(''); }
+  };
+  // Approve ke baad wahi checkout call 200 + url deti hai (link purana ho to naya banta hai)
+  const pay = async () => {
+    setErr(''); setBusy('pay');
+    try {
+      const res = await goToCheckout(r.to?.key);
+      if (res?.approvalRequired) { setBusy(''); await pc.reload(); }
+    } catch (e) {
+      if (r.checkoutUrl) { window.location.assign(r.checkoutUrl); return; }
+      setErr(billingErrorText(e, 'Could not open the payment page.')); setBusy('');
+    }
+  };
+  return (
+    <div className={`bill-banner ${approved ? 'success' : 'info'}`} role="status" style={style} data-plan-change={`NEW_${r.status}`}>
+      {approved ? <CheckCircle2 size={18} /> : <Clock size={18} />}
+      <div>
+        <b>{approved ? `CMP approved ${planLabel(r.to)}. Pay to start your package.` : `Your request for ${planLabel(r.to)} is waiting for CMP to approve it.`}</b>
+        <p>
+          Requested {fmtDate(r.createdAt) || 'recently'}{r.requestedBy?.name ? ` by ${r.requestedBy.name}` : ''}.{' '}
+          {approved
+            ? (canManage ? 'The payment link was also sent by email. Your package and credits start as soon as the payment goes through.' : 'The account owner can pay to start the package.')
+            : 'Once approved, the account owner gets a payment link by email and here. Nothing is charged before that.'}
+        </p>
+        {err && <p style={{ color: 'var(--cmp-danger)' }}>{err}</p>}
+      </div>
+      {canManage && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignSelf: 'center' }}>
+          {approved && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={pay} disabled={!!busy}>
+              {busy === 'pay' ? <Loader2 size={14} className="bill-spin" /> : <CreditCard size={14} />} Pay and start
+            </button>
+          )}
+          <button type="button" className="btn btn-outline btn-sm" onClick={cancel} disabled={!!busy}>
+            {busy === 'cancel' && <Loader2 size={14} className="bill-spin" />} Cancel request
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Pending / failed / rejected request ka card.
  * pc = usePlanChanges() · canManage = Owner (Cancel + card update) · onChanged = cancel ke baad
@@ -60,6 +112,8 @@ export default function PlanChangeNotice({ pc, canManage, onChanged, style }) {
   const [err, setErr] = useState('');
   const [hidden, setHidden] = useState('');
   const r = pc?.pending;
+
+  if (r && r.direction === 'NEW') return <NewPlanCard r={r} pc={pc} canManage={canManage} onChanged={onChanged} style={style} />;
 
   if (r) {
     const Icon = r.direction === 'UPGRADE' ? ArrowUp : ArrowDown;
@@ -104,11 +158,15 @@ export default function PlanChangeNotice({ pc, canManage, onChanged, style }) {
     <div className="bill-banner danger" role="alert" style={style} data-plan-change={l.status}>
       <AlertTriangle size={18} />
       <div>
-        <b>{l.status === 'FAILED' ? `The change to ${planLabel(l.to)} did not go through.` : `CMP did not approve the change to ${planLabel(l.to)}.`}</b>
+        <b>
+          {l.direction === 'NEW'
+            ? (l.status === 'FAILED' ? `The request for ${planLabel(l.to)} could not be completed.` : `CMP did not approve ${planLabel(l.to)}.`)
+            : (l.status === 'FAILED' ? `The change to ${planLabel(l.to)} did not go through.` : `CMP did not approve the change to ${planLabel(l.to)}.`)}
+        </b>
         <p>
           {l.status === 'FAILED'
             ? <>{l.error || 'The card payment was declined.'} {canManage ? <>Update the card in <Link to="/billing">Billing</Link>, then request the change again.</> : 'Ask the account owner to update the card.'}</>
-            : <>{l.decision?.note ? `Reason: ${l.decision.note}. ` : ''}Your package has not changed.</>}
+            : <>{l.decision?.note ? `Reason: ${l.decision.note}. ` : ''}{l.direction === 'NEW' ? 'Nothing was charged. You can request a package again.' : 'Your package has not changed.'}</>}
         </p>
       </div>
       <button type="button" className="bill-x" onClick={() => setHidden(l.id)} aria-label="Dismiss">×</button>

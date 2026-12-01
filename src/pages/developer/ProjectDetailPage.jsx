@@ -148,7 +148,7 @@ export default function ProjectDetailPage() {
           lead={issues.length === 0 ? 'The checklist is complete, but this project is still a draft and has not gone for review.' : undefined}
         />
       )}
-      {project.status === 'DRAFT' && <CreditCostNote kind="PROJECT" location={project.community} style={{ marginBottom: '16px' }} />}
+      {project.status === 'DRAFT' && <CreditCostNote kind="PROJECT" location={project.community} already={!!project.firstSubmittedAt} style={{ marginBottom: '16px' }} />}
       {project.status === 'IN_REVIEW' && (
         <InfoNote>
           <strong>In review.</strong> Cash My Property is checking the project and its documents. It goes live once approved.

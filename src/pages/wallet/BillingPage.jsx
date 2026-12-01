@@ -141,7 +141,7 @@ export default function BillingPage() {
   // Owner: pichli invoices (Stripe) — PDF + Stripe page
   const inv = useInvoices(5);
   // Plan change request (pending ho to Change package band)
-  const pc = usePlanChanges({ enabled: isManagedPlan(subscription) });
+  const pc = usePlanChanges();
 
   // Aam portal: card + invoices. { cancel: true } → Stripe ka cancel flow, phir /billing/success?change=cancelled
   const openPortal = async (body = {}, which = 'portal') => {
@@ -288,6 +288,7 @@ export default function BillingPage() {
           <div className="bill-actions">
             <Link to="/pricing" className="btn btn-primary">See packages</Link>
           </div>
+          <PlanChangeNotice pc={pc} canManage={canChangePackage} />
           {!canChangePackage && <p className="bill-foot">Only the account owner can choose a package.</p>}
         </section>
       )}

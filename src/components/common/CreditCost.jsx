@@ -147,10 +147,11 @@ export async function publishCostConfirm(listing, { hasActivePlan, walletBalance
   }
 }
 
-// Pehle live ho chuki (dobara publish muft). API firstPublishedAt nahi deta → publishedAt / UNPUBLISHED se andaza
+// Pehle live ho chuki (dobara publish muft). API firstPublishedAt deta hai (null = kabhi live nahi hui);
+// purane jawab mein field na ho to publishedAt / UNPUBLISHED se andaza
 export function listingWasLive(l) {
   if (!l) return false;
-  if (l.firstPublishedAt) return true;
+  if (Object.prototype.hasOwnProperty.call(l, 'firstPublishedAt')) return Boolean(l.firstPublishedAt);
   const st = String(l.status || l.rawStatus || '').toUpperCase();
   return st === 'LIVE' || st === 'UNPUBLISHED' || Boolean(l.publishedAt);
 }

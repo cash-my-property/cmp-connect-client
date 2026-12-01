@@ -96,7 +96,7 @@ function WalletContent() {
   // Live: asal package Stripe subscription se (GET /billing/subscription)
   const sub = isManagedPlan(subscription) ? subscription : null;
   const subCancels = fmtDate(subEndsAt(sub));
-  const pc = usePlanChanges({ enabled: isManagedPlan(subscription) });
+  const pc = usePlanChanges();
   const subEnds = subCancels || fmtDate(sub?.currentPeriodEnd);
   // Credits: balance ki API abhi nahi — plan ke mahana credits dikhao (GET /billing/subscription)
   const planMonthly = Number(sub?.plan?.monthlyCredits) || 0;
@@ -153,7 +153,7 @@ function WalletContent() {
         What your agency’s plan includes, what is used, and where the credits went.
       </p>
 
-      {sub && <PlanChangeNotice pc={pc} canManage={canChangePackage} style={{ margin: '0 0 16px' }} />}
+      {<PlanChangeNotice pc={pc} canManage={canChangePackage} style={{ margin: '0 0 16px' }} />}
 
       {/* Plan summary hero card */}
       <section

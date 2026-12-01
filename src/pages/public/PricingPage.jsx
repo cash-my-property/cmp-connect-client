@@ -125,7 +125,8 @@ export default function PricingPage() {
   const periodTouched = useRef(false);
 
   const currentSub = isAuthenticated && isManagedPlan(subscription) ? subscription : null;
-  const pc = usePlanChanges({ enabled: !!currentSub && cta === 'owner' });
+  // Plan requests — pehli khareed (NEW) bhi CMP approval se, is liye bina plan ke bhi
+  const pc = usePlanChanges({ enabled: cta === 'owner' });
   const changePending = !!pc.pending;
 
   const load = useCallback(async () => {
@@ -200,7 +201,14 @@ export default function PricingPage() {
     setActionError('');
     setBusyKey(plan.key);
     try {
-      await goToCheckout(plan.key);
+      const res = await goToCheckout(plan.key);
+      // 202: CMP pehle approve karega — payment link email se (aur yahan) milega
+      if (res?.approvalRequired) {
+        setBusyKey('');
+        setNotice(`Request sent to CMP for ${plan.name}. You will get the payment link by email once it is approved. Nothing is charged before that.`);
+        pc.reload();
+        return;
+      }
       // Browser Stripe par ja raha hai — button busy hi rehne do
     } catch (err) {
       setBusyKey('');
@@ -238,7 +246,7 @@ export default function PricingPage() {
           <p className="pub-change-note">
             {currentSub
               ? `You are on ${currentSub.plan?.name || 'a package'} (${periodLabel(currentSub.plan?.billingPeriod)})${subEndsAt(currentSub) ? `, which ends on ${fmtDate(subEndsAt(currentSub))}` : ''}. CMP confirms an upgrade or downgrade before it is made: upgrades start straight away, downgrades at the end of the current period.`
-              : 'Choose a package to pay securely with Stripe. Your card details never reach CMP.'}
+              : 'Choose a package to request it. If CMP needs to approve it first, you get the payment link by email. Payment is on Stripe, so your card details never reach CMP.'}
           </p>
         )}
         {hasBoth && (
@@ -287,7 +295,7 @@ export default function PricingPage() {
         </div>
       )}
 
-      {cta === 'owner' && currentSub && <PlanChangeNotice pc={pc} canManage style={{ margin: '0 0 16px' }} />}
+      {cta === 'owner' && <PlanChangeNotice pc={pc} canManage style={{ margin: '0 0 16px' }} />}
 
       {state.loading && (
         <section className="pub-plans" style={{ '--cols': 3 }} aria-busy="true" aria-label="Loading packages">
@@ -324,7 +332,7 @@ export default function PricingPage() {
               relation={currentSub ? compareToCurrent(p, currentSub) : null}
               startsAt={fmtDate(currentSub?.scheduledPlan?.startsAt)}
               busy={busyKey === p.key}
-              disabled={!!busyKey || ownerWaiting || changePending || (!!currentSub && pc.loading)}
+              disabled={!!busyKey || ownerWaiting || changePending || (cta === 'owner' && pc.loading)}
               onAction={onAction}
             />
           ))}
