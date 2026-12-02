@@ -5,6 +5,7 @@ import { isManagedPlan } from '../../utils/billing';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { FreeAllowancePill, FreeAllowanceChip } from '../common/FreeAllowance';
 import { RT_RESYNC, onRealtime, useRealtime } from '../../services/realtime';
+import { Skel } from '../common/Skeleton';
 import {
   Search,
   Coins,
@@ -36,8 +37,22 @@ export default function HubBar() {
     isDeveloper,
     workspace,
     subscription,
+    subscriptionLoading,
     walletBalance
   } = useApp();
+
+  // Credits chip: balance badle to chhota "+500 / −60" flash (publish, top-up, real-time)
+  const prevBalance = useRef(null);
+  const [balanceDelta, setBalanceDelta] = useState(null);
+  useEffect(() => {
+    const now = walletBalance == null ? null : Number(walletBalance);
+    const before = prevBalance.current;
+    prevBalance.current = now;
+    if (before == null || now == null || before === now) return undefined;
+    setBalanceDelta({ n: now - before, k: Date.now() });
+    const t = setTimeout(() => setBalanceDelta(null), 2600);
+    return () => clearTimeout(t);
+  }, [walletBalance]);
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
@@ -429,6 +444,15 @@ export default function HubBar() {
           {/* Live: balance ki API abhi nahi (per-listing kataai backend par baqi). organization.credits aaye to wahi;
               warna plan ho to plan ke mahana credits (GET /billing/subscription → plan.monthlyCredits); dono na hon to "—" */}
           {(() => {
+            // Pehli load: "— credits" ki jagah skeleton
+            if (account && subscriptionLoading && walletBalance == null) {
+              return (
+                <span className="wallet-pill" aria-busy="true" aria-label="Loading credits">
+                  <Coins size={16} style={{ color: 'var(--cmp-accent)' }} />
+                  <Skel width={56} height={12} />
+                </span>
+              );
+            }
             const liveCredits = account?.organization?.credits;
             const hasCredits = liveCredits != null;
             // Plan wali company: wallet ka asal balance (GET /billing/subscription → wallet.balance)
@@ -438,12 +462,18 @@ export default function HubBar() {
               return (
                 <NavLink
                   to="/wallet"
-                  className={`wallet-pill${walletBalance <= 0 ? ' empty' : ''}`}
+                  className={`wallet-pill${walletBalance <= 0 ? ' empty' : ''}${balanceDelta ? (balanceDelta.n > 0 ? ' bump-up' : ' bump-down') : ''}`}
+                  key={balanceDelta?.k || 'pill'}
                   title={`Credit balance${monthly ? ` · ${subscription.plan?.name || 'Package'} adds ${monthly.toLocaleString('en-US')} a month` : ''}`}
                 >
                   <Coins size={16} style={{ color: walletBalance <= 0 ? 'var(--cmp-danger)' : 'var(--cmp-accent)' }} />
                   <strong>{Number(walletBalance).toLocaleString('en-US')}</strong>
                   <span className="faint" style={{ fontSize: '12px' }}>credits</span>
+                  {balanceDelta && (
+                    <span className={`wallet-delta ${balanceDelta.n > 0 ? 'up' : 'down'}`} aria-live="polite">
+                      {balanceDelta.n > 0 ? '+' : '−'}{Math.abs(balanceDelta.n).toLocaleString('en-US')}
+                    </span>
+                  )}
                 </NavLink>
               );
             }

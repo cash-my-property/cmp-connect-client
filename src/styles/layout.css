@@ -843,7 +843,8 @@ kbd {
 /* ------------------------------------------------------------- Mobile Responsive */
 @media (max-width: 900px) {
   .portal-shell {
-    grid-template-columns: 1fr;
+    /* minmax(0,…): chauri table page ko chaura na kare, apne box mein scroll ho */
+    grid-template-columns: minmax(0, 1fr);
   }
   .app-rail {
     position: fixed;
@@ -887,11 +888,62 @@ kbd {
     padding-left: 16px !important;
     padding-right: 16px !important;
   }
+  /* Bottom nav: andar hi scroll ho, page ko chaura na kare */
+  .app-rail {
+    max-width: 100vw;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .app-rail::-webkit-scrollbar { display: none; }
+  .rail-group { flex: none; }
   .portal-main {
     padding: 18px 16px 100px;
   }
   .assistant-launcher {
     bottom: 80px;
     right: 16px;
+  }
+}
+
+/* ------------------------------------------------------------- Phone header
+   Upar wali line (platform · search · credits · icons) phone par ~930px ki thi → poora page side mein
+   scroll hota tha aur bottom nav bhi utna chaura. Ab: platform aur search sirf icon, credits pill chhota,
+   aur zaroorat ho to actions doosri line par. */
+@media (max-width: 640px) {
+  .hub-bar-top {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    gap: 8px;
+  }
+  .platform-switch button, .platform-switch a {
+    padding: 0 10px;
+  }
+  .platform-switch button span, .platform-switch a span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .search-trigger {
+    width: 40px;
+    flex: none;
+    padding: 0;
+    justify-content: center;
+  }
+  .search-trigger span, .search-trigger kbd {
+    display: none;
+  }
+  .hub-bar-top > .row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  .wallet-pill {
+    padding: 0 10px;
+  }
+  .wallet-pill .faint {
+    display: none;
   }
 }

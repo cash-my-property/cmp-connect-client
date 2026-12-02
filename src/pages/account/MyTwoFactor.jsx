@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import QRCode from 'qrcode';
 import { Check, Copy, KeyRound, Mail, ShieldCheck, Smartphone, X } from 'lucide-react';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
@@ -69,7 +70,7 @@ export default function MyTwoFactor({ email, onNotice }) {
   };
 
   const enableEmail = async () => {
-    if (method === 'APP' && !window.confirm('Switch from the authenticator app to email codes? Your backup codes will stop working.')) return;
+    if (method === 'APP' && !await confirmDialog('Switch from the authenticator app to email codes? Your backup codes will stop working.')) return;
     resetForms();
     setBusy('email');
     try {

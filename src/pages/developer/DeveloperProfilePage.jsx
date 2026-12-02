@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { NavLink } from 'react-router-dom';
 import { ShieldCheck, Phone, MessageCircle, Image as ImageIcon, Upload, Loader2 } from 'lucide-react';
 import { useDeveloper, useLoad, unitTotals, fromPrice, formatAed, formatDate } from '../../context/DeveloperContext';
@@ -38,7 +39,7 @@ function ProfileForm({ company }) {
   const dirty = JSON.stringify(form) !== JSON.stringify(company);
 
   const save = async () => {
-    if (registrationChanged && !window.confirm('Changing registration details sends your account back to Cash My Property for a check. Continue?')) return;
+    if (registrationChanged && !await confirmDialog('Changing registration details sends your account back to Cash My Property for a check. Continue?')) return;
     setSaving(true);
     setNotice({ tone: 'danger', text: '' });
     try {

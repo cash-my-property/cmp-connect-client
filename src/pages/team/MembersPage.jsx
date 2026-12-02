@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
@@ -222,9 +223,10 @@ export default function MembersPage() {
 
   const actionMenuRef = useRef(null);
 
+  // Ek jaisa feedback: app ka toast
   const showNotice = (msg, isError = false) => {
-    setNotice({ text: msg, isError });
-    setTimeout(() => setNotice(null), 4000);
+    if (!msg) return;
+    (isError ? toast.error : toast.success)(String(msg));
   };
 
   // Close row action dropdown on outside click

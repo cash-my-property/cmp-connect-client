@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { confirmDialog, toast } from '../../components/common/Feedback';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
@@ -44,13 +45,13 @@ export default function ArchivePage() {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Auto-dismiss feedback message after 5 seconds
+  // Feedback → app ka toast (banner ki jagah); link ho to toast mein button
   useEffect(() => {
     if (!feedbackMessage) return;
-    const timer = setTimeout(() => {
-      setFeedbackMessage(null);
-    }, 5000);
-    return () => clearTimeout(timer);
+    const m = feedbackMessage;
+    const fn = m.type === 'error' ? toast.error : m.type === 'info' ? toast.info : toast.success;
+    fn(String(m.text || ''), m.link?.to ? { action: { label: m.link.label || 'Open', to: m.link.to } } : undefined);
+    setFeedbackMessage(null);
   }, [feedbackMessage]);
 
   // Fetch archived listings from live API
@@ -120,7 +121,7 @@ export default function ArchivePage() {
 
   // Delete Single Listing Permanently
   const handleDeletePermanently = async (listingId, listingRef) => {
-    if (!window.confirm(`Permanently delete listing ${listingRef || listingId}? This action cannot be undone.`)) {
+    if (!await confirmDialog(`Permanently delete listing ${listingRef || listingId}? This action cannot be undone.`)) {
       return;
     }
 
@@ -408,8 +409,8 @@ export default function ArchivePage() {
                 className="btn btn-sm"
                 style={{ background: 'var(--cmp-danger)', color: '#fff', gap: '6px' }}
                 disabled={selectedIds.length === 0 || isBulkLoading}
-                onClick={() => {
-                  if (window.confirm(`Permanently delete ${selectedIds.length} selected listings? This cannot be undone.`)) {
+                onClick={async () => {
+                  if (await confirmDialog(`Permanently delete ${selectedIds.length} selected listings? This cannot be undone.`)) {
                     handleBulkAction('delete');
                   }
                 }}

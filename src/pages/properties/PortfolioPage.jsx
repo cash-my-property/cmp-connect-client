@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { confirmDialog, toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -177,11 +178,13 @@ export default function PortfolioPage() {
     return list;
   }, []);
 
-  // Auto clear feedback message after 4s
+  // Feedback → app ka toast (banner ki jagah); link ho to toast mein button
   useEffect(() => {
     if (!feedbackMessage) return;
-    const t = setTimeout(() => setFeedbackMessage(null), 4000);
-    return () => clearTimeout(t);
+    const m = feedbackMessage;
+    const fn = m.type === 'error' ? toast.error : m.type === 'info' ? toast.info : toast.success;
+    fn(String(m.text || ''), m.link?.to ? { action: { label: m.link.label || 'Open', to: m.link.to } } : undefined);
+    setFeedbackMessage(null);
   }, [feedbackMessage]);
 
   // Close action dropdown on click outside
@@ -336,7 +339,7 @@ export default function PortfolioPage() {
     setActionLoadingId(listing.id);
     const ask = await publishCostConfirm(listing, { hasActivePlan, walletBalance });
     setActionLoadingId(null);
-    if (ask && !window.confirm(ask)) return;
+    if (ask && !await confirmDialog({ title: 'Publish this listing?', message: ask.replace(/ Publish now\?$/, ''), confirmLabel: 'Publish' })) return;
     runListingAction(
       listing.id,
       () => cmpConnectApi.publishListing(listing.id, authToken),
@@ -412,8 +415,8 @@ export default function PortfolioPage() {
     );
   };
 
-  const handleDelete = (listing) => {
-    if (!window.confirm(`Are you sure you want to delete listing ${listing.listingRef || listing.title}?`)) {
+  const handleDelete = async (listing) => {
+    if (!await confirmDialog(`Are you sure you want to delete listing ${listing.listingRef || listing.title}?`)) {
       return;
     }
     runListingAction(
@@ -457,12 +460,12 @@ export default function PortfolioPage() {
   };
 
   // Paid placement (credits): Featured / Premium — live listing; chal raha ho to muddat barhti hai
-  const handlePlacement = (listing, kind) => {
+  const handlePlacement = async (listing, kind) => {
     const r = kind === 'PREMIUM' ? premiumRate : featureRate;
     const label = kind === 'PREMIUM' ? 'Premium' : 'Featured';
     const days = r?.durationDays || 7;
     const extend = listing.placement === kind;
-    const ok = window.confirm(
+    const ok = await confirmDialog(
       `${extend ? 'Extend' : 'Turn on'} ${label} placement for ${listing.listingRef || 'this listing'} for ${days} days?
 
 This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`
@@ -1103,8 +1106,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                 disabled={!bulkCan('delete')}
                 className="btn btn-sm"
                 style={{ background: 'var(--cmp-danger)', color: '#FFF' }}
-                onClick={() => {
-                  if (window.confirm(`Delete ${selectedListingIds.size} selected listings?`)) {
+                onClick={async () => {
+                  if (await confirmDialog(`Delete ${selectedListingIds.size} selected listings?`)) {
                     handleBulkAction('delete');
                   }
                 }}

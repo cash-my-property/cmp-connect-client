@@ -448,6 +448,8 @@ table.data tr:hover td {
 
 .table-scroll {
   overflow-x: auto;
+  /* andar ke absolute (visually-hidden) labels bahar na nikal kar page chaura na karen */
+  position: relative;
 }
 
 /* ------------------------------------------------------------- Segmented Controls */

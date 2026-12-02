@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { confirmDialog, toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import {
   Check,
@@ -22,9 +23,10 @@ export default function RolesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [notice, setNotice] = useState(null);
 
+  // Ek jaisa feedback: app ka toast
   const showNotice = (msg, isError = false) => {
-    setNotice({ text: msg, isError });
-    setTimeout(() => setNotice(null), 4000);
+    if (!msg) return;
+    (isError ? toast.error : toast.success)(String(msg));
   };
 
   // Roles & groups API se
@@ -184,7 +186,7 @@ export default function RolesPage() {
       alert(`Cannot delete "${role.name}" while it is assigned to ${role.memberCount} member(s). Reassign them first.`);
       return;
     }
-    if (!window.confirm(`Are you sure you want to delete custom role "${role.name}"?`)) {
+    if (!await confirmDialog(`Are you sure you want to delete custom role "${role.name}"?`)) {
       return;
     }
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from '../../components/common/Feedback';
 import { Coins, Star, Clock, X, Check } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import OfferingTabs, { matchesOffering } from '../../components/common/OfferingTabs';
@@ -16,9 +17,10 @@ export default function CommunitySpotlightPage() {
   const [bidAmount, setBidAmount] = useState('');
   const [notice, setNotice] = useState(null);
 
+  // Ek jaisa feedback: app ka toast (components/common/Feedback)
   const showNotice = (msg) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(null), 3500);
+    if (!msg) return;
+    (/could not|couldn|failed|error|unable|not allowed|invalid/i.test(String(msg)) ? toast.error : toast.success)(String(msg));
   };
 
   const handleOpenBidModal = (lot) => {

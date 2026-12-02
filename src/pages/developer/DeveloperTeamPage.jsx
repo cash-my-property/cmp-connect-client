@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { NavLink } from 'react-router-dom';
 import { Plus, Users, Eye, Building2, UserPlus } from 'lucide-react';
 import { useDeveloper, useLoad, newId } from '../../context/DeveloperContext';
@@ -119,7 +120,7 @@ export default function DeveloperTeamPage() {
 
   const onRemove = async (m) => {
     const verb = isLive ? 'Deactivate' : 'Remove';
-    if (!window.confirm(`${verb} ${m.name}? They will lose access to CMP Connect.`)) return;
+    if (!await confirmDialog(`${verb} ${m.name}? They will lose access to CMP Connect.`)) return;
     setBusy(m.id);
     try {
       await removeMember(m.id);

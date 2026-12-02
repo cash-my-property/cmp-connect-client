@@ -1,0 +1,119 @@
+/* Toasts + confirm dialog (components/common/Feedback.jsx) */
+
+/* ── Toasts ── */
+.cmp-toasts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1200;
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.cmp-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 12px;
+  background: var(--cmp-surface);
+  color: var(--cmp-text);
+  border: 1px solid var(--cmp-border);
+  border-inline-start: 4px solid var(--tone);
+  box-shadow: 0 10px 30px rgba(4, 21, 14, 0.16), 0 2px 6px rgba(4, 21, 14, 0.08);
+  font-size: 13.5px;
+  line-height: 1.45;
+  animation: cmp-toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  --tone: var(--cmp-brand);
+}
+.cmp-toast.leaving { animation: cmp-toast-out 0.18s ease-in forwards; }
+.cmp-toast.success { --tone: var(--cmp-success); }
+.cmp-toast.error { --tone: var(--cmp-danger); }
+.cmp-toast.warning { --tone: var(--cmp-warning); }
+.cmp-toast.info { --tone: var(--cmp-brand); }
+.cmp-toast > svg { flex: none; margin-top: 1px; color: var(--tone); }
+.cmp-toast-body { flex: 1; min-width: 0; }
+.cmp-toast-title { display: block; font-weight: 700; }
+.cmp-toast-text { color: var(--cmp-text-muted); overflow-wrap: anywhere; }
+.cmp-toast-title + .cmp-toast-text { display: block; margin-top: 2px; }
+.cmp-toast-action {
+  margin-top: 6px;
+  display: inline-flex;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--cmp-brand);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cmp-toast-action:hover { text-decoration: underline; }
+.cmp-toast-x {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--cmp-text-faint);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.cmp-toast-x:hover { color: var(--cmp-text); background: var(--cmp-surface-sunken); }
+
+@keyframes cmp-toast-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes cmp-toast-out { to { opacity: 0; transform: translateX(16px); } }
+
+/* Phone: bottom nav (64px) + Ask CMP ke upar */
+@media (max-width: 900px) {
+  .cmp-toasts { right: 16px; left: 16px; width: auto; bottom: 84px; }
+}
+
+/* ── Confirm dialog ── */
+.cmp-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(4, 21, 14, 0.45);
+  animation: cmp-fade 0.15s ease-out;
+}
+.cmp-confirm {
+  width: min(440px, 100%);
+  background: var(--cmp-surface);
+  color: var(--cmp-text);
+  border: 1px solid var(--cmp-border);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(4, 21, 14, 0.28);
+  padding: 22px;
+  animation: cmp-pop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cmp-confirm-head { display: flex; gap: 12px; align-items: flex-start; }
+.cmp-confirm-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
+}
+.cmp-confirm.danger { --tone: var(--cmp-danger); }
+.cmp-confirm.primary { --tone: var(--cmp-brand); }
+.cmp-confirm h2 { margin: 0; font-size: 17px; line-height: 1.35; }
+.cmp-confirm-msg { margin: 6px 0 0; color: var(--cmp-text-muted); font-size: 14px; line-height: 1.55; white-space: pre-line; }
+.cmp-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+.cmp-confirm-actions .btn-danger-solid { background: var(--cmp-danger); color: #fff; border-color: var(--cmp-danger); }
+.cmp-confirm-actions .btn-danger-solid:hover { filter: brightness(0.94); }
+
+@keyframes cmp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cmp-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cmp-toast, .cmp-toast.leaving, .cmp-confirm, .cmp-confirm-backdrop { animation: none; }
+}

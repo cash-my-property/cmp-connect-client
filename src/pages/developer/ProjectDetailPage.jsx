@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonList } from '../../components/common/Skeleton';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -87,12 +88,12 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const onSoldOut = () => {
-    if (!window.confirm(`Mark ${project.name} as sold out? Buyers will no longer be able to enquire about it.`)) return;
+  const onSoldOut = async () => {
+    if (!await confirmDialog(`Mark ${project.name} as sold out? Buyers will no longer be able to enquire about it.`)) return;
     run('soldout', () => markSoldOut(project.id), `${project.name} is marked sold out.`);
   };
-  const onDelete = () => {
-    if (!window.confirm(`Delete the draft “${project.name}”? This cannot be undone.`)) return;
+  const onDelete = async () => {
+    if (!await confirmDialog(`Delete the draft “${project.name}”? This cannot be undone.`)) return;
     run('delete', async () => { await deleteProject(project.id); navigate('/developer/projects'); });
   };
 

@@ -554,7 +554,7 @@ export default function TransactionsPage() {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(240px, 2fr) repeat(4, minmax(160px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
           gap: '10px',
           margin: '14px 0'
         }}

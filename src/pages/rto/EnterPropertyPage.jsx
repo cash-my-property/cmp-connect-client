@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonDetail } from '../../components/common/Skeleton';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -766,7 +767,7 @@ export default function EnterPropertyPage() {
       navigate('/rto');
       return;
     }
-    if (!window.confirm('Delete this draft property?')) return;
+    if (!await confirmDialog('Delete this draft property?')) return;
     setIsSubmitting(true);
     setStepError(null);
     try {

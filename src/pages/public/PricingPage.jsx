@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Gift, Loader2, RefreshCw } from 'lucide-react';
 import PublicPageShell from './PublicPageShell';
@@ -174,7 +175,7 @@ export default function PricingPage() {
       : relation === 'period'
         ? `Switch to ${plan.name} (${periodLabel(plan.billingPeriod)})?\n\nCMP confirms the change before it is made.`
         : `Downgrade to ${plan.name}?\n\nOnce CMP confirms, your current package stays until the end of this period, then ${plan.name} starts.`;
-    if (!window.confirm(msg)) return;
+    if (!await confirmDialog(msg)) return;
     setActionError(''); setNotice('');
     setBusyKey(plan.key);
     try {

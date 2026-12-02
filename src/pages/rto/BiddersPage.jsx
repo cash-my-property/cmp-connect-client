@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { confirmDialog, toast } from '../../components/common/Feedback';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
@@ -168,9 +169,10 @@ export default function BiddersPage() {
   // Real-time: registration / cheque ka status badla (kisi aur ne ya CMP ne) → list dobara
   useRealtime(['rto:status', RT_RESYNC], (p) => { if (!p || p.kind === 'REGISTRATION' || p.kind === 'CHEQUE' || p.propertyId) fetchLiveOffers(); });
 
+  // Ek jaisa feedback: app ka toast
   const showNotice = (msg, tone = 'info') => {
-    setNotice({ msg, tone });
-    setTimeout(() => setNotice(null), tone === 'error' ? 5000 : 3000);
+    if (!msg) return;
+    (tone === 'error' ? toast.error : tone === 'success' ? toast.success : toast.info)(String(msg));
   };
 
   // Live action ka common wrapper — busy state, feedback, refresh
@@ -201,8 +203,8 @@ export default function BiddersPage() {
     runLiveAction(row.id, () => cmpConnectApi.declineRtoRegistration(row.id, reason, token), `Registration for ${row.name} declined.`);
   };
 
-  const handleLiveCheque = (row, opt) => {
-    if (opt.confirm && !window.confirm(`${opt.confirm} (${row.name})`)) return;
+  const handleLiveCheque = async (row, opt) => {
+    if (opt.confirm && !await confirmDialog(`${opt.confirm} (${row.name})`)) return;
     runLiveAction(
       row.id,
       () => (isChequesPage ? cmpConnectApi.setRtoCheque(row.id, opt.action, undefined, token) : cmpConnectApi.rtoChequeAction(row.id, opt.action, undefined, token)),
@@ -222,7 +224,7 @@ export default function BiddersPage() {
         showNotice('No held cheques to mark ready for return.');
         return;
       }
-      if (!window.confirm(`Mark ${ids.length} held cheque${ids.length === 1 ? '' : 's'} as ready to return?`)) return;
+      if (!await confirmDialog(`Mark ${ids.length} held cheque${ids.length === 1 ? '' : 's'} as ready to return?`)) return;
       const out = isChequesPage ? await cmpConnectApi.rtoChequesBulkReady(ids, token) : await cmpConnectApi.rtoChequeBulkReturnReady(ids, token);
       const updated = out?.data?.updated ?? 0;
       const skipped = out?.data?.skipped ?? 0;

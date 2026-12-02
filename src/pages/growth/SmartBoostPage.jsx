@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { toast } from '../../components/common/Feedback';
 import { NavLink } from 'react-router-dom';
 import { Zap, Calculator, Plus, ChevronDown, Copy, Check, Star } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -16,9 +17,10 @@ export default function SmartBoostPage() {
   const [copiedId, setCopiedId] = useState(null);
   const [notice, setNotice] = useState(null);
 
+  // Ek jaisa feedback: app ka toast (components/common/Feedback)
   const showNotice = (msg) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(null), 3500);
+    if (!msg) return;
+    (/could not|couldn|failed|error|unable|not allowed|invalid/i.test(String(msg)) ? toast.error : toast.success)(String(msg));
   };
 
   const handleCopy = (id) => {

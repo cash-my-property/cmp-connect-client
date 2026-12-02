@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { toast } from '../../components/common/Feedback';
 import { DollarSign, CheckCircle2, RotateCcw, AlertTriangle, Building } from 'lucide-react';
 
 // Cheques ki API abhi nahi — khali (backend aane par yahan data aayega)
@@ -8,9 +9,10 @@ export default function ChequesPage() {
   const [filter, setFilter] = useState('all');
   const [notice, setNotice] = useState(null);
 
+  // Ek jaisa feedback: app ka toast (components/common/Feedback)
   const showNotice = (msg) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(null), 3000);
+    if (!msg) return;
+    (/could not|couldn|failed|error|unable|not allowed|invalid/i.test(String(msg)) ? toast.error : toast.success)(String(msg));
   };
 
   const handleReturnAllReady = () => {

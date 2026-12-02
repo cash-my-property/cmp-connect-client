@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { confirmDialog, toast } from '../../components/common/Feedback';
 import { SkeletonList } from '../../components/common/Skeleton';
 import {
   ShieldCheck,
@@ -107,7 +108,7 @@ export default function SecurityPage() {
   }, []);
 
   const handleRevokeSession = async (sessionId) => {
-    if (!window.confirm('Are you sure you want to revoke this session? The device will be logged out immediately.')) {
+    if (!await confirmDialog('Are you sure you want to revoke this session? The device will be logged out immediately.')) {
       return;
     }
 
@@ -124,7 +125,7 @@ export default function SecurityPage() {
   };
 
   const handleLogoutAll = async () => {
-    if (!window.confirm('Are you sure you want to log out of all other devices? This will invalidate all active sessions except your current one.')) {
+    if (!await confirmDialog('Are you sure you want to log out of all other devices? This will invalidate all active sessions except your current one.')) {
       return;
     }
 
@@ -140,9 +141,10 @@ export default function SecurityPage() {
     }
   };
 
+  // Ek jaisa feedback: app ka toast (components/common/Feedback)
   const showNotice = (msg) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(null), 3500);
+    if (!msg) return;
+    (/could not|couldn|failed|error|unable|not allowed|invalid/i.test(String(msg)) ? toast.error : toast.success)(String(msg));
   };
 
   const handleChangePassword = async (e) => {
@@ -199,7 +201,7 @@ export default function SecurityPage() {
 
   const handleToggle2Fa = async () => {
     const next = !is2FaEnabled;
-    const ok = window.confirm(
+    const ok = await confirmDialog(
       next
         ? 'Turn on 2-factor authentication for your whole company? Anyone signing in from a new device will need a 6-digit code sent to their email.'
         : 'Turn off 2-factor authentication for your whole company? New devices will sign in with just a password.'

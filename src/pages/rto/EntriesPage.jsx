@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonCards } from '../../components/common/Skeleton';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -161,7 +162,7 @@ export default function EntriesPage() {
 
   const handleDeleteDraft = async (e, id) => {
     e.stopPropagation();
-    if (!window.confirm('Delete this draft property?')) return;
+    if (!await confirmDialog('Delete this draft property?')) return;
     try {
       await cmpConnectApi.deleteRtoProperty(id, token);
       fetchEntries(true);

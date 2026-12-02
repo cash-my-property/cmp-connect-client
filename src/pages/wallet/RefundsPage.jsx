@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { Link, useLocation } from 'react-router-dom';
 import { Coins, Plus, RotateCcw, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -45,7 +46,7 @@ export default function RefundsPage() {
   const total = Object.values(state.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0);
 
   const onCancel = async (r) => {
-    if (!window.confirm(`Cancel your request for ${r.credits.toLocaleString('en-US')} credits?`)) return;
+    if (!await confirmDialog(`Cancel your request for ${r.credits.toLocaleString('en-US')} credits?`)) return;
     setCancelling(r.id);
     try {
       await cmpConnectApi.cancelCreditReturn(r.id);

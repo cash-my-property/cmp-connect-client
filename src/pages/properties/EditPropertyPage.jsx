@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonDetail } from '../../components/common/Skeleton';
 import { useNavigate, useParams, NavLink } from 'react-router-dom';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
@@ -756,12 +757,12 @@ export default function EditPropertyPage() {
   };
 
   // Paid placement (credits) — Featured / Premium
-  const handlePlacement = (kind) => {
+  const handlePlacement = async (kind) => {
     const r = kind === 'PREMIUM' ? premiumRate : featureRate;
     const label = kind === 'PREMIUM' ? 'Premium' : 'Featured';
     const days = r?.durationDays || 7;
     const extend = listingData?.placement === kind;
-    if (!window.confirm(`${extend ? 'Extend' : 'Turn on'} ${label} placement for ${days} days?
+    if (!await confirmDialog(`${extend ? 'Extend' : 'Turn on'} ${label} placement for ${days} days?
 
 This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`)) return;
     handleAction(
@@ -785,7 +786,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Are you sure you want to delete this listing?')) return;
+    if (!await confirmDialog('Are you sure you want to delete this listing?')) return;
     try {
       await cmpConnectApi.deleteListing(listingData.id, authToken);
       alert('Listing deleted.');

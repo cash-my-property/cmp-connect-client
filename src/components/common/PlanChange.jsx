@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { confirmDialog } from './Feedback';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Clock, CreditCard, Loader2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -98,7 +99,7 @@ function NewPlanCard({ r, pc, canManage, onChanged, style }) {
   const [err, setErr] = useState('');
   const approved = r.status === 'APPROVED';
   const cancel = async () => {
-    if (!window.confirm(`Cancel the request for ${planLabel(r.to)}?`)) return;
+    if (!await confirmDialog(`Cancel the request for ${planLabel(r.to)}?`)) return;
     setErr(''); setBusy('cancel');
     try { await cmpConnectApi.cancelPlanChange(r.id, { _silent: true }); await pc.reload(); onChanged?.(); }
     catch (e) { setErr(e?.message || 'Could not cancel the request.'); }
@@ -159,7 +160,7 @@ export default function PlanChangeNotice({ pc, canManage, onChanged, style }) {
   if (r) {
     const Icon = r.direction === 'UPGRADE' ? ArrowUp : ArrowDown;
     const cancel = async () => {
-      if (!window.confirm(`Cancel the request to change to ${planLabel(r.to)}?`)) return;
+      if (!await confirmDialog(`Cancel the request to change to ${planLabel(r.to)}?`)) return;
       setErr(''); setBusy(true);
       try { await cmpConnectApi.cancelPlanChange(r.id, { _silent: true }); await pc.reload(); onChanged?.(); }
       catch (e) { setErr(e?.message || 'Could not cancel the request.'); }
@@ -229,7 +230,7 @@ export function TopupRequestNotice({ req, latest, canManage, onChanged, style })
   if (req) {
     const approved = req.status === 'APPROVED';
     const cancel = async () => {
-      if (!window.confirm(`Cancel the top-up request for ${credits(req)}?`)) return;
+      if (!await confirmDialog(`Cancel the top-up request for ${credits(req)}?`)) return;
       setErr(''); setBusy('cancel');
       try { await cmpConnectApi.cancelPlanChange(req.id, { _silent: true }); await onChanged?.(); }
       catch (e) { setErr(e?.message || 'Could not cancel the request.'); }

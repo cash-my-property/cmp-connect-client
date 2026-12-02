@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { useApp } from '../../context/AppContext';
 import { useDebounce } from '../../hooks';
@@ -111,9 +112,10 @@ export default function ContactsPage() {
     setIsModalOpen(true);
   };
 
+  // Ek jaisa feedback: app ka toast (components/common/Feedback)
   const showNotice = (msg) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(null), 3000);
+    if (!msg) return;
+    (/could not|couldn|failed|error|unable|not allowed|invalid/i.test(String(msg)) ? toast.error : toast.success)(String(msg));
   };
 
   const resetForm = () =>

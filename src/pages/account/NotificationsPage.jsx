@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { toast } from '../../components/common/Feedback';
 import { SkeletonList } from '../../components/common/Skeleton';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw, CheckCheck } from 'lucide-react';
@@ -141,9 +142,10 @@ export default function NotificationsPage() {
     return () => { cancelled = true; };
   }, [authToken, activeTab]);
 
+  // Ek jaisa feedback: app ka toast (components/common/Feedback)
   const showNotice = (msg) => {
-    setNotice(msg);
-    setTimeout(() => setNotice(null), 3000);
+    if (!msg) return;
+    (/could not|couldn|failed|error|unable|not allowed|invalid/i.test(String(msg)) ? toast.error : toast.success)(String(msg));
   };
 
   const handleMarkAllRead = async () => {

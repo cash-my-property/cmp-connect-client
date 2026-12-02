@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonDetail } from '../../components/common/Skeleton';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -263,7 +264,7 @@ export default function RtoDetailPage() {
 
   // Handle Delete Draft (DELETE /rto/properties/:id)
   const handleDeleteDraft = async () => {
-    if (!window.confirm('Delete this draft property?')) return;
+    if (!await confirmDialog('Delete this draft property?')) return;
     setAgencyActionLoading(true);
     setAgencyActionError(null);
     try {
