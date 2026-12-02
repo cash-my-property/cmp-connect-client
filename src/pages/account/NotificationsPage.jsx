@@ -2,12 +2,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw, CheckCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import cmpConnectApi from '../../services/cmpConnectApi';
 
 const LIVE_PAGE_LIMIT = 50;
 
 // CRM ke route prefixes — server ka data.url website path bhi ho sakta hai (/real-time-offers/..), wo yahan nahi khulega
-const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/messages', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
+const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/messages', '/billing', '/pricing', '/developer', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
 const isCrmPath = (url) =>
   typeof url === 'string' && CRM_PREFIXES.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
 
@@ -20,7 +21,10 @@ const TYPE_MAP = [
   { prefix: 'TRANSACTION', category: 'Transactions', link: '/transactions' },
   { prefix: 'TEAM', category: 'Team', link: '/team/members' },
   { prefix: 'MEMBER', category: 'Team', link: '/team/members' },
-  { prefix: 'CREDIT', category: 'Credits', link: '/wallet' }
+  { prefix: 'CREDIT', category: 'Billing', link: '/wallet' },
+  { prefix: 'BILLING', category: 'Billing', link: '/billing' },
+  { prefix: 'CONTRACT', category: 'Billing', link: '/wallet/contract' },
+  { prefix: 'PROJECT', category: 'Listings', link: '/developer/projects' }
 ];
 
 const formatNotifDate = (iso) => {
@@ -46,13 +50,15 @@ const mapLiveNotification = (n) => {
   };
 };
 
-// Live prefs: 5 categories × 2 channels
+// Live prefs: 7 categories × 2 channels (bell row hamesha aati hai; ye sirf push / email band karte hain)
 const PREF_CATEGORIES = [
   { key: 'leads', label: 'Leads & enquiries', hint: 'New enquiries and lead updates.' },
   { key: 'rto', label: 'Real Time Offer', hint: 'Real-Time Offer starts, new offers and results.' },
   { key: 'listings', label: 'Listings', hint: 'Verification, permits and listing status.' },
   { key: 'transactions', label: 'Transactions', hint: 'Deals and payments on your listings.' },
-  { key: 'team', label: 'Team', hint: 'Invites, verification and member changes.' }
+  { key: 'team', label: 'Team', hint: 'Invites, verification and member changes.' },
+  { key: 'messages', label: 'Messages', hint: 'New chat messages from buyers about your listings.' },
+  { key: 'billing', label: 'Billing & credits', hint: 'Payments, plan and top-up requests, credits added, low or expiring.' }
 ];
 const PREF_CHANNELS = ['push', 'email'];
 
@@ -112,6 +118,8 @@ export default function NotificationsPage() {
   useEffect(() => {
     loadLive(1);
   }, [loadLive]);
+  // Real-time: nayi notification / reconnect → pehla page dobara
+  useRealtime(['notification:new', RT_RESYNC], () => loadLive(1));
 
   // Prefs tab khule tab load karo (live only)
   useEffect(() => {
@@ -354,7 +362,7 @@ export default function NotificationsPage() {
         <section className="card" style={{ padding: '22px', maxWidth: '640px' }}>
           <h2 style={{ fontSize: '18px', margin: '0 0 6px' }}>Delivery Preferences</h2>
           <p className="faint" style={{ margin: '0 0 16px', fontSize: '12.5px' }}>
-            Choose which alerts reach you as push notifications and by email.
+            Choose which alerts reach you as push notifications and by email. They always show in the bell here, whatever you pick.
           </p>
 
           {prefsLoading ? (

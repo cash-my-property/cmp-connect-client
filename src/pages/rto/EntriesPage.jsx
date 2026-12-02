@@ -5,6 +5,7 @@ import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { publicAuctionUrl } from '../../utils/publicLinks';
 import CardCarousel from '../../components/common/CardCarousel';
 import { imageUrls } from '../../utils/imageUrl';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import {
   Plus,
   Search,
@@ -134,6 +135,8 @@ export default function EntriesPage() {
   useEffect(() => {
     fetchEntries();
   }, [fetchEntries]);
+  // Real-time: nayi offer / status badla → list chupke se taaza
+  useRealtime(['rto:offer', 'rto:status', RT_RESYNC], () => fetchEntries(true));
 
   // Periodic ticker for live countdowns
   const [, setTick] = useState(0);

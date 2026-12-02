@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { billingErrorText, fmtAed, fmtDate, fmtDateTime, goToTopupCheckout, isManagedPlan, ledgerDetail, ledgerLink, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel, topupGrantInfo } from '../../utils/billing';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import useWallet from './useWallet';
-import PlanChangeNotice, { TopupRequestNotice, usePlanChanges } from '../../components/common/PlanChange';
+import PlanChangeNotice, { TopupRequestNotice, useLiveRefresh, usePlanChanges } from '../../components/common/PlanChange';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import { ArrowUpDown, Loader2, Mail, Phone } from 'lucide-react';
 
 // Rate card / top-up packs — asal data GET /billing/rates + /billing/topups se; ye sirf tab jab API na chale
@@ -104,6 +105,24 @@ function WalletContent() {
       setBuyError(billingErrorText(err, 'Could not open the payment page.'));
     }
   };
+  // Request khuli hai → har 15s (aur tab wapas aane par) packs + request dobara: CMP approve kare to "Pay now" khud aa jaye
+  useLiveRefresh(loadTopups, { active: !!topupReq });
+  // Real-time: top-up request ka faisla (approve par checkoutUrl) → card foran badle
+  useRealtime('billing:request', (p) => {
+    const r = p?.request;
+    if (!r || r.direction !== 'TOPUP') return;
+    setTopupReq(['PENDING', 'APPROVED'].includes(r.status) ? r : null);
+    loadTopups();
+  });
+  useRealtime(RT_RESYNC, () => loadTopups());
+  // Request band hui (pay ho gaya / reject) → balance + history bhi taaza
+  const openTopupId = topupReq?.id || '';
+  const lastTopupId = useRef('');
+  useEffect(() => {
+    if (lastTopupId.current && !openTopupId) { wallet.reload?.(); pc.reload(); }
+    lastTopupId.current = openTopupId;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openTopupId]);
   const onTopupReqChanged = async () => { setBuyNotice(''); await Promise.all([loadTopups(), pc.reload()]); };
   // Is period mein kitne credits aaye / kharch hue (GET /billing/wallet)
   // Pichli 5 harkatein bhi — "Credit history" (poori list Wallet → Activity mein)

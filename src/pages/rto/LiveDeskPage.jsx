@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { publicAuctionUrl } from '../../utils/publicLinks';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import {
   ArrowUpRight,
   RefreshCw
@@ -194,6 +195,12 @@ export default function LiveDeskPage() {
     }, 30000);
     return () => clearInterval(bidsTimer);
   }, [selectedLot?.id, fetchSelectedBids]);
+
+  // Real-time: nayi offer / auction status → desk + chuni hui property ki offers foran (30s polling fallback)
+  useRealtime(['rto:offer', 'rto:status', RT_RESYNC], (p) => {
+    fetchDesk(true);
+    if (selectedLot?.id && (!p?.propertyId || String(p.propertyId) === String(selectedLot.id))) fetchSelectedBids(selectedLot.id);
+  });
 
   const selectedOffersHistory = (selectedLiveBids?.offers || []).map((o, i) => ({
     buyer: o.buyer || `Buyer ${i + 1}`,

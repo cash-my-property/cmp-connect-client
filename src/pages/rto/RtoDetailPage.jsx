@@ -5,6 +5,7 @@ import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { publicAuctionUrl } from '../../utils/publicLinks';
 import PropertyGallery from '../../components/common/PropertyGallery';
 import { CreditCostNote } from '../../components/common/CreditCost';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import {
   ArrowLeft,
   Clock,
@@ -198,6 +199,10 @@ export default function RtoDetailPage() {
 
     return () => clearInterval(poll);
   }, [property?.status, loadData]);
+
+  // Real-time: isi property par nayi offer / status → foran (12s polling fallback)
+  useRealtime(['rto:offer', 'rto:status'], (p) => { if (p?.propertyId && String(p.propertyId) === String(id)) loadData(true); });
+  useRealtime(RT_RESYNC, () => loadData(true));
 
   // Handle Agency Approve (AGENCY_REVIEW → AWAITING)
   const handleAgencyApprove = async () => {

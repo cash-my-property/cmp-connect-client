@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Clock, CreditCard, Loader2 } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import { billingErrorText, fmtAed, fmtDate, goToCheckout, goToTopupCheckout, periodLabel } from '../../utils/billing';
 import '../../pages/wallet/billing.css';
 
@@ -10,23 +12,61 @@ import '../../pages/wallet/billing.css';
 // FAILED / REJECTED (pichhle 14 din, us ke baad koi APPLIED nahi) → ek dafa batao.
 const RECENT_MS = 14 * 864e5;
 
+const LIVE_POLL_MS = 15000;
+
+/**
+ * Bina refresh ke taaza rakho: tab wapas aaye / window focus ho to fn() — aur jab tak `active` ho, har 15s.
+ * (CMP admin approve / reject kare to card khud badal jaye)
+ */
+export function useLiveRefresh(fn, { active = false, intervalMs = LIVE_POLL_MS } = {}) {
+  const ref = useRef(fn);
+  useEffect(() => { ref.current = fn; }, [fn]);
+  useEffect(() => {
+    const run = () => { if (document.visibilityState === 'visible') ref.current?.(); };
+    window.addEventListener('focus', run);
+    document.addEventListener('visibilitychange', run);
+    const t = active ? setInterval(run, intervalMs) : null;
+    return () => {
+      window.removeEventListener('focus', run);
+      document.removeEventListener('visibilitychange', run);
+      if (t) clearInterval(t);
+    };
+  }, [active, intervalMs]);
+}
+
+const sig = (r) => (r ? `${r.id}:${r.status}` : '');
+
 export function usePlanChanges({ enabled = true } = {}) {
+  const { refreshSubscription } = useApp();
   // latest = sab se nayi plan request (TOPUP ke ilawa) · latestTopup = sab se nayi top-up request
-  const [state, setState] = useState({ loading: enabled, pending: null, latest: null, latestTopup: null, error: '' });
+  const [state, setState] = useState({ loading: enabled, pending: null, pendingTopup: null, latest: null, latestTopup: null, error: '' });
+  const prev = useRef('');
   const load = useCallback(async () => {
-    if (!enabled) { setState({ loading: false, pending: null, latest: null, latestTopup: null, error: '' }); return; }
+    if (!enabled) { setState({ loading: false, pending: null, pendingTopup: null, latest: null, latestTopup: null, error: '' }); return null; }
     try {
       const res = await cmpConnectApi.listPlanChanges({ _silent: true });
       const rows = Array.isArray(res?.data) ? res.data : [];
-      const next = { loading: false, pending: res?.pending || null, latest: rows.find((r) => r.direction !== 'TOPUP') || null, latestTopup: rows.find((r) => r.direction === 'TOPUP') || null, error: '' };
+      const next = {
+        loading: false, pending: res?.pending || null, pendingTopup: res?.pendingTopup || null,
+        latest: rows.find((r) => r.direction !== 'TOPUP') || null, latestTopup: rows.find((r) => r.direction === 'TOPUP') || null, error: ''
+      };
+      // Plan request ka haal badla (approve / apply / reject) → package bhi dobara parho
+      const now = sig(next.pending) || sig(next.latest);
+      if (prev.current && prev.current !== now) refreshSubscription?.();
+      prev.current = now;
       setState(next);
       return next;
     } catch (err) {
-      setState({ loading: false, pending: null, latest: null, latestTopup: null, error: err?.message || '' });
+      // Poll fail ho to purana haal rakho (buttons achanak khul na jayen)
+      setState((s) => ({ ...s, loading: false, error: err?.message || '' }));
       return null;
     }
-  }, [enabled]);
+  }, [enabled, refreshSubscription]);
   useEffect(() => { load(); }, [load]);
+  // Request khuli hai (CMP ke faisle ka intezar / pay baqi) → har 15s (socket na ho to fallback)
+  useLiveRefresh(load, { active: enabled && !!(state.pending || state.pendingTopup) });
+  // Real-time: CMP ne approve / reject kiya, ya plan badla → foran
+  useRealtime(['billing:request', 'billing:subscription', RT_RESYNC], () => { if (enabled) load(); });
   return { ...state, reload: load };
 }
 

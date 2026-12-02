@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Loader2, Mail, MessageSquare, Phone, RefreshCw, RotateCcw, Search, Send } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import './messages.css';
 
 // Messages — buyer (website/app) ne listing par message bheja → thread; agent yahan reply karta hai.
@@ -116,6 +117,31 @@ export default function MessagesPage() {
     const t = setInterval(tick, THREAD_POLL_MS);
     return () => clearInterval(t);
   }, [routeId, loadThread]);
+
+  // ── Real-time (socket) — polling upar fallback hai ──
+  useRealtime('message:new', (p) => {
+    if (!p?.conversationId) return;
+    if (String(p.conversationId) === String(routeId)) {
+      // Khula thread: foran dikhao; buyer ka ho to GET se read bhi ho jaye
+      if (p.message?.id) setThread((s) => (s.messages.some((m) => m.id === p.message.id) ? s : { ...s, messages: [...s.messages, p.message] }));
+      if (p.by === 'BUYER' || p.message?.by === 'BUYER') loadThread(routeId, { quiet: true });
+    }
+    loadList({ quiet: true });
+  });
+  // Buyer ne parh liya → hamare messages par "Seen"
+  useRealtime('message:read', (p) => {
+    if (!p?.conversationId || String(p.conversationId) !== String(routeId) || p.by !== 'BUYER') return;
+    setThread((s) => ({ ...s, messages: s.messages.map((m) => (m.by === 'AGENT' ? { ...m, read: true } : m)) }));
+  });
+  // Close / reopen / assign kisi aur ne kiya
+  useRealtime('conversation:updated', (p) => {
+    if (!p?.id) return;
+    const patch = (r) => ({ ...r, ...(p.status && { status: p.status }), ...('agent' in p && { agent: p.agent }), ...(p.unread != null && { unread: p.unread }) });
+    setList((s) => ({ ...s, rows: s.rows.map((r) => (String(r.id) === String(p.id) ? patch(r) : r)) }));
+    if (String(p.id) === String(routeId)) setThread((s) => (s.data ? { ...s, data: patch(s.data) } : s));
+    loadList({ quiet: true });
+  });
+  useRealtime(RT_RESYNC, () => { loadList({ quiet: true }); if (routeId) loadThread(routeId, { quiet: true }); });
 
   // Naye message par neeche scroll (agar user upar purane nahi parh raha)
   useEffect(() => {

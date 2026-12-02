@@ -7,6 +7,7 @@ import {
   SearchInput
 } from '../../components/ui';
 import { useDebounce } from '../../hooks';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import {
   SlidersHorizontal,
   Download,
@@ -118,6 +119,8 @@ export default function EnquiriesPage() {
   useEffect(() => {
     loadLeads();
   }, [loadLeads]);
+  // Real-time: nayi enquiry aayi → list + counts dobara
+  useRealtime(['lead:new', RT_RESYNC], () => loadLeads());
 
   // Search badle to page 1 pe wapas
   const handleSearchChange = useCallback((val) => {

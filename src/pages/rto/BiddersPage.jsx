@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import { RefreshCw } from 'lucide-react';
 
 const REG_STATUS_MAP = { PENDING: 'pending', APPROVED: 'approved', REJECTED: 'declined' };
@@ -164,6 +165,8 @@ export default function BiddersPage() {
   useEffect(() => {
     fetchLiveOffers();
   }, [fetchLiveOffers]);
+  // Real-time: registration / cheque ka status badla (kisi aur ne ya CMP ne) → list dobara
+  useRealtime(['rto:status', RT_RESYNC], (p) => { if (!p || p.kind === 'REGISTRATION' || p.kind === 'CHEQUE' || p.propertyId) fetchLiveOffers(); });
 
   const showNotice = (msg, tone = 'info') => {
     setNotice({ msg, tone });

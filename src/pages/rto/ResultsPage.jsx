@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import { ArrowUpRight, RefreshCw } from 'lucide-react';
 
 export default function ResultsPage() {
@@ -105,6 +106,8 @@ export default function ResultsPage() {
   useEffect(() => {
     fetchLiveResults();
   }, [fetchLiveResults]);
+  // Real-time: auction band / status badla → results dobara
+  useRealtime(['rto:status', RT_RESYNC], () => fetchLiveResults());
 
   const filteredResults = useMemo(() => {
     if (filter === 'all') return results;

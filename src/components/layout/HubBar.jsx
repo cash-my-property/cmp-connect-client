@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { isManagedPlan } from '../../utils/billing';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { FreeAllowancePill, FreeAllowanceChip } from '../common/FreeAllowance';
+import { RT_RESYNC, onRealtime, useRealtime } from '../../services/realtime';
 import {
   Search,
   Coins,
@@ -69,6 +70,10 @@ export default function HubBar() {
     };
   }, [authToken]);
 
+  // Real-time: nayi notification → count foran (payload mein unread); reconnect par dobara poochho
+  useRealtime('notification:new', (p) => { if (p?.unread != null) setLiveUnread(Number(p.unread) || 0); });
+  useRealtime(RT_RESYNC, () => window.dispatchEvent(new Event('cmp:notifications-changed')));
+
   // Messages tab badge: buyer threads jin mein unread hai — GET /messages/unread-count (har 60s + page ka signal)
   const canSeeMessages = !account || can('leads.view');
   const [msgUnread, setMsgUnread] = useState(0);
@@ -84,10 +89,13 @@ export default function HubBar() {
     fetchCount();
     const timer = setInterval(fetchCount, 60000);
     window.addEventListener('cmp:messages-changed', fetchCount);
+    // Real-time: naya message / parh liya / assign-close → badge dobara
+    const offs = ['message:new', 'message:read', 'conversation:updated', RT_RESYNC].map((ev) => onRealtime(ev, fetchCount));
     return () => {
       cancelled = true;
       clearInterval(timer);
       window.removeEventListener('cmp:messages-changed', fetchCount);
+      offs.forEach((off) => off());
     };
   }, [authToken, account, canSeeMessages]);
   const bellCount = liveUnread;

@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { cmpConnectApi, getAuthToken, setAuthToken, clearAuthToken, QUOTA_EVENT } from '../services/cmpConnectApi';
 import { allowanceMeta, normalizeAllowance } from '../utils/freeAllowance';
 import { can as checkPermission, hasAny as checkHasAny } from '../utils/permissions';
+import { RT_RESYNC, startRealtime, stopRealtime, useRealtime } from '../services/realtime';
 
 const AppContext = createContext();
 
@@ -313,7 +314,20 @@ export function AppProvider({ children }) {
   const subscription = liveSubscription ?? null;
   const allowancePlan = liveAllowanceMeta.plan;
   // Asal credits (wallet) — subscription ya free-allowance se; plan na ho to null
-  const walletBalance = subscription?.wallet?.balance ?? liveAllowanceMeta.wallet?.balance ?? null;
+  // Real-time: wallet:changed ka taaza balance (subscription dobara aaye to wahi maano)
+  const [rtBalance, setRtBalance] = useState(null);
+  useEffect(() => { setRtBalance(null); }, [liveSubscription, liveAllowanceMeta]);
+  const walletBalance = rtBalance ?? subscription?.wallet?.balance ?? liveAllowanceMeta.wallet?.balance ?? null;
+
+  // ── Real-time socket (/cmp-connect) — login par chalu, logout par band ──
+  const realtimeOn = isAuthenticated && Boolean(account?.id);
+  useEffect(() => {
+    if (!realtimeOn) { stopRealtime(); return undefined; }
+    startRealtime();
+    return () => stopRealtime();
+  }, [realtimeOn, account?.id]);
+  useRealtime('wallet:changed', (p) => { if (p?.balance != null) setRtBalance(Number(p.balance)); });
+  useRealtime(['billing:subscription', RT_RESYNC], () => { if (realtimeOn) refreshSubscription(); });
   const subscriptionLoading = canLoadAllowance && liveSubscription === undefined;
   // Do jagah se: /billing/subscription aur /free-allowance ka plan. Subscription endpoint
   // UNPAID nahi lautata, free-allowance lautata hai — is liye dono dekho.

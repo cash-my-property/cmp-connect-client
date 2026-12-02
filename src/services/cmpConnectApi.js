@@ -10,7 +10,7 @@
  * 7. POST  /api/cmpConnect/upload/:token/submit
  */
 
-function getBaseUrl() {
+export function getBaseUrl() {
   const envUrl =
     (typeof import.meta !== 'undefined' && import.meta.env?.NEXT_PUBLIC_API_URL) ||
     (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||

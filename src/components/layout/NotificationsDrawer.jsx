@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
+import { useRealtime } from '../../services/realtime';
 import { Bell, X, ArrowRight } from 'lucide-react';
 
 // Server ka data.url website path bhi ho sakta hai → sirf CRM routes pe navigate
-const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/messages', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
+const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/messages', '/billing', '/pricing', '/developer', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
 const isCrmPath = (url) =>
   typeof url === 'string' && CRM_PREFIXES.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
 const TYPE_LINKS = [
@@ -16,7 +17,10 @@ const TYPE_LINKS = [
   ['TRANSACTION', '/transactions'],
   ['TEAM', '/team/members'],
   ['MEMBER', '/team/members'],
-  ['CREDIT', '/wallet']
+  ['CREDIT', '/wallet'],
+  ['BILLING', '/billing'],
+  ['CONTRACT', '/wallet/contract'],
+  ['PROJECT', '/developer/projects']
 ];
 const linkFor = (n) => {
   if (isCrmPath(n?.data?.url)) return n.data.url;
@@ -60,6 +64,13 @@ export default function NotificationsDrawer() {
       });
     return () => { cancelled = true; };
   }, [authToken, isNotificationsOpen]);
+
+  // Real-time: drawer khula ho to nayi notification upar aa jaye
+  useRealtime('notification:new', (p) => {
+    if (!isNotificationsOpen || !p?.notification?.id) return;
+    setLiveItems((prev) => [p.notification, ...prev.filter((x) => x.id !== p.notification.id)].slice(0, 10));
+    if (p.unread != null) setLiveUnread(Number(p.unread) || 0);
+  });
 
   if (!isNotificationsOpen) return null;
 
