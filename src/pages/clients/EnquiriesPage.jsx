@@ -1,4 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import usePersistentState from '../../hooks/usePersistentState';
+import { toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -19,8 +21,7 @@ import {
   Check,
   Clock,
   Copy,
-  MoreVertical
-} from 'lucide-react';
+  MoreVertical, RefreshCw } from 'lucide-react';
 
 const PAGE_LIMIT = 50;
 const STAGE_LABELS = { NEW: 'New', CONTACTED: 'Contacted', QUALIFIED: 'Qualified', UNQUALIFIED: 'Unqualified' };
@@ -75,8 +76,24 @@ export default function EnquiriesPage() {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   // Kaun poochh raha hai: '' sab · DIRECT buyer/owner khud · AGENT doosri agency ka agent
-  const [source, setSource] = useState('');
+  const [source, setSource] = usePersistentState('enquiries.source', '');
   const [copiedId, setCopiedId] = useState(null);
+
+  // ── Bulk: kai enquiries chun kar agent assign / stage badlo (leads.manage) ──
+  // Backend mein bulk endpoint nahi — har lead par wahi PATCH, ek ek kar ke (thodi tadaad ke liye theek)
+  const canManage = can('leads.manage');
+  const [selected, setSelected] = useState(() => new Set());
+  const [members, setMembers] = useState([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  useEffect(() => {
+    if (!canManage) return undefined;
+    let alive = true;
+    cmpConnectApi.listMembers({ status: 'ACTIVE', limit: 100 }, authToken)
+      .then((res) => { if (alive) setMembers(Array.isArray(res?.data) ? res.data : []); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [canManage, authToken]);
+  const toggleOne = (id) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
 
   const debouncedSearch = useDebounce(search, 200);
@@ -131,6 +148,35 @@ export default function EnquiriesPage() {
 
   // Search backend pe ho chuka
   const filtered = liveRows;
+  // Page / filter badla → chuni hui rows saaf (dikhti hi nahi)
+  useEffect(() => { setSelected(new Set()); }, [page, debouncedSearch, source]);
+  const allOnPage = filtered.length > 0 && filtered.every((r) => selected.has(r.id));
+  const toggleAll = () => setSelected(allOnPage ? new Set() : new Set(filtered.map((r) => r.id)));
+
+  const runBulk = async (label, fn) => {
+    const ids = [...selected];
+    if (!ids.length) return;
+    setBulkBusy(true);
+    let ok = 0; let failed = 0; let lastErr = '';
+    for (let i = 0; i < ids.length; i += 4) {
+      const res = await Promise.allSettled(ids.slice(i, i + 4).map((id) => fn(id)));
+      res.forEach((r) => { if (r.status === 'fulfilled') ok++; else { failed++; lastErr = r.reason?.message || lastErr; } });
+    }
+    setBulkBusy(false);
+    setSelected(new Set());
+    if (ok) toast.success(`${label} ${ok} enquir${ok === 1 ? 'y' : 'ies'}.`);
+    if (failed) toast.error(`${failed} could not be updated. ${lastErr}`.trim());
+    loadLeads();
+  };
+  const bulkAssign = (agentId) => {
+    if (!agentId) return;
+    const m = members.find((x) => String(x.id || x._id) === String(agentId));
+    runBulk(`Assigned to ${m?.fullName || m?.name || 'the agent'}:`, (id) => cmpConnectApi.updateLead(id, { agentId }, authToken));
+  };
+  const bulkStage = (stage) => {
+    if (!stage) return;
+    runBulk(`Moved to ${STAGE_LABELS[stage] || stage}:`, (id) => cmpConnectApi.setLeadStage(id, stage, authToken));
+  };
 
   const handleCopyRef = useCallback((id, e) => {
     e.preventDefault();
@@ -314,11 +360,33 @@ export default function EnquiriesPage() {
       ) : (
       <>
 
+      {/* Bulk bar — kuch chuna ho tab */}
+      {canManage && selected.size > 0 && (
+        <div className="card bulk-bar" role="region" aria-label="Bulk actions">
+          <strong>{selected.size} selected</strong>
+          <select aria-label="Assign selected to" value="" disabled={bulkBusy} onChange={(e) => bulkAssign(e.target.value)}>
+            <option value="">Assign to…</option>
+            {members.map((m) => <option key={m.id || m._id} value={m.id || m._id}>{m.fullName || m.name || m.email}</option>)}
+          </select>
+          <select aria-label="Move selected to stage" value="" disabled={bulkBusy} onChange={(e) => bulkStage(e.target.value)}>
+            <option value="">Move to stage…</option>
+            {Object.entries(STAGE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          {bulkBusy && <span className="cmp-loading-inline"><RefreshCw size={14} className="spin" /> Updating…</span>}
+          <button type="button" className="btn btn-ghost btn-sm" style={{ marginInlineStart: 'auto' }} disabled={bulkBusy} onClick={() => setSelected(new Set())}>Clear</button>
+        </div>
+      )}
+
       {/* Data Table matching leads.html 1:1 */}
       <div className="card table-scroll">
         <table className="data">
           <thead>
             <tr>
+              {canManage && (
+                <th style={{ width: 36 }}>
+                  <input type="checkbox" aria-label="Select all enquiries on this page" checked={allOnPage} onChange={toggleAll} disabled={!filtered.length} />
+                </th>
+              )}
               <th>Lead details</th>
               <th>Lead type</th>
               <th>Reference</th>
@@ -332,7 +400,7 @@ export default function EnquiriesPage() {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', padding: '48px 20px' }}>
+                <td colSpan={canManage ? 7 : 6} style={{ textAlign: 'center', padding: '48px 20px' }}>
                   <p style={{ margin: 0, fontWeight: 600, fontSize: '14px' }} className="muted">
                     No client enquiries found
                   </p>
@@ -350,7 +418,12 @@ export default function EnquiriesPage() {
               </tr>
             ) : (
               filtered.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id} aria-selected={selected.has(item.id) || undefined}>
+                {canManage && (
+                  <td>
+                    <input type="checkbox" aria-label={`Select enquiry from ${item.name}`} checked={selected.has(item.id)} onChange={() => toggleOne(item.id)} />
+                  </td>
+                )}
                 {/* 1. Lead details */}
                 <td style={{ minWidth: '190px' }}>
                   {renderChannelIcon(item.channel)}

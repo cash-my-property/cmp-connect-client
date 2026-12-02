@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import usePersistentState from '../../hooks/usePersistentState';
 import { toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { useApp } from '../../context/AppContext';
@@ -37,7 +38,7 @@ export default function ContactsPage() {
   const contacts = liveContacts;
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 300);
-  const [selectedAgent, setSelectedAgent] = useState('All');
+  const [selectedAgent, setSelectedAgent] = usePersistentState('contacts.agent', 'All');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [notice, setNotice] = useState(null);
 

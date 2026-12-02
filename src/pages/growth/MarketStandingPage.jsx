@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import ComingSoonNote from '../../components/common/ComingSoonNote';
 import { NavLink } from 'react-router-dom';
 import {
   TrendingUp,
@@ -115,7 +116,7 @@ export default function MarketStandingPage() {
         <Info size={18} style={{ color: 'var(--cmp-brand)', flexShrink: 0 }} />
         <span style={{ color: 'var(--cmp-text-muted)' }}>
           Comparison basis: <strong>{data?.comparedWith || 'CMP Connect companies with live listings'}</strong>.
-          Metrics shown as <em>N/A</em> will activate once direct consumer tracking and DLD integration are linked.
+          Figures shown as <em>N/A</em> are coming soon: enquiry ranks per community, and Dubai Land Department market data.
         </span>
       </div>
 

@@ -953,3 +953,20 @@ kbd {
     display: none;
   }
 }
+
+/* Bulk action bar (lists: kuch chuna ho tab) */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-color: var(--cmp-brand);
+  background: var(--cmp-brand-subtle);
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+}
+.bulk-bar select { height: 34px; font-size: 13px; max-width: 220px; }
+table.data tr[aria-selected='true'] td { background: var(--cmp-brand-subtle); }

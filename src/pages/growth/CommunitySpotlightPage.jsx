@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ComingSoonNote from '../../components/common/ComingSoonNote';
 import { toast } from '../../components/common/Feedback';
 import { Coins, Star, Clock, X, Check } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -62,6 +63,9 @@ export default function CommunitySpotlightPage() {
           Win the top spot in a community’s search results for a month. The highest offer when the window closes wins; everyone else gets their credits back.
         </p>
       </div>
+      <ComingSoonNote title="Community Spotlight auctions are being built">
+        Open spotlight windows and your offers will appear here once auctions start. No credits are used until then.
+      </ComingSoonNote>
 
       {notice && (
         <div

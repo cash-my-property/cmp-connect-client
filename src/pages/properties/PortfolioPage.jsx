@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import usePersistentState from '../../hooks/usePersistentState';
 import { confirmDialog, toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink } from 'react-router-dom';
@@ -77,11 +78,11 @@ export default function PortfolioPage() {
   const refreshRate = rateOf(creditRates, 'refresh');
   const refreshCost = hasActivePlan ? Number(refreshRate?.credits) || 0 : 0;
 
-  const [activeFilter, setActiveFilter] = useState('All');
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
+  const [activeFilter, setActiveFilter] = usePersistentState('portfolio.filter', 'All');
+  const [viewMode, setViewMode] = usePersistentState('portfolio.view', 'grid'); // 'grid' | 'table' — yaad rehta hai
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState(null);
-  const [sortBy, setSortBy] = useState('newest');
+  const [sortBy, setSortBy] = usePersistentState('portfolio.sort', 'newest');
 
   // Live API state
   const [liveListings, setLiveListings] = useState([]);
@@ -109,7 +110,7 @@ export default function PortfolioPage() {
   const [pendingOpen, setPendingOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [showDraftsInAll, setShowDraftsInAll] = useState(true);
+  const [showDraftsInAll, setShowDraftsInAll] = usePersistentState('portfolio.drafts', true);
 
   // Advanced Filters State
   const [advancedFilters, setAdvancedFilters] = useState({

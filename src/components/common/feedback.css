@@ -117,3 +117,53 @@
 @media (prefers-reduced-motion: reduce) {
   .cmp-toast, .cmp-toast.leaving, .cmp-confirm, .cmp-confirm-backdrop { animation: none; }
 }
+
+/* ── Connection strip (ConnectionStatus) ── */
+.conn-strip {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1250;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cmp-text);
+  background: var(--cmp-surface);
+  border: 1px solid var(--cmp-warning);
+  box-shadow: 0 8px 24px rgba(4, 21, 14, 0.14);
+  animation: cmp-fade 0.2s ease-out;
+}
+.conn-strip > svg { flex: none; color: var(--cmp-warning); }
+.conn-strip.offline { border-color: var(--cmp-danger); }
+.conn-strip.offline > svg { color: var(--cmp-danger); }
+.conn-strip.ok { border-color: var(--cmp-success); }
+.conn-strip.ok > svg { color: var(--cmp-success); }
+@media (max-width: 640px) { .conn-strip { border-radius: 12px; top: 8px; } }
+
+/* ── Keyboard shortcuts dialog ── */
+.kbd-dialog { width: min(460px, 100%); }
+.kbd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.kbd-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--cmp-border); font-size: 13.5px; }
+.kbd-row:last-child { border-bottom: 0; }
+.kbd-keys { white-space: nowrap; font-size: 12px; }
+
+/* ── Skip link (keyboard: pehla Tab) ── */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 2000;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--cmp-brand);
+  color: var(--cmp-text-on-brand);
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip-link:focus { top: 10px; }

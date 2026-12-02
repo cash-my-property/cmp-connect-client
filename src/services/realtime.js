@@ -16,6 +16,13 @@ export const RT_RESYNC = 'cmp:realtime-resync';
 let socket = null;
 const listeners = new Map(); // event → Set(handler)
 
+// Connection ka haal (ConnectionStatus strip ke liye): idle · connecting · connected · reconnecting · stopped
+export const RT_STATUS = 'cmp:realtime-status';
+let status = 'idle';
+let everConnected = false;
+const setStatus = (next) => { if (status === next) return; status = next; fire(RT_STATUS, { status, everConnected }); };
+export const getRealtimeStatus = () => ({ status, everConnected });
+
 const fire = (event, payload) => {
   const set = listeners.get(event);
   if (!set) return;
@@ -38,11 +45,16 @@ export function startRealtime() {
     reconnectionDelay: 2000,
     reconnectionDelayMax: 30000
   });
+  setStatus('connecting');
+  socket.on('connect', () => { everConnected = true; setStatus('connected'); });
+  // Server ne khud band kiya (session khatam) → socket.io dobara nahi judta; baqi sab mein khud koshish karta hai
+  socket.on('disconnect', (reason) => { setStatus(reason === 'io client disconnect' || reason === 'io server disconnect' ? 'stopped' : 'reconnecting'); });
   RT_EVENTS.forEach((ev) => socket.on(ev, (payload) => fire(ev, payload)));
   socket.on('ready', (info) => fire('ready', info));
   socket.on('connect_error', (err) => {
     // Session khatam → baar baar koshish bekaar; REST ka 401 user ko login par le jayega
-    if (/log in|session/i.test(err?.message || '')) socket?.disconnect();
+    if (/log in|session/i.test(err?.message || '')) { socket?.disconnect(); setStatus('stopped'); return; }
+    if (everConnected) setStatus('reconnecting');
   });
   socket.io.on('reconnect', () => fire(RT_RESYNC, null));
   return socket;
@@ -54,6 +66,8 @@ export function stopRealtime() {
   socket.io.removeAllListeners();
   socket.disconnect();
   socket = null;
+  everConnected = false;
+  setStatus('idle');
 }
 
 export const isRealtimeConnected = () => Boolean(socket?.connected);

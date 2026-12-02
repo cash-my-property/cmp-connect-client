@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import usePersistentState from '../../hooks/usePersistentState';
 import { Skel, SkeletonList } from '../../components/common/Skeleton';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Loader2, Mail, MessageSquare, Phone, RefreshCw, RotateCcw, Search, Send } from 'lucide-react';
@@ -49,7 +50,7 @@ export default function MessagesPage() {
   const canAssign = can('leads.manage');
 
   // ── Inbox ──
-  const [filter, setFilter] = useState('OPEN');
+  const [filter, setFilter] = usePersistentState('messages.filter', 'OPEN');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [list, setList] = useState({ loading: true, error: '', rows: [], counts: null });

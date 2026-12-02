@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import usePersistentState from '../../hooks/usePersistentState';
 import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonCards } from '../../components/common/Skeleton';
 import { NavLink, useNavigate } from 'react-router-dom';
@@ -85,9 +86,9 @@ export default function EntriesPage() {
     SOLD_FAIL: 0
   });
 
-  const [activeFilter, setActiveFilter] = useState('all');
+  const [activeFilter, setActiveFilter] = usePersistentState('rto.entries.filter', 'all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
+  const [viewMode, setViewMode] = usePersistentState('rto.entries.view', 'grid'); // 'grid' | 'table' — yaad rehta hai
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState(null);

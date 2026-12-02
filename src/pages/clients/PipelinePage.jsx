@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import usePersistentState from '../../hooks/usePersistentState';
 import { SkeletonCards } from '../../components/common/Skeleton';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -55,8 +56,8 @@ export default function PipelinePage() {
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
   const debouncedSearch = useDebounce(searchQuery, 200);
 
-  const [selectedAgent, setSelectedAgent] = useState('All agents');
-  const [selectedAgentId, setSelectedAgentId] = useState('');
+  const [selectedAgent, setSelectedAgent] = usePersistentState('pipeline.agent', 'All agents');
+  const [selectedAgentId, setSelectedAgentId] = usePersistentState('pipeline.agentId', '');
   const [isAgentMenuOpen, setIsAgentMenuOpen] = useState(false);
 
   // Live mode: backend se leads + stage counts

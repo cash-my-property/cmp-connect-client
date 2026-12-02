@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import ComingSoonNote from '../../components/common/ComingSoonNote';
 import { toast } from '../../components/common/Feedback';
 import { NavLink } from 'react-router-dom';
 import { Zap, Calculator, Plus, ChevronDown, Copy, Check, Star } from 'lucide-react';
@@ -78,6 +79,9 @@ export default function SmartBoostPage() {
           <p className="muted" style={{ margin: '4px 0 0', fontSize: '14px' }}>
             AI algorithmic recommendations to maximize lead clicks on your available credit balance.
           </p>
+          <ComingSoonNote title="Smart Boost is being built" style={{ margin: '12px 0 0', maxWidth: 720 }}>
+            Suggestions on which listings to boost, and boosting them with credits, will appear here once it is ready. Nothing is charged until then.
+          </ComingSoonNote>
         </div>
         <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
           <NavLink to="/wallet" className="btn btn-outline btn-sm">

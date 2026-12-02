@@ -73,7 +73,7 @@ export default function AppShell({ children }) {
         <CreditShortfallBanner />
         <BrnComplianceBanner />
         <HubBar />
-        <main className="portal-main">
+        <main className="portal-main" id="main-content" tabIndex={-1}>
           {children}
         </main>
       </div>

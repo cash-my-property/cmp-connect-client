@@ -665,3 +665,11 @@ body,
               color 0.45s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+
+/* Keyboard focus: sliders aur checkboxes par bhi ring (mouse click par nahi) */
+input[type="range"]:focus-visible { outline: 2px solid var(--cmp-focus-ring); outline-offset: 4px; }
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--cmp-focus-ring); outline-offset: 2px; }
+.btn:focus-visible, .icon-button:focus-visible, .chip:focus-visible, .rail-link:focus-visible, .hub-tabs a:focus-visible {
+  outline: 2px solid var(--cmp-focus-ring);
+  outline-offset: 2px;
+}

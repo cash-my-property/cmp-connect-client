@@ -127,11 +127,15 @@ export default function HubBar() {
         setIsUserMenuOpen(false);
       }
     };
+    // Keyboard: Esc se menu band
+    const handleEsc = (e) => { if (e.key === 'Escape') setIsUserMenuOpen(false); };
     if (isUserMenuOpen) {
       document.addEventListener('mousedown', handleOutsideClick);
+      document.addEventListener('keydown', handleEsc);
     }
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEsc);
     };
   }, [isUserMenuOpen]);
 

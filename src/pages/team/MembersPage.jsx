@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import usePersistentState from '../../hooks/usePersistentState';
 import { toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink, useLocation } from 'react-router-dom';
@@ -87,8 +88,8 @@ export default function MembersPage() {
   // Filters state
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [roleFilter, setRoleFilter] = usePersistentState('members.role', '');
+  const [statusFilter, setStatusFilter] = usePersistentState('members.status', 'all');
 
   // Available roles for filter and invite
   const [availableRoles, setAvailableRoles] = useState([]);
