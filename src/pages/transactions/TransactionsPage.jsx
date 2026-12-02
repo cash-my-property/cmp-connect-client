@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, memo } from 'react';
+import { SkeletonTable } from '../../components/common/Skeleton';
 import {
   Avatar,
   Chip,
@@ -618,10 +619,7 @@ export default function TransactionsPage() {
 
       {/* Loading & Error States */}
       {loading ? (
-        <div style={{ display: 'grid', placeItems: 'center', padding: '60px 20px', gap: '12px' }}>
-          <Loader2 size={32} className="animate-spin" style={{ color: 'var(--cmp-brand)' }} />
-          <span style={{ fontSize: '14px', color: 'var(--cmp-text-muted)' }}>Loading closed deals...</span>
-        </div>
+        <div className="card" style={{ padding: '8px 12px' }}><SkeletonTable rows={7} cols={6} label="Loading deals" /></div>
       ) : error ? (
         <div
           style={{

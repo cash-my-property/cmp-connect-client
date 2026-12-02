@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { SkeletonCards } from '../../components/common/Skeleton';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useDebounce } from '../../hooks';
@@ -368,7 +369,7 @@ export default function PipelinePage() {
         </p>
       )}
       {loading && liveLeads.length === 0 && !loadError && (
-        <p className="muted" style={{ fontSize: '14px', margin: '0 0 12px' }}>Loading…</p>
+        <SkeletonCards count={8} image={false} label="Loading pipeline" style={{ marginBottom: 12 }} />
       )}
       {loadError ? (
         <div className="card" style={{ padding: '24px', textAlign: 'center' }}>

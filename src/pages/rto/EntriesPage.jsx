@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { SkeletonCards } from '../../components/common/Skeleton';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
@@ -446,10 +447,7 @@ export default function EntriesPage() {
       )}
 
       {isLoading ? (
-        <div style={{ padding: '64px 0', textAlign: 'center' }}>
-          <RefreshCw size={26} className="spin faint" style={{ margin: '0 auto 10px' }} />
-          <p className="muted" style={{ fontSize: '14px' }}>Loading Real Time Offer entries…</p>
-        </div>
+        <SkeletonCards count={6} label="Loading Real Time Offer entries" />
       ) : error ? (
         <div className="card" style={{ padding: '24px', background: 'var(--cmp-danger-subtle)', borderColor: 'var(--cmp-danger-border)' }}>
           <p style={{ margin: 0, fontWeight: 700, color: 'var(--cmp-danger)' }}>Error loading entries</p>

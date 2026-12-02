@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { SkeletonList } from '../../components/common/Skeleton';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Pencil, ShieldCheck, Upload, Star, Trash2, FileText, AlertTriangle, ArrowLeft, Image as ImageIcon,
@@ -311,7 +312,7 @@ function UnitsTab({ project }) {
         <section className="card" style={{ padding: 0 }}>
           <div className="section-head"><h2>Recent unit moves</h2></div>
           {moves == null ? (
-            <p className="muted" style={{ padding: '0 20px 18px', margin: 0, fontSize: 13.5 }}>Loading…</p>
+            <SkeletonList rows={3} dense label="Loading unit moves" style={{ padding: '0 20px 18px' }} />
           ) : moves.length === 0 ? (
             <p className="muted" style={{ padding: '0 20px 18px', margin: 0, fontSize: 13.5 }}>No units reserved or sold yet.</p>
           ) : (

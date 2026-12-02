@@ -1,4 +1,5 @@
 import React from 'react';
+import { SkeletonTable } from '../../components/common/Skeleton';
 import { Plug, Loader2, X } from 'lucide-react';
 import { Badge } from '../../components/ui';
 import { PROJECT_STATUS, useProjectOptions } from '../../context/DeveloperContext';
@@ -80,9 +81,8 @@ export function InfoNote({ children, tone = 'brand' }) {
 export function LoadState({ loading, error, onRetry, children }) {
   if (loading) {
     return (
-      <section className="card" style={{ padding: '36px 24px', textAlign: 'center' }}>
-        <Loader2 size={22} className="spin" style={{ color: 'var(--cmp-brand)', margin: '0 auto 8px', display: 'block' }} />
-        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Loading…</p>
+      <section className="card" style={{ padding: '8px 12px' }}>
+        <SkeletonTable rows={6} cols={5} label="Loading" />
       </section>
     );
   }

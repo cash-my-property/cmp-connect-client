@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { SkeletonLines } from '../../components/common/Skeleton';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -154,9 +155,7 @@ export default function AcceptInvitePage() {
 
         {/* Loading State */}
         {isLoading && (
-          <div style={{ textAlign: 'center', padding: '36px 0' }}>
-            <p className="muted">Loading invitation details...</p>
-          </div>
+          <SkeletonLines lines={4} label="Loading invitation" style={{ padding: '24px 0' }} />
         )}
 
         {/* Expired / Invalid Token Error Screen */}

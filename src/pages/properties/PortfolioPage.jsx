@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { rateOf, fmtDate } from '../../utils/billing';
@@ -1128,12 +1129,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
 
       {/* Content Display: Grid vs Table */}
       {isLoading && displayListings.length === 0 ? (
-        <div className="card" style={{ padding: '64px 24px', textAlign: 'center' }}>
-          <Loader2 size={32} className="spin" style={{ color: 'var(--cmp-brand)', margin: '0 auto 12px' }} />
-          <p className="muted" style={{ margin: 0, fontSize: '14px' }}>
-            Fetching properties from CMP Connect...
-          </p>
-        </div>
+        <div className="card" style={{ padding: '8px 12px' }}><SkeletonTable rows={8} cols={6} label="Loading properties" /></div>
       ) : displayListings.length === 0 ? (
         <div className="card" style={{ padding: '48px 24px', textAlign: 'center' }}>
           <p style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>

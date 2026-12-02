@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { SkeletonChart } from '../../components/common/Skeleton';
 import { NavLink } from 'react-router-dom';
 import { Info, RefreshCw, AlertCircle } from 'lucide-react';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
@@ -243,7 +244,7 @@ export default function LeadInsightsPage() {
           {isAvailable && days.length ? (
             <DailyBars days={days} keys={chartKeys} />
           ) : (
-            <EmptyChart text={loading ? 'Loading…' : 'Daily enquiries by WhatsApp, calls and email appear here.'} />
+            loading ? <SkeletonChart label="Loading enquiries chart" /> : <EmptyChart text="Daily enquiries by WhatsApp, calls and email appear here." />
           )}
         </section>
       </div>
@@ -274,7 +275,7 @@ export default function LeadInsightsPage() {
           {isAvailable && days.length ? (
             <DailyBars days={days} keys={CHANNELS.filter((c) => c.key === 'call')} height={180} />
           ) : (
-            <EmptyChart text={loading ? 'Loading…' : 'Call taps on your listings appear here.'} />
+            loading ? <SkeletonChart label="Loading calls chart" /> : <EmptyChart text="Call taps on your listings appear here." />
           )}
         </section>
       </div>

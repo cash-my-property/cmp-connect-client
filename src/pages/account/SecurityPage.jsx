@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { SkeletonList } from '../../components/common/Skeleton';
 import {
   ShieldCheck,
   Smartphone,
@@ -609,10 +610,7 @@ export default function SecurityPage() {
         )}
 
         {isLoadingSessions ? (
-          <div className="card" style={{ padding: '32px', textAlign: 'center', color: 'var(--cmp-text-muted)' }}>
-            <Loader2 size={24} className="spin" style={{ margin: '0 auto 8px', color: 'var(--cmp-brand)' }} />
-            <p style={{ margin: 0, fontSize: '13.5px' }}>Loading active sessions...</p>
-          </div>
+          <div className="card" style={{ padding: '18px 20px' }}><SkeletonList rows={3} action label="Loading active sessions" /></div>
         ) : sessions.length === 0 ? (
           <div className="card" style={{ padding: '24px', textAlign: 'center', color: 'var(--cmp-text-muted)' }}>
             <p style={{ margin: 0, fontSize: '14px' }}>No other active sessions detected.</p>

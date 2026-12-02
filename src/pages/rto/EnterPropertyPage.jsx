@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { SkeletonDetail } from '../../components/common/Skeleton';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -879,10 +880,7 @@ export default function EnterPropertyPage() {
 
   if (isLoadingInitial) {
     return (
-      <div style={{ padding: '64px 0', textAlign: 'center' }}>
-        <Loader2 size={28} className="spin faint" style={{ margin: '0 auto 12px' }} />
-        <p className="muted" style={{ fontSize: '14px' }}>Loading Real Time Offer property draft…</p>
-      </div>
+      <SkeletonDetail sections={3} fields={4} label="Loading property draft" />
     );
   }
 

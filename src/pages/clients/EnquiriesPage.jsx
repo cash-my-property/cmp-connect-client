@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { SkeletonTable } from '../../components/common/Skeleton';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -301,7 +302,7 @@ export default function EnquiriesPage() {
 
       {/* Loading / error */}
       {loading && liveRows.length === 0 && !loadError && (
-        <p className="muted" style={{ fontSize: '14px', margin: '0 0 12px' }}>Loading…</p>
+        <div className="card" style={{ padding: '8px 12px', marginBottom: 12 }}><SkeletonTable rows={7} cols={6} label="Loading enquiries" /></div>
       )}
       {loadError ? (
         <div className="card" style={{ padding: '24px', textAlign: 'center' }}>

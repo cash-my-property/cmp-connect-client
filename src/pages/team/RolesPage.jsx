@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { SkeletonTable } from '../../components/common/Skeleton';
 import {
   Check,
   X,
@@ -239,10 +240,7 @@ export default function RolesPage() {
 
       {/* Permission Matrix Table */}
       {isLoading ? (
-        <div className="card" style={{ padding: '40px', textAlign: 'center', color: 'var(--cmp-text-muted)' }}>
-          <Loader2 size={24} className="spin" style={{ color: 'var(--cmp-brand)', margin: '0 auto 8px' }} />
-          <span>Loading roles and permissions matrix...</span>
-        </div>
+        <div className="card" style={{ padding: '8px 12px' }}><SkeletonTable rows={10} cols={6} label="Loading roles and permissions" /></div>
       ) : (
         <div className="card table-scroll" style={{ overflowX: 'auto' }}>
           <table className="data" style={{ width: '100%', borderCollapse: 'collapse', minWidth: '880px' }}>

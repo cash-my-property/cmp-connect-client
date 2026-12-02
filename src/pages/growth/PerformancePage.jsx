@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { Skel, SkeletonChart, SkeletonStats, SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink, Navigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
@@ -127,7 +128,11 @@ function PerformanceContent() {
   // Live API States
   const [performanceData, setPerformanceData] = useState(null);
   const [overviewData, setOverviewData] = useState(null);
+  // Pehli dafa overview aane tak skeleton (baad ke filter badlav par purana data dikhta rahe)
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
   const [isLoadingPerformance, setIsLoadingPerformance] = useState(false);
+  // Pehli dafa performance aane tak health + KPI tiles ki jagah skeleton ("No active listings" ghalat lagta hai)
+  const [perfLoaded, setPerfLoaded] = useState(false);
 
   // Fetch Section 1: Performance figures from GET /api/cmpConnect/insights/performance
   const fetchPerformance = useCallback(async () => {
@@ -147,6 +152,7 @@ function PerformanceContent() {
     } catch (err) {
       console.warn('[PerformancePage] Failed to fetch insights performance:', err);
     } finally {
+      setPerfLoaded(true);
       setIsLoadingPerformance(false);
     }
   }, [authToken, agentFilter, propertyTypeFilter, offeringFilter, locationFilter, periodFilter]);
@@ -161,6 +167,8 @@ function PerformanceContent() {
       }
     } catch (err) {
       console.warn('[PerformancePage] Failed to fetch insights overview:', err);
+    } finally {
+      setOverviewLoaded(true);
     }
   }, [authToken, dateRangeChip]);
 
@@ -347,7 +355,8 @@ function PerformanceContent() {
       )}
 
       {/* Portfolio Health Hero matching insights.html */}
-      <section className="health-hero">
+      {!perfLoaded && <Skel height={216} style={{ borderRadius: 16, marginBottom: 24 }} />}
+      <section className="health-hero" style={!perfLoaded ? { display: 'none' } : undefined}>
         <span
           role="img"
           aria-label={`${healthData.score}%`}
@@ -512,13 +521,19 @@ function PerformanceContent() {
       {/* Primary KPI & Interactive Chart Section */}
       <section className="card" style={{ padding: '20px', marginBottom: '24px' }}>
         {/* Figure Tabs Grid */}
+        {!perfLoaded && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }} role="status" aria-busy="true">
+            {Array.from({ length: 7 }, (_, i) => <Skel key={i} height={80} style={{ borderRadius: 12 }} />)}
+          </div>
+        )}
         <div
           role="tablist"
           aria-label="Performance figures"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-            gap: '10px'
+            gap: '10px',
+            ...(!perfLoaded && { display: 'none' })
           }}
         >
           {activeKpis.map((tab) => {
@@ -738,7 +753,8 @@ function PerformanceContent() {
       </div>
 
       {/* Stat Grid */}
-      <div className="stat-grid" style={{ marginBottom: '20px' }}>
+      {!overviewLoaded && <SkeletonStats count={4} label="Loading performance" style={{ marginBottom: '20px' }} />}
+      <div className="stat-grid" style={{ marginBottom: '20px', ...(!overviewLoaded && { display: 'none' }) }}>
         <div className="card" style={{ padding: '18px' }}>
           <p className="faint" style={{ margin: 0, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Listing views
@@ -797,7 +813,7 @@ function PerformanceContent() {
           <p className="faint" style={{ margin: '4px 0 12px', fontSize: '12px' }}>
             Every time a listing page was opened
           </p>
-          {(!overviewData?.daily || !overviewData.daily.some((d) => d.views != null && d.views > 0)) ? (
+          {!overviewLoaded ? <SkeletonChart height={190} label="Loading views chart" /> : (!overviewData?.daily || !overviewData.daily.some((d) => d.views != null && d.views > 0)) ? (
             <div
               style={{
                 height: '210px',
@@ -830,7 +846,7 @@ function PerformanceContent() {
           <p className="faint" style={{ margin: '4px 0 12px', fontSize: '12px' }}>
             Calls, WhatsApp, email, chat and viewing requests
           </p>
-          {(!overviewData?.daily || !overviewData.daily.some((d) => d.leads != null && d.leads > 0)) ? (
+          {!overviewLoaded ? <SkeletonChart height={190} label="Loading enquiries chart" /> : (!overviewData?.daily || !overviewData.daily.some((d) => d.leads != null && d.leads > 0)) ? (
             <div
               style={{
                 height: '210px',
@@ -974,7 +990,7 @@ function PerformanceContent() {
         <p className="faint" style={{ margin: '4px 0 12px', fontSize: '12px' }}>
           Your listings grouped by community, always the last 30 days
         </p>
-        {(!overviewData?.locations || overviewData.locations.length === 0) ? (
+        {!overviewLoaded ? <SkeletonTable rows={4} cols={4} label="Loading locations" /> : (!overviewData?.locations || overviewData.locations.length === 0) ? (
           <div
             style={{
               padding: '40px 20px',

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { SkeletonDetail } from '../../components/common/Skeleton';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
@@ -325,10 +326,7 @@ export default function RtoDetailPage() {
 
   if (isLoading) {
     return (
-      <div style={{ padding: '48px 0', textAlign: 'center' }}>
-        <RefreshCw size={28} className="spin faint" style={{ margin: '0 auto 12px' }} />
-        <p className="muted" style={{ fontSize: '14px' }}>Loading Real Time Offer property details…</p>
-      </div>
+      <SkeletonDetail sections={2} fields={4} media label="Loading property" />
     );
   }
 

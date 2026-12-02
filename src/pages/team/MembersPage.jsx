@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Plus,
@@ -897,11 +898,7 @@ export default function MembersPage() {
           </thead>
           <tbody>
             {isLoading ? (
-              <tr>
-                <td colSpan={6} style={{ textAlign: 'center', padding: '40px', color: 'var(--cmp-text-muted)' }}>
-                  Loading team members...
-                </td>
-              </tr>
+              <SkeletonTable bare rows={6} cols={6} />
             ) : members.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: 'var(--cmp-text-muted)' }}>

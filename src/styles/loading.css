@@ -1,0 +1,70 @@
+/* Loading — spinners aur skeletons (poori app)
+   .spin / .animate-spin  → Loader2 / RefreshCw icons ghoomte hain (pehle class thi, animation nahi)
+   .skel*                 → shimmer wale placeholder (components/common/Skeleton.jsx) */
+
+@keyframes cmp-rotate { to { transform: rotate(360deg); } }
+@keyframes cmp-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@keyframes cmp-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.spin,
+.animate-spin {
+  animation: cmp-rotate 0.8s linear infinite;
+  transform-origin: center;
+}
+
+:root {
+  --cmp-skel-base: color-mix(in srgb, var(--cmp-text) 7%, var(--cmp-surface));
+  --cmp-skel-shine: color-mix(in srgb, var(--cmp-text) 2%, var(--cmp-surface));
+}
+
+.skel {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--cmp-skel-base) 0%, var(--cmp-skel-base) 35%, var(--cmp-skel-shine) 50%, var(--cmp-skel-base) 65%, var(--cmp-skel-base) 100%);
+  background-size: 250% 100%;
+  animation: cmp-shimmer 1.4s ease-in-out infinite;
+}
+/* Purani class names jo pehle se lagi hain (CSS nahi thi) */
+.skeleton {
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--cmp-skel-base) 0%, var(--cmp-skel-base) 35%, var(--cmp-skel-shine) 50%, var(--cmp-skel-base) 65%, var(--cmp-skel-base) 100%);
+  background-size: 250% 100%;
+  animation: cmp-shimmer 1.4s ease-in-out infinite;
+  min-height: 120px;
+}
+
+.skel-line { height: 12px; }
+.skel-line.sm { height: 10px; }
+.skel-line.lg { height: 16px; }
+.skel-title { height: 20px; width: 45%; border-radius: 6px; }
+.skel-circle { border-radius: 50%; flex: none; }
+.skel-btn { height: 32px; width: 96px; border-radius: 8px; }
+.skel-chip { height: 24px; width: 72px; border-radius: 999px; }
+
+.skel-wrap { display: grid; gap: 10px; animation: cmp-fade-in 0.25s ease-out; }
+.skel-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.skel-row > .skel-grow { flex: 1; min-width: 0; display: grid; gap: 8px; }
+
+/* Table */
+.skel-table { width: 100%; border-collapse: collapse; }
+.skel-table td, .skel-table th { padding: 14px 12px; border-bottom: 1px solid var(--cmp-border); }
+.skel-table th .skel { height: 10px; width: 60%; }
+
+/* Cards grid */
+.skel-cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.skel-card { padding: 16px; display: grid; gap: 10px; }
+
+/* Stat tiles */
+.skel-stats { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+
+/* Center spinner (chhoti jagah) */
+.cmp-loading-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--cmp-text-muted); font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .skel, .skeleton { animation: none; }
+  .spin, .animate-spin { animation-duration: 2s; }
+  .skel-wrap { animation: none; }
+}

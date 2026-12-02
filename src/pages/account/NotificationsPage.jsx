@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { SkeletonList } from '../../components/common/Skeleton';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw, CheckCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -366,7 +367,7 @@ export default function NotificationsPage() {
           </p>
 
           {prefsLoading ? (
-            <div className="muted" style={{ fontSize: '14px', padding: '12px 0' }}>Loading preferences…</div>
+            <SkeletonList rows={7} avatar={false} action dense label="Loading preferences" style={{ padding: '8px 0' }} />
           ) : (
             <div style={{ display: 'grid', gap: '16px' }}>
               <div className="row" style={{ justifyContent: 'flex-end', gap: '18px', margin: 0 }}>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { SkeletonTable } from '../../components/common/Skeleton';
 import { Search, X, FileText, Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
@@ -88,9 +89,7 @@ export default function ContractPage() {
           </thead>
           <tbody>
             {state.loading ? (
-              <tr>
-                <td colSpan={4} style={{ textAlign: 'center', padding: '36px', color: 'var(--cmp-text-muted)' }}>Loading contracts…</td>
-              </tr>
+              <SkeletonTable bare rows={3} cols={4} />
             ) : filteredContracts.length === 0 ? (
               <tr>
                 <td colSpan={4} style={{ textAlign: 'center', padding: '36px', color: 'var(--cmp-text-muted)' }}>

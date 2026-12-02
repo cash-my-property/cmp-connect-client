@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Skel, SkeletonList } from '../../components/common/Skeleton';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Loader2, Mail, MessageSquare, Phone, RefreshCw, RotateCcw, Search, Send } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -283,7 +284,7 @@ export default function MessagesPage() {
           </div>
 
           {list.loading && !list.rows.length ? (
-            <div className="msg-empty" aria-busy="true"><Loader2 size={20} className="msg-spin faint" /></div>
+            <SkeletonList rows={6} label="Loading conversations" style={{ padding: '14px' }} />
           ) : list.error ? (
             <div style={{ padding: '28px 16px', textAlign: 'center' }}>
               <p className="muted" style={{ margin: 0, fontSize: '13.5px' }}>{list.error}</p>
@@ -344,7 +345,15 @@ export default function MessagesPage() {
               </div>
             </div>
           ) : thread.loading ? (
-            <div className="msg-empty" aria-busy="true"><Loader2 size={22} className="msg-spin faint" /></div>
+            <div style={{ padding: 18, display: 'grid', gap: 18 }}>
+              <SkeletonList rows={1} action label="Loading conversation" />
+              <div style={{ display: 'grid', gap: 12 }} aria-hidden="true">
+                <Skel height={44} width="55%" style={{ borderRadius: 14 }} />
+                <Skel height={44} width="45%" style={{ borderRadius: 14, justifySelf: 'end' }} />
+                <Skel height={60} width="60%" style={{ borderRadius: 14 }} />
+                <Skel height={44} width="40%" style={{ borderRadius: 14, justifySelf: 'end' }} />
+              </div>
+            </div>
           ) : thread.error ? (
             <div className="msg-empty">
               <div>

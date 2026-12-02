@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { SkeletonDetail } from '../../components/common/Skeleton';
 import { useNavigate, useParams, NavLink } from 'react-router-dom';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { CreditCostNote, listingWasLive } from '../../components/common/CreditCost';
@@ -808,10 +809,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
 
   if (isLoading && !listingData) {
     return (
-      <div className="card" style={{ padding: '64px 24px', textAlign: 'center' }}>
-        <Loader2 size={32} className="spin" style={{ color: 'var(--cmp-brand)', margin: '0 auto 12px' }} />
-        <p className="muted" style={{ margin: 0, fontSize: '14px' }}>Loading listing details...</p>
-      </div>
+      <SkeletonDetail sections={3} fields={4} media label="Loading listing" />
     );
   }
 

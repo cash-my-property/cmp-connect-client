@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { SkeletonList } from '../../components/common/Skeleton';
 import { Link } from 'react-router-dom';
 import { Download, Inbox, Loader2, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -200,10 +201,7 @@ export default function ActivityLogPage() {
       {/* Activity List Card */}
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         {isLoading && displayList.length === 0 ? (
-          <div style={{ padding: '48px 24px', textAlign: 'center' }} className="muted">
-            <Loader2 size={24} className="spin" style={{ color: 'var(--cmp-brand)', margin: '0 auto 8px' }} />
-            <p style={{ margin: 0, fontSize: '13.5px' }}>Loading audit log...</p>
-          </div>
+          <SkeletonList rows={8} label="Loading activity" style={{ padding: '20px' }} />
         ) : displayList.length === 0 ? (
           <div style={{ padding: '48px 24px', textAlign: 'center' }} className="muted">
             <Inbox size={32} style={{ margin: '0 auto 8px', color: 'var(--cmp-text-faint)' }} />

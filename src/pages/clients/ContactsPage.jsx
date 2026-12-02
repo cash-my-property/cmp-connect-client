@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { SkeletonTable } from '../../components/common/Skeleton';
 import { useApp } from '../../context/AppContext';
 import { useDebounce } from '../../hooks';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -269,7 +270,7 @@ export default function ContactsPage() {
           </button>
         </div>
       ) : loading && liveContacts.length === 0 ? (
-        <p className="muted" style={{ fontSize: '14px' }}>Loading…</p>
+        <div className="card" style={{ padding: '8px 12px' }}><SkeletonTable rows={7} cols={5} label="Loading contacts" /></div>
       ) : filteredContacts.length === 0 ? (
         <div className="card" style={{ display: 'grid', placeItems: 'center', textAlign: 'center', padding: '56px 16px', gap: '14px' }}>
           <svg width="150" height="150" viewBox="0 0 170 170" aria-hidden="true">
