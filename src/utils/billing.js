@@ -101,8 +101,10 @@ export async function goToCheckout(key) {
 }
 
 // Top-up pack kharido → Stripe (ek dafa ki payment). Wapas /billing/success?topup=success&session_id=…
+// CMP approval switch ON ho (202, approvalRequired) → redirect nahi, { approvalRequired, request } wapas
 export async function goToTopupCheckout(key) {
   const res = await cmpConnectApi.startTopupCheckout(key, { successPath: '/billing/success', cancelPath: '/wallet' }, { _silent: true });
+  if (res?.data?.approvalRequired) return { approvalRequired: true, request: res.data.request || null };
   const url = res?.data?.url;
   if (!url) throw new Error('Could not open the payment page. Please try again.');
   window.location.assign(url);
@@ -162,6 +164,9 @@ export function topupGrantInfo(e) {
   }
   return parts.join(' · ');
 }
+
+// Request ki qism (GET /billing/plan-changes rows) — NEW / TOPUP mein from null hota hai
+export const PLAN_CHANGE_DIRECTION = { NEW: 'New plan', UPGRADE: 'Upgrade', DOWNGRADE: 'Downgrade', TOPUP: 'Top-up' };
 
 // Plan change requests (POST /billing/plan-changes)
 export const PLAN_CHANGE_STATUS = {

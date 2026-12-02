@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Clock, CreditCard, Loader2 } from 'lucide-react';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
-import { billingErrorText, fmtDate, goToCheckout, periodLabel } from '../../utils/billing';
+import { billingErrorText, fmtAed, fmtDate, goToCheckout, goToTopupCheckout, periodLabel } from '../../utils/billing';
 import '../../pages/wallet/billing.css';
 
 // Plan change requests — GET /billing/plan-changes → { data, pending }
@@ -11,17 +11,18 @@ import '../../pages/wallet/billing.css';
 const RECENT_MS = 14 * 864e5;
 
 export function usePlanChanges({ enabled = true } = {}) {
-  const [state, setState] = useState({ loading: enabled, pending: null, latest: null, error: '' });
+  // latest = sab se nayi plan request (TOPUP ke ilawa) · latestTopup = sab se nayi top-up request
+  const [state, setState] = useState({ loading: enabled, pending: null, latest: null, latestTopup: null, error: '' });
   const load = useCallback(async () => {
-    if (!enabled) { setState({ loading: false, pending: null, latest: null, error: '' }); return; }
+    if (!enabled) { setState({ loading: false, pending: null, latest: null, latestTopup: null, error: '' }); return; }
     try {
       const res = await cmpConnectApi.listPlanChanges({ _silent: true });
       const rows = Array.isArray(res?.data) ? res.data : [];
-      const next = { loading: false, pending: res?.pending || null, latest: rows[0] || null, error: '' };
+      const next = { loading: false, pending: res?.pending || null, latest: rows.find((r) => r.direction !== 'TOPUP') || null, latestTopup: rows.find((r) => r.direction === 'TOPUP') || null, error: '' };
       setState(next);
       return next;
     } catch (err) {
-      setState({ loading: false, pending: null, latest: null, error: err?.message || '' });
+      setState({ loading: false, pending: null, latest: null, latestTopup: null, error: err?.message || '' });
       return null;
     }
   }, [enabled]);
@@ -168,6 +169,81 @@ export default function PlanChangeNotice({ pc, canManage, onChanged, style }) {
             ? <>{l.error || 'The card payment was declined.'} {canManage ? <>Update the card in <Link to="/billing">Billing</Link>, then request the change again.</> : 'Ask the account owner to update the card.'}</>
             : <>{l.decision?.note ? `Reason: ${l.decision.note}. ` : ''}{l.direction === 'NEW' ? 'Nothing was charged. You can request a package again.' : 'Your package has not changed.'}</>}
         </p>
+      </div>
+      <button type="button" className="bill-x" onClick={() => setHidden(l.id)} aria-label="Dismiss">×</button>
+    </div>
+  );
+}
+
+/**
+ * Top-up request (settings.topupNeedsApproval ON) — Wallet → Add credits.
+ * req = GET /billing/topups pendingRequest (PENDING / APPROVED) · latest = sab se nayi TOPUP row (reject / fail batane ko)
+ * onChanged = cancel / pay ke baad packs dobara parho
+ */
+export function TopupRequestNotice({ req, latest, canManage, onChanged, style }) {
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const [hidden, setHidden] = useState('');
+  const credits = (r) => `${Number(r?.topup?.credits || 0).toLocaleString('en-US')} credits`;
+
+  if (req) {
+    const approved = req.status === 'APPROVED';
+    const cancel = async () => {
+      if (!window.confirm(`Cancel the top-up request for ${credits(req)}?`)) return;
+      setErr(''); setBusy('cancel');
+      try { await cmpConnectApi.cancelPlanChange(req.id, { _silent: true }); await onChanged?.(); }
+      catch (e) { setErr(e?.message || 'Could not cancel the request.'); }
+      finally { setBusy(''); }
+    };
+    // Approve ke baad wahi pack dobara → 200 + url (link purana ho to naya)
+    const pay = async () => {
+      setErr(''); setBusy('pay');
+      try {
+        const res = await goToTopupCheckout(req.topup?.key);
+        if (res?.approvalRequired) { setBusy(''); await onChanged?.(); }
+      } catch (e) {
+        if (req.checkoutUrl) { window.location.assign(req.checkoutUrl); return; }
+        setErr(billingErrorText(e, 'Could not open the payment page.')); setBusy('');
+      }
+    };
+    return (
+      <div className={`bill-banner ${approved ? 'success' : 'info'}`} role="status" style={style} data-topup-request={req.status}>
+        {approved ? <CheckCircle2 size={18} /> : <Clock size={18} />}
+        <div>
+          <b>{approved ? `CMP approved your top-up of ${credits(req)}.` : `Your top-up of ${credits(req)} is waiting for CMP to approve it.`}</b>
+          <p>
+            {req.topup?.priceAed != null ? `${fmtAed(req.topup.priceAed)} incl. VAT. ` : ''}
+            {approved
+              ? (canManage ? 'Pay now and the credits are added as soon as the payment goes through.' : 'The account owner can pay to add the credits.')
+              : 'Once approved, the account owner gets a payment link by email and here. You can buy another pack after this one is finished.'}
+          </p>
+          {err && <p style={{ color: 'var(--cmp-danger)' }}>{err}</p>}
+        </div>
+        {canManage && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignSelf: 'center' }}>
+            {approved && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={pay} disabled={!!busy}>
+                {busy === 'pay' ? <Loader2 size={14} className="bill-spin" /> : <CreditCard size={14} />} Pay now
+              </button>
+            )}
+            <button type="button" className="btn btn-outline btn-sm" onClick={cancel} disabled={!!busy}>
+              {busy === 'cancel' && <Loader2 size={14} className="bill-spin" />} Cancel request
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const l = latest;
+  const recent = l && Date.now() - new Date(l.decision?.at || l.createdAt).getTime() < RECENT_MS;
+  if (!l || !recent || hidden === l.id || !['FAILED', 'REJECTED'].includes(l.status)) return null;
+  return (
+    <div className="bill-banner danger" role="alert" style={style} data-topup-request={l.status}>
+      <AlertTriangle size={18} />
+      <div>
+        <b>{l.status === 'REJECTED' ? `CMP did not approve the top-up of ${credits(l)}.` : `The top-up of ${credits(l)} could not be completed.`}</b>
+        <p>{l.status === 'REJECTED' ? (l.decision?.note ? `Reason: ${l.decision.note}. ` : '') : (l.error ? `${l.error} ` : '')}Nothing was charged. You can request a pack again.</p>
       </div>
       <button type="button" className="bill-x" onClick={() => setHidden(l.id)} aria-label="Dismiss">×</button>
     </div>

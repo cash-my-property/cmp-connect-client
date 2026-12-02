@@ -1,10 +1,10 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { billingErrorText, fmtAed, fmtDate, fmtDateTime, goToTopupCheckout, isManagedPlan, ledgerDetail, ledgerLink, ledgerTitle, LEDGER_TYPE, subEndsAt, periodLabel, topupGrantInfo } from '../../utils/billing';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import useWallet from './useWallet';
-import PlanChangeNotice, { usePlanChanges } from '../../components/common/PlanChange';
+import PlanChangeNotice, { TopupRequestNotice, usePlanChanges } from '../../components/common/PlanChange';
 import { ArrowUpDown, Loader2, Mail, Phone } from 'lucide-react';
 
 // Rate card / top-up packs — asal data GET /billing/rates + /billing/topups se; ye sirf tab jab API na chale
@@ -71,24 +71,40 @@ function WalletContent() {
   const [topupsStatus, setTopupsStatus] = useState('loading');
   const [buying, setBuying] = useState('');
   const [buyError, setBuyError] = useState('');
-  useEffect(() => {
-    let alive = true;
-    cmpConnectApi.getTopupPacks({ _silent: true })
-      .then((res) => {
-        if (!alive) return;
-        const list = Array.isArray(res?.data) ? res.data.filter((p) => p.isActive !== false) : [];
-        setTopups(list);
-        setTopupsStatus(list.length ? 'ok' : 'empty');
-      })
-      .catch(() => { if (alive) { setTopups(null); setTopupsStatus('error'); } });
-    return () => { alive = false; };
+  const [buyNotice, setBuyNotice] = useState('');
+  // Top-up CMP approval (switch ON) — GET /billing/topups pendingRequest: PENDING / APPROVED (checkoutUrl) ya null
+  const [topupReq, setTopupReq] = useState(null);
+  const loadTopups = useCallback(async () => {
+    try {
+      const res = await cmpConnectApi.getTopupPacks({ _silent: true });
+      const list = Array.isArray(res?.data) ? res.data.filter((p) => p.isActive !== false) : [];
+      setTopups(list);
+      setTopupsStatus(list.length ? 'ok' : 'empty');
+      setTopupReq(res?.pendingRequest || null);
+    } catch {
+      setTopups(null); setTopupsStatus('error');
+    }
   }, []);
+  useEffect(() => { loadTopups(); }, [loadTopups]);
   const buyTopup = async (pkg) => {
-    setBuyError('');
+    setBuyError(''); setBuyNotice('');
     setBuying(pkg.id);
-    try { await goToTopupCheckout(pkg.id); }
-    catch (err) { setBuying(''); setBuyError(billingErrorText(err, 'Could not open the payment page.')); }
+    try {
+      const res = await goToTopupCheckout(pkg.id);
+      // 202: CMP pehle approve karega — payment link email se (aur yahan) milega
+      if (res?.approvalRequired) {
+        setBuying('');
+        setTopupReq(res.request || null);
+        setBuyNotice('Top-up request sent to CMP. You will get the payment link by email once it is approved. Nothing is charged before that.');
+        loadTopups(); pc.reload();
+      }
+    } catch (err) {
+      setBuying('');
+      if (err?.status === 409) loadTopups();
+      setBuyError(billingErrorText(err, 'Could not open the payment page.'));
+    }
   };
+  const onTopupReqChanged = async () => { setBuyNotice(''); await Promise.all([loadTopups(), pc.reload()]); };
   // Is period mein kitne credits aaye / kharch hue (GET /billing/wallet)
   // Pichli 5 harkatein bhi — "Credit history" (poori list Wallet → Activity mein)
   const wallet = useWallet({ limit: 5 });
@@ -382,6 +398,8 @@ function WalletContent() {
           </p>
 
           {buyError && <p style={{ color: 'var(--cmp-danger)', fontSize: '13px', margin: '0 0 10px' }}>{buyError}</p>}
+          {buyNotice && !topupReq?.id && <p className="bill-banner success" role="status" style={{ margin: '0 0 12px', fontSize: '13px' }}>{buyNotice}</p>}
+          <TopupRequestNotice req={topupReq} latest={pc.latestTopup} canManage={canChangePackage} onChanged={onTopupReqChanged} style={{ margin: '0 0 12px' }} />
           {/* Asli packs nahi mile → neeche sirf misaal ke daam; Buy band */}
           {(topupsStatus === 'empty' || topupsStatus === 'error') && (
             <p className="bill-banner warning" role="status" style={{ margin: '0 0 12px', fontSize: '13px' }}>
@@ -416,8 +434,8 @@ function WalletContent() {
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => buyTopup(pkg)}
-                    disabled={!!buying || !pkg.live}
-                    title={pkg.live ? undefined : topupsStatus === 'loading' ? 'Loading credit packs…' : 'Credit packs are not on sale yet'}
+                    disabled={!!buying || !pkg.live || !!topupReq}
+                    title={topupReq ? 'A top-up request is already open' : pkg.live ? undefined : topupsStatus === 'loading' ? 'Loading credit packs…' : 'Credit packs are not on sale yet'}
                   >
                     {buying === pkg.id && <Loader2 size={14} className="bill-spin" />} Buy
                   </button>
