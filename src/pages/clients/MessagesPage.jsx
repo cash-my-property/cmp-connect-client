@@ -298,6 +298,11 @@ export default function MessagesPage() {
               <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
                 {query ? 'Nothing matches your search.' : filter === 'UNREAD' ? 'You are all caught up.' : filter === 'CLOSED' ? 'No closed chats.' : 'When a buyer messages you about a listing, the chat appears here.'}
               </p>
+              {query ? (
+                <button type="button" className="btn btn-outline btn-sm" style={{ marginTop: 10 }} onClick={() => setSearch('')}>Clear search</button>
+              ) : filter === 'OPEN' && (
+                <Link to="/properties" className="btn btn-outline btn-sm" style={{ marginTop: 10 }}>See your live listings</Link>
+              )}
             </div>
           ) : (
             <ul className="msg-items">

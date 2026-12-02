@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import StaySafeBanner from '../../components/common/StaySafeBanner';
 import { SkeletonList } from '../../components/common/Skeleton';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -8,6 +9,7 @@ import {
   Users,
   Coins,
   Check,
+  ArrowRight,
   Plus,
   AlertTriangle,
   Phone,
@@ -27,6 +29,8 @@ const SETUP_STEP_LINKS = {
   watermark: '/properties/brand-kit',
   team: '/team/members',
   firstListing: '/properties/new',
+  plan: '/pricing',
+  twoFactor: '/account/security',
   brn: '/properties/compliance'
 };
 
@@ -82,10 +86,26 @@ export default function DashboardPage() {
     account,
     can,
     walletBalance,
-    subscription
+    subscription,
+    hasActivePlan,
+    canChangePackage
   } = useApp();
 
-  const [setupHidden, setSetupHidden] = useState(false);
+  // "Hide for now" yaad rahe (is browser mein, har user ka alag) — localStorage na chale to bas is visit ke liye
+  const setupKey = `cmp_setup_hidden:${account?.id || 'anon'}`;
+  const [setupHidden, setSetupHiddenState] = useState(() => { try { return localStorage.getItem(setupKey) === '1'; } catch { return false; } });
+  const setSetupHidden = (v) => { setSetupHiddenState(v); try { if (v) localStorage.setItem(setupKey, '1'); else localStorage.removeItem(setupKey); } catch { /* chhoro */ } };
+
+  // Apna 2-step verification on hai? (setup checklist ka ek step) — GET /auth/2fa
+  const [twoFactorOn, setTwoFactorOn] = useState(null);
+  useEffect(() => {
+    if (!account?.id) return undefined;
+    let alive = true;
+    cmpConnectApi.getMyTwoFactor()
+      .then((res) => { if (alive) setTwoFactorOn(Boolean(res?.data?.method && res.data.method !== 'OFF') || Boolean(res?.data?.enabled)); })
+      .catch(() => { if (alive) setTwoFactorOn(null); });
+    return () => { alive = false; };
+  }, [account?.id]);
 
   // Live Home Dashboard Data from GET /api/cmpConnect/home
   const [homeData, setHomeData] = useState(null);
@@ -129,9 +149,6 @@ export default function DashboardPage() {
   // Setup Progress
   const setupProgress = homeData?.setup;
   // Setup ka data na ho to card chhupa rehta hai (0/0)
-  const setupDone = setupProgress?.done ?? 0;
-  const setupTotal = setupProgress?.total ?? 0;
-  const setupPct = setupTotal > 0 ? Math.round((setupDone / setupTotal) * 100) : 0;
 
   // Top Properties
   const topProperties = Array.isArray(homeData?.topListings) ? homeData.topListings : EMPTY;
@@ -157,8 +174,15 @@ export default function DashboardPage() {
 
   // Setup items. Server steps carry a `key` but no link, so each key is mapped to its page here
   // (without this every live step opened /account — e.g. "Add brand photo watermark").
+  // Server ke steps + do frontend steps: package (Owner) aur apna 2-step verification
+  const extraSteps = setupProgress?.steps
+    ? [
+      ...(canChangePackage ? [{ key: 'plan', label: 'Choose a package for monthly credits', done: Boolean(hasActivePlan) }] : []),
+      ...(twoFactorOn != null ? [{ key: 'twoFactor', label: 'Turn on two-step verification for your login', done: twoFactorOn }] : [])
+    ]
+    : [];
   const setupItems = setupProgress?.steps
-    ? setupProgress.steps.map((s) => ({ ...s, href: s.href || SETUP_STEP_LINKS[s.key] || '/account' }))
+    ? [...setupProgress.steps, ...extraSteps].map((s) => ({ ...s, href: s.href || SETUP_STEP_LINKS[s.key] || '/account' }))
     : [
     { done: true, label: 'Create your agency account', href: '/account' },
     { done: true, label: 'Add your brand watermark', href: '/properties/brand-kit' },
@@ -166,32 +190,18 @@ export default function DashboardPage() {
     { done: (teamStats?.active ?? 6) >= 5, label: 'Invite your whole team', href: '/team/members' },
     { done: (stats?.live ?? 4) >= 1, label: 'Boost your best property', href: '/properties' }
   ];
+  // Ginti server + frontend steps dono se (server data na ho to card chhupa: 0/0)
+  const setupDone = setupProgress?.steps ? setupItems.filter((s) => s.done).length : 0;
+  const setupTotal = setupProgress?.steps ? setupItems.length : 0;
+  const setupPct = setupTotal > 0 ? Math.round((setupDone / setupTotal) * 100) : 0;
+  // Agla kaam — highlight + "Start"
+  const nextSetup = setupItems.find((s) => !s.done) || null;
 
 
   return (
     <>
-      {/* Security Banner */}
-      <div
-        role="note"
-        className="row"
-        style={{
-          gap: 12,
-          padding: '12px 18px',
-          marginBottom: 20,
-          borderRadius: 'var(--cmp-radius-lg)',
-          background: 'var(--cmp-accent-subtle)',
-          border: '1px solid var(--cmp-accent-border)',
-          fontSize: '13.5px'
-        }}
-      >
-        <ShieldAlert size={19} style={{ color: 'var(--cmp-accent)', flexShrink: 0 }} />
-        <span style={{ flex: 1 }}>
-          <strong>Stay safe:</strong> Cash My Property will never ask for your password or a one-time code by phone, email or WhatsApp.{' '}
-          <NavLink to="/account/security" style={{ fontWeight: 600, textDecoration: 'underline' }}>
-            Review your security
-          </NavLink>
-        </span>
-      </div>
+      {/* Security Banner — band karo to har page par band (StaySafeBanner) */}
+      <StaySafeBanner />
 
       {/* Greeting Header */}
       <div
@@ -274,11 +284,12 @@ export default function DashboardPage() {
           <ul className="setup-list">
             {setupItems.map((s) => (
               <li key={s.label}>
-                <NavLink to={s.href || '/account'} data-done={s.done ? 'true' : undefined}>
+                <NavLink to={s.href || '/account'} data-done={s.done ? 'true' : undefined} data-next={s === nextSetup ? 'true' : undefined}>
                   <span className="setup-check" aria-hidden>
                     {s.done ? <Check size={14} /> : null}
                   </span>
-                  <span>{s.label}</span>
+                  <span style={{ flex: 1 }}>{s.label}</span>
+                  {s === nextSetup && <span className="setup-next">Start <ArrowRight size={13} /></span>}
                 </NavLink>
               </li>
             ))}

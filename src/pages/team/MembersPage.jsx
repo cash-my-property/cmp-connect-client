@@ -904,7 +904,10 @@ export default function MembersPage() {
             ) : members.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: 'var(--cmp-text-muted)' }}>
-                  No members matched the filter criteria.
+                  <p style={{ margin: '0 0 10px' }}>{searchQuery || roleFilter || statusFilter !== 'all' ? 'No team members match this search or filter.' : 'No team members yet.'}</p>
+                  {(searchQuery || roleFilter || statusFilter !== 'all') && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => { setSearchQuery(''); setRoleFilter(''); setStatusFilter('all'); }}>Clear search and filters</button>
+                  )}
                 </td>
               </tr>
             ) : (

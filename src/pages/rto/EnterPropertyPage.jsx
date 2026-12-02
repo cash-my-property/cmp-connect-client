@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import useUnsavedChanges from '../../hooks/useUnsavedChanges';
 import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonDetail } from '../../components/common/Skeleton';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -878,6 +879,9 @@ export default function EnterPropertyPage() {
       setIsSubmitting(false);
     }
   };
+
+  // Bina save badlav → chhodne se pehle poochho (save API kamyab hone par khud saved)
+  useUnsavedChanges(formData, { ready: !isLoadingInitial, saveEndpoint: /\/rto\/properties/ });
 
   if (isLoadingInitial) {
     return (

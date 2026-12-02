@@ -1139,9 +1139,12 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             No properties found
           </p>
           <p className="muted" style={{ margin: '6px 0 16px', fontSize: '13.5px' }}>
-            {`No properties matched the "${activeFilter}" filter.`}
+            {activeFilter !== 'All' || searchQuery ? `Nothing matches${activeFilter !== 'All' ? ` the "${activeFilter}" filter` : ''}${searchQuery ? `${activeFilter !== 'All' ? ' and' : ''} your search` : ''}.` : 'Add a property to start getting enquiries. Drafts are saved as you go.'}
           </p>
-          {can('listings.create') && (
+          {(activeFilter !== 'All' || searchQuery) && (
+            <button type="button" className="btn btn-outline btn-sm" style={{ marginInlineEnd: 8 }} onClick={() => { setActiveFilter('All'); setSearchQuery(''); }}>Show all properties</button>
+          )}
+          {can('listings.create') && activeFilter === 'All' && !searchQuery && (
             <NavLink to="/properties/new" className="btn btn-primary btn-sm">
               <Plus size={15} />
               <span>List your first property</span>

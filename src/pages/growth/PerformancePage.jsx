@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import StaySafeBanner from '../../components/common/StaySafeBanner';
 import { Skel, SkeletonChart, SkeletonStats, SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink, Navigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -114,7 +115,7 @@ export default function PerformancePage() {
 function PerformanceContent() {
   const { authToken } = useApp();
 
-  const [showSecurityBanner, setShowSecurityBanner] = useState(true);
+
   const [selectedKpi, setSelectedKpi] = useState('published');
   const [dateRangeChip, setDateRangeChip] = useState('Last 30 days');
 
@@ -321,38 +322,7 @@ function PerformanceContent() {
   return (
     <div>
       {/* Stay Safe Security Banner */}
-      {showSecurityBanner && (
-        <div
-          role="note"
-          className="row"
-          style={{
-            gap: '12px',
-            padding: '12px 16px',
-            marginBottom: '18px',
-            borderRadius: 'var(--cmp-radius-lg)',
-            background: 'var(--cmp-accent-subtle)',
-            border: '1px solid var(--cmp-accent-border)',
-            fontSize: '14px'
-          }}
-        >
-          <ShieldAlert size={20} style={{ color: 'var(--cmp-accent)', flexShrink: 0 }} />
-          <span style={{ flex: '1 1 0%' }}>
-            <strong>Stay safe:</strong> Cash My Property will never ask for your password or a one-time code by phone, email or WhatsApp.{' '}
-            <NavLink to="/account/security" style={{ fontWeight: 600, textDecoration: 'underline' }}>
-              Review your security
-            </NavLink>
-          </span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            aria-label="Dismiss"
-            onClick={() => setShowSecurityBanner(false)}
-            style={{ padding: '4px', height: '32px', width: '32px' }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
+      <StaySafeBanner style={{ marginBottom: '18px' }} />
 
       {/* Portfolio Health Hero matching insights.html */}
       {!perfLoaded && <Skel height={216} style={{ borderRadius: 16, marginBottom: 24 }} />}

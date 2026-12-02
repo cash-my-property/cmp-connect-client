@@ -1,3 +1,4 @@
+import { friendlyError, NETWORK_ERROR } from '../utils/errorText';
 /**
  * CMP Connect Registration & Onboarding API Client
  * Integrates all 7 Public / Registration Portal APIs from cmp-server:
@@ -207,8 +208,11 @@ async function apiRequest(endpoint, options = {}) {
     }
 
     if (!response.ok) {
-      const errorMsg = data?.message || data?.error || (typeof data === 'string' ? data : `HTTP ${response.status}`);
+      // Technical server text (HTTP 500, Cast to ObjectId…) → saaf jumla; asal text err.rawMessage mein
+      const rawMsg = data?.message || data?.error || (typeof data === 'string' ? data : `HTTP ${response.status}`);
+      const errorMsg = friendlyError(response.status, data);
       const err = new Error(errorMsg);
+      err.rawMessage = rawMsg;
       err.status = response.status;
       err.data = data;
 
@@ -252,8 +256,22 @@ async function apiRequest(endpoint, options = {}) {
       throw err;
     }
 
+    // Kuch save hua (form / listing / RTO / project) → "unsaved changes" wale page apni baseline taaza karen
+    if (method !== 'GET' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cmp:saved', { detail: { endpoint: endpoint.split('?')[0], method } }));
+    }
+
     return data;
   } catch (error) {
+    // fetch khud fail (internet / CORS / server band) → status nahi hota
+    if (error instanceof TypeError && error.status == null) {
+      const net = new Error(NETWORK_ERROR);
+      net.status = 0;
+      net.network = true;
+      net.rawMessage = error.message;
+      if (!options._silent) console.error(`[cmpConnectApi] Network error on ${options.method || 'GET'} ${url}:`, error);
+      throw net;
+    }
     if (!options._silent && error.status !== 401) {
       console.error(`[cmpConnectApi] Error on ${options.method || 'GET'} ${url}:`, error);
     }

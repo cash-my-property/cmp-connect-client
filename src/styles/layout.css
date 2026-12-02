@@ -676,6 +676,12 @@ kbd {
   color: #FFFFFF;
 }
 
+/* Setup: ho chuke steps halke, agla step brand rang mein */
+.setup-list [data-done='true'] { color: var(--cmp-text-muted); }
+.setup-list [data-done='true'] span:not(.setup-check) { text-decoration: line-through; text-decoration-color: var(--cmp-border-strong); }
+.setup-list [data-next='true'] { border-color: var(--cmp-brand); background: var(--cmp-brand-subtle); }
+.setup-next { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--cmp-brand); white-space: nowrap; }
+
 /* ------------------------------------------------------------- Concept Today / KPI */
 .kpi-grid {
   display: grid;

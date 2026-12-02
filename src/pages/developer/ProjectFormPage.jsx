@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import useUnsavedChanges from '../../hooks/useUnsavedChanges';
 import { NavLink, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, Check, Video, Upload, Loader2, X } from 'lucide-react';
 import {
@@ -195,6 +196,8 @@ function ProjectForm({ existing }) {
   const [serverError, setServerError] = useState('');
   const [form, setForm] = useState(() => (existing ? (() => { const p = JSON.parse(JSON.stringify(existing)); return { ...p, documents: normalizeDocuments(p) }; })() : blankProject()));
   const [errors, setErrors] = useState({});
+  // Bina save badlav → chhodne se pehle poochho (save API kamyab hone par khud saved)
+  useUnsavedChanges(form, { saveEndpoint: /\/developer\/projects/ });
 
   const total = planTotal(form);
   const unitsCount = form.unitTypes.reduce((s, u) => s + (Number(u.total) || 0), 0);

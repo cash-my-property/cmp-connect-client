@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { SkeletonTable } from '../../components/common/Skeleton';
-import { useSearchParams } from 'react-router-dom';
+import { NavLink, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import {
@@ -336,11 +336,16 @@ export default function EnquiriesPage() {
                   <p style={{ margin: 0, fontWeight: 600, fontSize: '14px' }} className="muted">
                     No client enquiries found
                   </p>
-                  <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-                    {debouncedSearch.trim()
-                      ? 'Try adjusting your search to find what you are looking for.'
-                      : 'No client enquiries recorded yet. Once clients enquire about your listings, they will appear here.'}
+                  <p className="faint" style={{ margin: '4px auto 14px', fontSize: '12.5px', maxWidth: 440 }}>
+                    {debouncedSearch.trim() || source
+                      ? 'Nothing matches this search or filter.'
+                      : 'Enquiries arrive when buyers WhatsApp, call, email or message you from a live listing. More live listings with good photos bring more enquiries.'}
                   </p>
+                  {debouncedSearch.trim() || source ? (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => { setSearch(''); setSource(''); }}>Clear search and filters</button>
+                  ) : (
+                    <NavLink to="/properties" className="btn btn-primary btn-sm">Go to your properties</NavLink>
+                  )}
                 </td>
               </tr>
             ) : (

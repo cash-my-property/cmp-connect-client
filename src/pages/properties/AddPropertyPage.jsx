@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import useUnsavedChanges from '../../hooks/useUnsavedChanges';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -126,6 +127,8 @@ export default function AddPropertyPage() {
     documents: {}, // { [docKey]: { url, public_id, fileName } }
     otherDocuments: []
   });
+  // Bina save badlav → chhodne se pehle poochho (save API kamyab hone par khud saved)
+  useUnsavedChanges(formData, { saveEndpoint: /\/listings/ });
 
   // Fetch listing options on mount
   useEffect(() => {

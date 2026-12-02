@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NavLink } from 'react-router-dom';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { Search, X, FileText, Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -93,7 +94,13 @@ export default function ContractPage() {
             ) : filteredContracts.length === 0 ? (
               <tr>
                 <td colSpan={4} style={{ textAlign: 'center', padding: '36px', color: 'var(--cmp-text-muted)' }}>
-                  {searchQuery ? 'No contracts matched your search.' : 'No contracts yet.'}
+                  {searchQuery ? 'No contracts matched your search.' : (
+                    <>
+                      <span style={{ display: 'block', fontWeight: 600, color: 'var(--cmp-text)' }}>No contracts yet</span>
+                      <span style={{ display: 'block', margin: '4px 0 12px' }}>CMP adds your signed contract here. Questions about it? Your account manager can help.</span>
+                      <NavLink to="/help" className="btn btn-outline btn-sm">Contact CMP</NavLink>
+                    </>
+                  )}
                 </td>
               </tr>
             ) : (
