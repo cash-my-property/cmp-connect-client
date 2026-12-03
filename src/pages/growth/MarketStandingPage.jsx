@@ -116,7 +116,7 @@ export default function MarketStandingPage() {
         <Info size={18} style={{ color: 'var(--cmp-brand)', flexShrink: 0 }} />
         <span style={{ color: 'var(--cmp-text-muted)' }}>
           Comparison basis: <strong>{data?.comparedWith || 'CMP Connect companies with live listings'}</strong>.
-          Figures shown as <em>N/A</em> are coming soon: enquiry ranks per community, and Dubai Land Department market data.
+          Enquiries cover the last 30 days on live listings. Deals show <em>N/A</em> until Dubai Land Department market data is connected.
         </span>
       </div>
 
@@ -196,15 +196,15 @@ export default function MarketStandingPage() {
 
         <div className="card" style={{ padding: '18px 20px', display: 'grid', gap: '6px' }}>
           <span className="muted" style={{ fontSize: '12.5px', fontWeight: 500 }}>
-            30-Day Market Enquiries
+            Your enquiries, last 30 days
           </span>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-            <span style={{ fontSize: '22px', fontWeight: 700, color: 'var(--cmp-text-muted)' }}>
-              {stats.enquiries30d != null ? stats.enquiries30d : 'N/A'}
+            <span style={{ fontSize: '22px', fontWeight: 700, color: stats.enquiries30d != null ? 'var(--cmp-text)' : 'var(--cmp-text-muted)' }}>
+              {isPending ? '—' : stats.enquiries30d != null ? Number(stats.enquiries30d).toLocaleString('en-US') : 'N/A'}
             </span>
           </div>
           <span className="faint" style={{ fontSize: '11.5px' }}>
-            Available once CMP consumer web tracking goes live
+            Calls, WhatsApp, email and chats on your live listings
           </span>
         </div>
       </div>
@@ -268,20 +268,21 @@ export default function MarketStandingPage() {
                 <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--cmp-text-muted)', textAlign: 'right' }}>Your Listings</th>
                 <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--cmp-text-muted)', textAlign: 'right' }}>Market Stock</th>
                 <th style={{ padding: '12px 20px', fontWeight: 600, color: 'var(--cmp-text-muted)' }}>Listing Rank</th>
-                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--cmp-text-muted)', textAlign: 'center' }}>Market Enquiries</th>
+                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--cmp-text-muted)', textAlign: 'center' }} title="Your enquiries in the last 30 days, and your rank among companies here">Enquiries</th>
+                <th style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--cmp-text-muted)', textAlign: 'center' }} title="Your enquiries per live listing, compared with the top five companies and the best one">Per listing</th>
                 <th style={{ padding: '12px 20px', fontWeight: 600, color: 'var(--cmp-text-muted)', textAlign: 'center' }}>Market Deals</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--cmp-text-muted)' }}>
+                  <td colSpan={8} style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--cmp-text-muted)' }}>
                     Loading market comparisons...
                   </td>
                 </tr>
               ) : communities.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: '48px 20px', textAlign: 'center' }}>
+                  <td colSpan={8} style={{ padding: '48px 20px', textAlign: 'center' }}>
                     <div style={{ maxWidth: '380px', margin: '0 auto', display: 'grid', gap: '8px' }}>
                       <Building size={32} style={{ margin: '0 auto', color: 'var(--cmp-text-muted)' }} />
                       <strong style={{ fontSize: '15px' }}>No community positions found</strong>
@@ -353,11 +354,39 @@ export default function MarketStandingPage() {
                           )}
                         </div>
                       </td>
-                      <td style={{ padding: '14px 16px', textAlign: 'center', color: 'var(--cmp-text-muted)' }}>
-                        {row.marketEnquiries != null ? (
-                          <strong style={{ color: 'var(--cmp-text)' }}>{row.marketEnquiries}</strong>
+                      {/* Enquiries: aap ki (0 bhi) + rank; market total tooltip mein */}
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }} title={row.marketEnquiries != null ? `${row.marketEnquiries} enquiries across all ${row.companies} companies here` : undefined}>
+                        {row.yourEnquiries != null ? (
+                          <>
+                            <strong style={{ color: 'var(--cmp-text)' }}>{Number(row.yourEnquiries).toLocaleString('en-US')}</strong>
+                            {row.enquiryRank != null && (
+                              <span className="faint" style={{ display: 'block', fontSize: '11.5px' }}>rank {row.enquiryRank} of {row.companies}</span>
+                            )}
+                          </>
                         ) : (
-                          <span title="Available once consumer website tracking is enabled">N/A</span>
+                          <span className="muted">N/A</span>
+                        )}
+                      </td>
+                      {/* Per listing: top five se kam → amber, best ke barabar/upar → green */}
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                        {row.enquiriesPerListing != null ? (() => {
+                          const you = Number(row.enquiriesPerListing);
+                          const top = row.enquiriesPerListingTopFive != null ? Number(row.enquiriesPerListingTopFive) : null;
+                          const best = row.enquiriesPerListingBest != null ? Number(row.enquiriesPerListingBest) : null;
+                          const tone = best != null && you >= best && you > 0 ? 'var(--cmp-success)' : top != null && you < top ? 'var(--cmp-warning)' : 'var(--cmp-text)';
+                          const fmt = (n) => (Number.isInteger(n) ? n : n.toFixed(1));
+                          return (
+                            <>
+                              <strong style={{ color: tone }}>{fmt(you)}</strong>
+                              {(top != null || best != null) && (
+                                <span className="faint" style={{ display: 'block', fontSize: '11.5px', whiteSpace: 'nowrap' }}>
+                                  {[top != null ? `Top five ${fmt(top)}` : null, best != null ? `Best ${fmt(best)}` : null].filter(Boolean).join(' · ')}
+                                </span>
+                              )}
+                            </>
+                          );
+                        })() : (
+                          <span className="muted">N/A</span>
                         )}
                       </td>
                       <td style={{ padding: '14px 20px', textAlign: 'center', color: 'var(--cmp-text-muted)' }}>
