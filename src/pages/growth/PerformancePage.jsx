@@ -898,7 +898,7 @@ function PerformanceContent() {
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '10px' }}>
             {(overviewData?.channels || []).map((item) => (
               <li
-                key={item.channel}
+                key={item.key || item.channel || item.label}
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '130px minmax(0, 1fr)',
@@ -907,7 +907,8 @@ function PerformanceContent() {
                 }}
               >
                 <span style={{ fontSize: '13px', color: 'var(--cmp-text-muted)' }}>
-                  {item.channel}
+                  {/* Backend: { key, label, count, share } */}
+                  {item.label || item.channel || item.key}
                 </span>
                 <span className="row" style={{ gap: '8px', minWidth: 0 }}>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
@@ -917,7 +918,8 @@ function PerformanceContent() {
                         height: '16px',
                         minWidth: '2px',
                         borderRadius: '0 4px 4px 0',
-                        width: item.width || (item.share ? `${item.share}%` : '20%'),
+                        // share 0 → 0 bar (pehle 20% aa jata tha); 2px minWidth halki line
+                        width: item.width || `${Math.max(0, Math.min(100, Number(item.share) || 0))}%`,
                         background: 'var(--cmp-brand)'
                       }}
                     />
