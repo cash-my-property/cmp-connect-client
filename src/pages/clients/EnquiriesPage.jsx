@@ -80,7 +80,7 @@ export default function EnquiriesPage() {
   const [copiedId, setCopiedId] = useState(null);
 
   // ── Bulk: kai enquiries chun kar agent assign / stage badlo (leads.manage) ──
-  // Backend mein bulk endpoint nahi — har lead par wahi PATCH, ek ek kar ke (thodi tadaad ke liye theek)
+  // PATCH /leads/bulk — ek call (1–500 ids), jawab mein har id ka ok
   const canManage = can('leads.manage');
   const [selected, setSelected] = useState(() => new Set());
   const [members, setMembers] = useState([]);
@@ -153,29 +153,34 @@ export default function EnquiriesPage() {
   const allOnPage = filtered.length > 0 && filtered.every((r) => selected.has(r.id));
   const toggleAll = () => setSelected(allOnPage ? new Set() : new Set(filtered.map((r) => r.id)));
 
-  const runBulk = async (label, fn) => {
-    const ids = [...selected];
+  const runBulk = async (label, change) => {
+    const ids = [...selected].slice(0, 500);
     if (!ids.length) return;
     setBulkBusy(true);
-    let ok = 0; let failed = 0; let lastErr = '';
-    for (let i = 0; i < ids.length; i += 4) {
-      const res = await Promise.allSettled(ids.slice(i, i + 4).map((id) => fn(id)));
-      res.forEach((r) => { if (r.status === 'fulfilled') ok++; else { failed++; lastErr = r.reason?.message || lastErr; } });
+    try {
+      const res = await cmpConnectApi.bulkUpdateLeads({ ids, ...change }, authToken);
+      const d = res?.data || res || {};
+      const ok = Array.isArray(d.results) ? d.results.filter((r) => r.ok).length : Number(d.updated) || 0;
+      const skipped = Array.isArray(d.results) ? d.results.length - ok : Number(d.skipped) || 0;
+      setSelected(new Set());
+      if (ok) toast.success(`${label} ${ok} enquir${ok === 1 ? 'y' : 'ies'}.`);
+      if (skipped) toast.error(`${skipped} could not be updated. They may have been removed or are outside your access.`);
+    } catch (err) {
+      toast.error(err?.message || 'Could not update the selected enquiries.');
+    } finally {
+      setBulkBusy(false);
+      loadLeads();
     }
-    setBulkBusy(false);
-    setSelected(new Set());
-    if (ok) toast.success(`${label} ${ok} enquir${ok === 1 ? 'y' : 'ies'}.`);
-    if (failed) toast.error(`${failed} could not be updated. ${lastErr}`.trim());
-    loadLeads();
   };
-  const bulkAssign = (agentId) => {
-    if (!agentId) return;
-    const m = members.find((x) => String(x.id || x._id) === String(agentId));
-    runBulk(`Assigned to ${m?.fullName || m?.name || 'the agent'}:`, (id) => cmpConnectApi.updateLead(id, { agentId }, authToken));
+  const bulkAssign = (value) => {
+    if (!value) return;
+    if (value === '__none') { runBulk('Unassigned', { agentId: null }); return; }
+    const m = members.find((x) => String(x.id || x._id) === String(value));
+    runBulk(`Assigned to ${m?.fullName || m?.name || 'the agent'}:`, { agentId: value });
   };
   const bulkStage = (stage) => {
     if (!stage) return;
-    runBulk(`Moved to ${STAGE_LABELS[stage] || stage}:`, (id) => cmpConnectApi.setLeadStage(id, stage, authToken));
+    runBulk(`Moved to ${STAGE_LABELS[stage] || stage}:`, { stage });
   };
 
   const handleCopyRef = useCallback((id, e) => {
@@ -367,6 +372,7 @@ export default function EnquiriesPage() {
           <select aria-label="Assign selected to" value="" disabled={bulkBusy} onChange={(e) => bulkAssign(e.target.value)}>
             <option value="">Assign to…</option>
             {members.map((m) => <option key={m.id || m._id} value={m.id || m._id}>{m.fullName || m.name || m.email}</option>)}
+            <option value="__none">No one (unassign)</option>
           </select>
           <select aria-label="Move selected to stage" value="" disabled={bulkBusy} onChange={(e) => bulkStage(e.target.value)}>
             <option value="">Move to stage…</option>

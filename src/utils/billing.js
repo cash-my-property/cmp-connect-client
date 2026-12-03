@@ -111,6 +111,19 @@ export async function goToTopupCheckout(key) {
 }
 
 // Rate card se ek cheez ({ key, credits, durationDays })
+// Paid placement badge: SPOTLIGHT > PREMIUM > FEATURED > BOOST (backend placementOf jaisa)
+export const PLACEMENT = {
+  SPOTLIGHT: { label: 'Spotlight', field: 'spotlightUntil', badge: 'badge-brand', bg: 'var(--cmp-brand)' },
+  PREMIUM: { label: 'Premium', field: 'premiumUntil', badge: 'badge-accent', bg: 'var(--cmp-accent)' },
+  FEATURED: { label: 'Featured', field: 'featuredUntil', badge: 'badge-neutral', bg: 'var(--cmp-info)' },
+  BOOST: { label: 'Boosted', field: 'boostedUntil', badge: 'badge-neutral', bg: 'var(--cmp-success)' }
+};
+// { label, until, badge, bg } ya null
+export function placementInfo(l) {
+  const p = l && PLACEMENT[l.placement];
+  return p ? { ...p, key: l.placement, until: l[p.field] || null } : null;
+}
+
 export const rateOf = (rates, key) => (Array.isArray(rates) ? rates.find((r) => r.key === key) : null) || null;
 
 // Stripe billing portal (plan badalna yahan nahi — POST /billing/plan-changes).
@@ -144,6 +157,9 @@ const LEDGER_REASON = {
   LISTING_REFRESH: 'Listing refreshed',
   LISTING_FEATURED: 'Featured placement',
   LISTING_PREMIUM: 'Premium placement',
+  LISTING_BOOST: 'Smart Boost',
+  SPOTLIGHT_BID: 'Community Spotlight offer',
+  SPOTLIGHT_RETURN: 'Spotlight offer returned',
   PLAN_EXPIRE: 'Unused plan credits expired',
   PERIOD_END: 'Unused plan credits expired',
   EXPIRE: 'Unused plan credits expired',

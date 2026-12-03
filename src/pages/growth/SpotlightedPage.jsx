@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { fmtDate } from '../../utils/billing';
+import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import {
   Sparkles,
   Copy,
@@ -22,6 +24,7 @@ export default function SpotlightedPage() {
   const [apiData, setApiData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const navigate = useNavigate();
 
   const fetchSpotlightData = useCallback(async () => {
     try {
@@ -43,12 +46,16 @@ export default function SpotlightedPage() {
   useEffect(() => {
     fetchSpotlightData();
   }, [fetchSpotlightData]);
+  useRealtime(['spotlight:update', RT_RESYNC], () => fetchSpotlightData());
 
   const eligibleListings = (apiData?.eligible || [])
     .filter((l) => matchesOffering(offering, l.purpose));
 
   const minQuality = apiData?.minQuality || 80;
   const biddingAvailable = apiData?.biddingAvailable || false;
+  // Meri jo listings abhi spotlight par hain (auction jeet kar)
+  const mineNow = (apiData?.current || []).filter((c) => c.mine);
+  const spotlightUntilOf = (l) => l.spotlightUntil || mineNow.find((c) => String(c.listing?.id) === String(l.id))?.spotlightUntil || null;
 
   const handleCopy = (id, e) => {
     e.stopPropagation();
@@ -96,11 +103,11 @@ export default function SpotlightedPage() {
                 fontWeight: 800
               }}
             >
-              {apiData?.entries?.length || 0}
+              {mineNow.length}
             </span>
           </h1>
           <p className="muted" style={{ margin: '6px 0 0', fontSize: '14px', maxWidth: '820px' }}>
-            Listings pinned at the top of a community’s search results. Make an offer for a community spotlight placement.
+            Listings pinned at the top of a community’s search results. Make an offer in this week’s Community Spotlight auction to win a spot.
           </p>
         </div>
 
@@ -115,16 +122,10 @@ export default function SpotlightedPage() {
             <RefreshCw size={14} className={loading ? 'spin' : ''} />
           </button>
 
-          <button
-            type="button"
-            className="btn btn-accent btn-sm"
-            disabled={!biddingAvailable}
-            title={!biddingAvailable ? 'Spotlight offers will open with Wallet Credits' : 'Make an offer'}
-            style={{ opacity: !biddingAvailable ? 0.6 : 1, cursor: !biddingAvailable ? 'not-allowed' : 'pointer' }}
-          >
+          <NavLink to="/growth/spotlight" className="btn btn-accent btn-sm">
             <Sparkles size={14} />
             <span>Make an offer for a community</span>
-          </button>
+          </NavLink>
         </div>
       </div>
 
@@ -143,8 +144,8 @@ export default function SpotlightedPage() {
       >
         <Info size={18} style={{ color: 'var(--cmp-brand)', flexShrink: 0 }} />
         <span style={{ color: 'var(--cmp-text-muted)' }}>
-          <strong>Community Spotlight Bidding:</strong> Active spotlight placements require Wallet Credits.
-          Properties below are verified and meet the <strong>quality score {minQuality}+</strong> threshold to qualify for spotlighting.
+          <strong>Community Spotlight:</strong> a weekly auction paid with wallet credits. If someone offers more, your credits come back.
+          Properties below are live and meet the <strong>quality score {minQuality}+</strong> needed to take part.
         </span>
       </div>
 
@@ -167,7 +168,23 @@ export default function SpotlightedPage() {
         </div>
       )}
 
-      {/* Empty State Banner with Concept Graphic */}
+      {mineNow.length > 0 ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
+          {mineNow.map((c) => (
+            <NavLink key={c.id} to={c.listing ? `/properties/${c.listing.id}/edit` : '/growth/spotlight'} className="card"
+              style={{ padding: 14, display: 'flex', gap: 12, alignItems: 'center', borderColor: 'var(--cmp-brand)', color: 'inherit', textDecoration: 'none' }}>
+              {c.listing?.coverImage
+                ? <img src={c.listing.coverImage} alt="" style={{ width: 56, height: 56, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
+                : <span style={{ width: 56, height: 56, borderRadius: 8, background: 'var(--cmp-brand-subtle)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Sparkles size={22} color="var(--cmp-brand)" /></span>}
+              <div style={{ minWidth: 0 }}>
+                <span className="badge badge-brand">Spotlight</span>
+                <strong style={{ display: 'block', marginTop: 4 }}>{c.listing?.reference || c.listing?.title || 'Your listing'}</strong>
+                <span className="muted" style={{ fontSize: 12.5 }}>{c.community} · {String(c.offering).toUpperCase() === 'RENT' ? 'Rent' : 'Sale'} · until {fmtDate(c.spotlightUntil) || '—'}</span>
+              </div>
+            </NavLink>
+          ))}
+        </div>
+      ) : (
       <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
         <div style={{ display: 'grid', placeItems: 'center', textAlign: 'center', padding: '48px 20px', gap: '14px' }}>
           <div
@@ -185,10 +202,12 @@ export default function SpotlightedPage() {
           </div>
           <h2 style={{ fontSize: '20px', fontWeight: 700, margin: 0 }}>No spotlight listings yet</h2>
           <p className="muted" style={{ margin: 0, maxWidth: '520px', fontSize: '14px', lineHeight: 1.5 }}>
-            When you make an offer on a community, your selected property will appear here with live position, ranking, and search impressions.
+            When your offer wins a community’s weekly auction, the property appears here for the length of its spotlight.
           </p>
+          <NavLink to="/growth/spotlight" className="btn btn-primary btn-sm">See this week’s auctions</NavLink>
         </div>
       </div>
+      )}
 
       {/* Eligible Listings Table */}
       <div>
@@ -344,15 +363,20 @@ export default function SpotlightedPage() {
                           </div>
                         </td>
                         <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            disabled={!biddingAvailable}
-                            style={{ height: '32px', padding: '0 12px', opacity: !biddingAvailable ? 0.6 : 1 }}
-                            title="Offers will open with Wallet Credits"
-                          >
-                            <span>Spotlight</span>
-                          </button>
+                          {spotlightUntilOf(listing) ? (
+                            <span className="badge badge-brand" title="In the spotlight">Spotlight until {fmtDate(spotlightUntilOf(listing))}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              disabled={!biddingAvailable}
+                              style={{ height: '32px', padding: '0 12px', opacity: !biddingAvailable ? 0.6 : 1 }}
+                              title="Make an offer in this week's auction"
+                              onClick={() => navigate(`/growth/spotlight?listing=${listing.id}`)}
+                            >
+                              <span>Make an offer</span>
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );

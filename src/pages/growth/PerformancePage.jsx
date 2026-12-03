@@ -646,53 +646,42 @@ function PerformanceContent() {
               ) : null}
             </div>
 
-            {/* Listing Tier Spend Breakdown */}
-            <div style={{ display: 'grid', gap: '10px' }}>
-              <div
-                className="row"
-                style={{
-                  alignItems: 'flex-end',
-                  gap: '14px',
-                  height: '200px',
-                  paddingTop: '20px',
-                  borderBottom: '1px solid var(--cmp-border)'
-                }}
-              >
-                <div style={{ flex: '1 1 0%', display: 'grid', justifyItems: 'center', gap: '4px', height: '100%', alignContent: 'end' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 700 }}>
-                    {(performanceData?.creditsBreakdown?.standard ?? '—')}
-                  </span>
-                  <span style={{ width: 'min(28px, 70%)', height: '160px', background: 'var(--cmp-text-faint)', borderRadius: '4px 4px 0 0' }} />
+            {/* Listing Tier Spend Breakdown — overview creditsBreakdown (credits kharch, har qism) */}
+            {(() => {
+              const b = performanceData?.creditsBreakdown || {};
+              const bars = [
+                { key: 'standard', label: 'Standard', color: 'var(--cmp-text-faint)' },
+                { key: 'featured', label: 'Featured', color: 'var(--cmp-info)' },
+                { key: 'premium', label: 'Premium', color: 'var(--cmp-accent)' },
+                { key: 'boost', label: 'Smart Boost', color: 'var(--cmp-success)' },
+                { key: 'spotlight', label: 'Spotlight', color: 'var(--cmp-brand)' }
+              ];
+              const max = Math.max(1, ...bars.map((x) => Number(b[x.key]) || 0));
+              return (
+                <div style={{ display: 'grid', gap: '10px' }}>
+                  <div className="row" style={{ alignItems: 'flex-end', gap: '14px', height: '200px', paddingTop: '20px', borderBottom: '1px solid var(--cmp-border)' }}>
+                    {bars.map((x) => {
+                      const v = b[x.key];
+                      const h = v == null ? 0 : Math.max(Number(v) > 0 ? 4 : 0, Math.round(((Number(v) || 0) / max) * 160));
+                      return (
+                        <div key={x.key} style={{ flex: '1 1 0%', display: 'grid', justifyItems: 'center', gap: '4px', height: '100%', alignContent: 'end' }} title={`${x.label}: ${v ?? '—'} credits`}>
+                          <span style={{ fontSize: '12px', fontWeight: 700 }}>{v == null ? '—' : Number(v).toLocaleString('en-US')}</span>
+                          <span style={{ width: 'min(28px, 70%)', height: `${h}px`, background: x.color, borderRadius: '4px 4px 0 0', transition: 'height .3s ease' }} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <ul className="row" style={{ listStyle: 'none', margin: 0, padding: 0, gap: '14px', flexWrap: 'wrap', fontSize: '12px' }}>
+                    {bars.map((x) => (
+                      <li key={x.key} className="row" style={{ gap: '6px' }}>
+                        <span aria-hidden="true" style={{ width: '10px', height: '10px', borderRadius: '2px', background: x.color }} />
+                        <span className="muted">{x.label}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <div style={{ flex: '1 1 0%', display: 'grid', justifyItems: 'center', gap: '4px', height: '100%', alignContent: 'end' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 700 }}>
-                    {(performanceData?.creditsBreakdown?.featured ?? '—')}
-                  </span>
-                  <span style={{ width: 'min(28px, 70%)', height: '91.8px', background: 'var(--cmp-brand)', borderRadius: '4px 4px 0 0' }} />
-                </div>
-                <div style={{ flex: '1 1 0%', display: 'grid', justifyItems: 'center', gap: '4px', height: '100%', alignContent: 'end' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 700 }}>
-                    {(performanceData?.creditsBreakdown?.premium ?? '—')}
-                  </span>
-                  <span style={{ width: 'min(28px, 70%)', height: '62.6px', background: 'var(--cmp-accent)', borderRadius: '4px 4px 0 0' }} />
-                </div>
-              </div>
-
-              <ul className="row" style={{ listStyle: 'none', margin: 0, padding: 0, gap: '14px', flexWrap: 'wrap', fontSize: '12px' }}>
-                <li className="row" style={{ gap: '6px' }}>
-                  <span aria-hidden="true" style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--cmp-text-faint)' }} />
-                  <span className="muted">Standard</span>
-                </li>
-                <li className="row" style={{ gap: '6px' }}>
-                  <span aria-hidden="true" style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--cmp-brand)' }} />
-                  <span className="muted">Featured</span>
-                </li>
-                <li className="row" style={{ gap: '6px' }}>
-                  <span aria-hidden="true" style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--cmp-accent)' }} />
-                  <span className="muted">Premium</span>
-                </li>
-              </ul>
-            </div>
+              );
+            })()}
           </div>
         )}
       </section>

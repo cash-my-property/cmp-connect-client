@@ -4,7 +4,7 @@ import { confirmDialog, toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { rateOf, fmtDate } from '../../utils/billing';
+import { rateOf, fmtDate, placementInfo } from '../../utils/billing';
 import {
   CountBadge,
   SearchInput,
@@ -53,7 +53,8 @@ import {
   X,
   ExternalLink,
   Star,
-  Crown
+  Crown,
+  Zap
 } from 'lucide-react';
 
 const STATUS_TABS = [
@@ -75,6 +76,7 @@ export default function PortfolioPage() {
   // Credits rate card (GET /billing/rates) — Feature / Premium / Refresh ke daam
   const featureRate = rateOf(creditRates, 'featured');
   const premiumRate = rateOf(creditRates, 'premium');
+  const boostRate = rateOf(creditRates, 'boost');
   const refreshRate = rateOf(creditRates, 'refresh');
   const refreshCost = hasActivePlan ? Number(refreshRate?.credits) || 0 : 0;
 
@@ -275,7 +277,7 @@ export default function PortfolioPage() {
       const f = advancedFilters;
       if (f.purpose && String(l.purpose || '').toUpperCase() !== f.purpose.toUpperCase()) return false;
       if (f.propertyType && String(l.typeLabel || l.propertyType || '').toLowerCase() !== f.propertyType.toLowerCase()) return false;
-      if (f.tier && String(l.tier || '').toLowerCase() !== f.tier.toLowerCase()) return false;
+      if (f.tier && String(l.placement || 'standard').toLowerCase() !== f.tier.toLowerCase()) return false;
       if (f.verification) {
         const ver = String(l.verificationStatus || l.verification || '').toLowerCase();
         if (f.verification === 'verified' && ver !== 'verified') return false;
@@ -462,20 +464,20 @@ export default function PortfolioPage() {
 
   // Paid placement (credits): Featured / Premium — live listing; chal raha ho to muddat barhti hai
   const handlePlacement = async (listing, kind) => {
-    const r = kind === 'PREMIUM' ? premiumRate : featureRate;
-    const label = kind === 'PREMIUM' ? 'Premium' : 'Featured';
+    const r = { PREMIUM: premiumRate, FEATURED: featureRate, BOOST: boostRate }[kind];
+    const label = { PREMIUM: 'Premium', FEATURED: 'Featured', BOOST: 'Smart Boost' }[kind];
     const days = r?.durationDays || 7;
     const extend = listing.placement === kind;
     const ok = await confirmDialog(
-      `${extend ? 'Extend' : 'Turn on'} ${label} placement for ${listing.listingRef || 'this listing'} for ${days} days?
+      `${extend ? 'Extend' : 'Turn on'} ${label}${kind === 'BOOST' ? '' : ' placement'} for ${listing.listingRef || 'this listing'} for ${days} days?
 
 This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`
     );
     if (!ok) return;
     runListingAction(
       listing.id,
-      () => (kind === 'PREMIUM' ? cmpConnectApi.premiumListing(listing.id) : cmpConnectApi.featureListing(listing.id)),
-      `${label} placement is on for ${listing.listingRef || 'the listing'} (${days} days).`
+      () => (kind === 'PREMIUM' ? cmpConnectApi.premiumListing(listing.id) : kind === 'BOOST' ? cmpConnectApi.boostListing(listing.id) : cmpConnectApi.featureListing(listing.id)),
+      `${label}${kind === 'BOOST' ? '' : ' placement'} is on for ${listing.listingRef || 'the listing'} (${days} days).`
     );
   };
 
@@ -1327,13 +1329,13 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                     </span>
 
                     {/* Paid placement badge */}
-                    {listing.placement && (
+                    {placementInfo(listing) && (
                       <span
                         className="badge"
-                        title={`Until ${fmtDate(listing.placement === 'PREMIUM' ? listing.premiumUntil : listing.featuredUntil) || '—'}`}
-                        style={{ background: listing.placement === 'PREMIUM' ? 'var(--cmp-accent)' : 'var(--cmp-info)', color: '#FFFFFF', fontWeight: 700 }}
+                        title={`Until ${fmtDate(placementInfo(listing).until) || '—'}`}
+                        style={{ background: placementInfo(listing).bg, color: '#FFFFFF', fontWeight: 700 }}
                       >
-                        {listing.placement === 'PREMIUM' ? 'Premium' : 'Featured'}
+                        {placementInfo(listing).label}
                       </span>
                     )}
 
@@ -1493,6 +1495,17 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                               >
                                 <Crown size={14} />
                                 <span>{listing.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits / ${premiumRate.durationDays || 7}d` : ''}</span>
+                              </button>
+                            )}
+                            {listing.can?.boost && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ justifyContent: 'flex-start', borderRadius: 0, width: '100%', padding: '8px 14px', color: 'var(--cmp-success)' }}
+                                onClick={() => handlePlacement(listing, 'BOOST')}
+                              >
+                                <Zap size={14} />
+                                <span>{listing.placement === 'BOOST' ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits / ${boostRate.durationDays || 7}d` : ''}</span>
                               </button>
                             )}
 
@@ -2157,9 +2170,9 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                     <td style={{ minWidth: '220px' }}>
                       <div style={{ fontWeight: 600 }}>{title}</div>
                       <div className="faint" style={{ fontSize: '12px' }}>{location}</div>
-                      {listing.placement && (
-                        <span className={`badge ${listing.placement === 'PREMIUM' ? 'badge-accent' : 'badge-neutral'}`} style={{ marginTop: 4 }}>
-                          {listing.placement === 'PREMIUM' ? 'Premium' : 'Featured'} until {fmtDate(listing.placement === 'PREMIUM' ? listing.premiumUntil : listing.featuredUntil) || '—'}
+                      {placementInfo(listing) && (
+                        <span className={`badge ${placementInfo(listing).badge}`} style={{ marginTop: 4 }}>
+                          {placementInfo(listing).label} until {fmtDate(placementInfo(listing).until) || '—'}
                         </span>
                       )}
                     </td>
@@ -2327,6 +2340,17 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                 >
                                   <Crown size={14} />
                                   <span>{listing.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits / ${premiumRate.durationDays || 7}d` : ''}</span>
+                                </button>
+                              )}
+                              {listing.can?.boost && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  style={{ justifyContent: 'flex-start', borderRadius: 0, width: '100%', padding: '8px 14px', color: 'var(--cmp-success)' }}
+                                  onClick={() => handlePlacement(listing, 'BOOST')}
+                                >
+                                  <Zap size={14} />
+                                  <span>{listing.placement === 'BOOST' ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits / ${boostRate.durationDays || 7}d` : ''}</span>
                                 </button>
                               )}
 
@@ -2769,8 +2793,10 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             >
               <option value="">All tiers</option>
               <option value="standard">Standard</option>
-              <option value="featured">Featured</option>
+              <option value="spotlight">Spotlight</option>
               <option value="premium">Premium</option>
+              <option value="featured">Featured</option>
+              <option value="boost">Smart Boost</option>
             </select>
           </div>
 

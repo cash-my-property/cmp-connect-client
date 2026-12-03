@@ -163,7 +163,7 @@ function WalletContent() {
       };
     }),
     pricingCatalog: creditRates.length
-      ? creditRates.map((r) => ({ title: r.durationDays ? `${r.title}, ${r.durationDays} days` : r.title, desc: r.desc, credits: r.credits }))
+      ? creditRates.map((r) => ({ title: r.durationDays ? `${r.title}, ${r.durationDays} days` : r.title, desc: r.desc, credits: r.credits, minimum: Boolean(r.minimum) }))
       : CREDIT_USES,
     topUpPackages: topups && topups.length
       ? topups.map((p) => ({ id: p.key, credits: p.credits, priceAED: p.priceAed, rateDisplay: `${Number(p.aedPerCredit).toFixed(2)} AED per credit`, priceDisplay: fmtAed(p.priceAed), live: true }))
@@ -402,7 +402,7 @@ function WalletContent() {
                   </span>
                 </dt>
                 <dd style={{ margin: 0, fontWeight: 700, whiteSpace: 'nowrap' }}>
-                  {item.credits} credits
+                  {item.minimum ? 'From ' : ''}{item.credits} credits
                 </dd>
               </div>
             ))}

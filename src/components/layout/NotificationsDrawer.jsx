@@ -20,7 +20,8 @@ const TYPE_LINKS = [
   ['CREDIT', '/wallet'],
   ['BILLING', '/billing'],
   ['CONTRACT', '/wallet/contract'],
-  ['PROJECT', '/developer/projects']
+  ['PROJECT', '/developer/projects'],
+  ['SPOTLIGHT', '/growth/spotlight']
 ];
 const linkFor = (n) => {
   if (isCrmPath(n?.data?.url)) return n.data.url;

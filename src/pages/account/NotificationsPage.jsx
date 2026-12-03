@@ -26,7 +26,8 @@ const TYPE_MAP = [
   { prefix: 'CREDIT', category: 'Billing', link: '/wallet' },
   { prefix: 'BILLING', category: 'Billing', link: '/billing' },
   { prefix: 'CONTRACT', category: 'Billing', link: '/wallet/contract' },
-  { prefix: 'PROJECT', category: 'Listings', link: '/developer/projects' }
+  { prefix: 'PROJECT', category: 'Listings', link: '/developer/projects' },
+  { prefix: 'SPOTLIGHT', category: 'Listings', link: '/growth/spotlight' }
 ];
 
 const formatNotifDate = (iso) => {

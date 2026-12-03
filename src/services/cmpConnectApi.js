@@ -151,7 +151,7 @@ async function executeTokenRefresh() {
  */
 // "Pehli 5 muft" — in calls ke baad free-allowance counter badal sakta hai
 export const QUOTA_EVENT = 'cmp_connect_quota_changed';
-const QUOTA_ENDPOINT = /\/api\/cmpConnect\/(listings\/[^/]+\/(publish|approve|submit|feature|premium|refresh)|billing\/topups\/verify|rto\/properties\/[^/]+\/submit|developer\/projects(\/[^/]+)?)$/;
+const QUOTA_ENDPOINT = /\/api\/cmpConnect\/(listings\/[^/]+\/(publish|approve|submit|feature|premium|boost|refresh)|billing\/topups\/verify|rto\/properties\/[^/]+\/submit|developer\/projects(\/[^/]+)?)$/;
 
 async function apiRequest(endpoint, options = {}) {
   const url = resolveApiUrl(endpoint);
@@ -587,6 +587,11 @@ export const cmpConnectApi = {
   },
   async premiumListing(id, options = {}) {
     return apiRequest(`/api/cmpConnect/listings/${id}/premium`, { method: 'POST', ...options });
+  },
+  // Smart Boost (rate: GET /billing/rates key "boost") — 200 listing detail { placement: BOOST, boostedUntil, can.boost }
+  // 402 INSUFFICIENT_CREDITS { needed, balance } · 409 Featured / Premium pehle se laga hai
+  async boostListing(id, options = {}) {
+    return apiRequest(`/api/cmpConnect/listings/${id}/boost`, { method: 'POST', ...options });
   },
   // Kitne credits lagenge — wahi engine jo publish par kaatta hai.
   // { location, offering: SALE|RENT } → { location{name}, match, net, vat, total, credits, rate{credits, aedPerCredit} }
@@ -1591,6 +1596,15 @@ export const cmpConnectApi = {
     });
   },
 
+  /**
+   * Community Spotlight offer (raise bhi yahi). Credits foran katte hain.
+   * POST /api/cmpConnect/insights/spotlight/bids { listingId, credits } → 201 { auction, bid, charged, balance }
+   * 400 kam credits / quality · 402 wallet kam · 409 window band ya koi aage nikal gaya
+   */
+  async placeSpotlightBid({ listingId, credits }, token) {
+    return apiRequest('/api/cmpConnect/insights/spotlight/bids', { method: 'POST', token, body: JSON.stringify({ listingId, credits }) });
+  },
+
   // ───────────────────────────────────────────────
   // Real Time Offer (RTO) APIs — /api/cmpConnect/rto
   // ───────────────────────────────────────────────
@@ -1816,6 +1830,11 @@ export const cmpConnectApi = {
   /** PATCH /api/cmpConnect/leads/:id — { agentId?, note?, name?, phone?, email?, message?, manualSource? } */
   async updateLead(id, payload, token) {
     return apiRequest(`/api/cmpConnect/leads/${id}`, { method: 'PATCH', token, body: JSON.stringify(payload) });
+  },
+
+  /** PATCH /api/cmpConnect/leads/bulk — { ids (1–500), stage } ya { ids, agentId } (null = unassign) → { updated, skipped, results [{ id, ok }] } */
+  async bulkUpdateLeads(payload, token) {
+    return apiRequest('/api/cmpConnect/leads/bulk', { method: 'PATCH', token, body: JSON.stringify(payload) });
   },
 
   /** PATCH /api/cmpConnect/leads/:id/stage — { stage: NEW|CONTACTED|QUALIFIED|UNQUALIFIED } */

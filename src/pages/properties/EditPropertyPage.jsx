@@ -6,7 +6,7 @@ import { useNavigate, useParams, NavLink } from 'react-router-dom';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { CreditCostNote, listingWasLive } from '../../components/common/CreditCost';
 import { useApp } from '../../context/AppContext';
-import { rateOf, fmtDate } from '../../utils/billing';
+import { rateOf, fmtDate, placementInfo } from '../../utils/billing';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
 import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
@@ -52,6 +52,7 @@ export default function EditPropertyPage() {
   const { authToken, can, account, creditRates } = useApp();
   const featureRate = rateOf(creditRates, 'featured');
   const premiumRate = rateOf(creditRates, 'premium');
+  const boostRate = rateOf(creditRates, 'boost');
   const navigate = useNavigate();
   const { id } = useParams();
 
@@ -759,16 +760,16 @@ export default function EditPropertyPage() {
 
   // Paid placement (credits) — Featured / Premium
   const handlePlacement = async (kind) => {
-    const r = kind === 'PREMIUM' ? premiumRate : featureRate;
-    const label = kind === 'PREMIUM' ? 'Premium' : 'Featured';
+    const r = { PREMIUM: premiumRate, FEATURED: featureRate, BOOST: boostRate }[kind];
+    const label = { PREMIUM: 'Premium placement', FEATURED: 'Featured placement', BOOST: 'Smart Boost' }[kind];
     const days = r?.durationDays || 7;
     const extend = listingData?.placement === kind;
-    if (!await confirmDialog(`${extend ? 'Extend' : 'Turn on'} ${label} placement for ${days} days?
+    if (!await confirmDialog(`${extend ? 'Extend' : 'Turn on'} ${label} for ${days} days?
 
 This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`)) return;
     handleAction(
-      () => (kind === 'PREMIUM' ? cmpConnectApi.premiumListing(listingData.id) : cmpConnectApi.featureListing(listingData.id)),
-      `${label} placement is on for ${days} days.`
+      () => (kind === 'PREMIUM' ? cmpConnectApi.premiumListing(listingData.id) : kind === 'BOOST' ? cmpConnectApi.boostListing(listingData.id) : cmpConnectApi.featureListing(listingData.id)),
+      `${label} is on for ${days} days.`
     );
   };
 
@@ -943,9 +944,9 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
           )}
 
           {/* Paid placement (credits) */}
-          {listingData?.placement && (
-            <span className={`badge ${listingData.placement === 'PREMIUM' ? 'badge-accent' : 'badge-neutral'}`} style={{ alignSelf: 'center' }}>
-              {listingData.placement === 'PREMIUM' ? 'Premium' : 'Featured'} until {fmtDate(listingData.placement === 'PREMIUM' ? listingData.premiumUntil : listingData.featuredUntil) || '—'}
+          {placementInfo(listingData) && (
+            <span className={`badge ${placementInfo(listingData).badge}`} style={{ alignSelf: 'center' }}>
+              {placementInfo(listingData).label} until {fmtDate(placementInfo(listingData).until) || '—'}
             </span>
           )}
           {canActions.feature && !onHold && (
@@ -956,6 +957,11 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
           {canActions.premium && !onHold && (
             <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('PREMIUM')}>
               <span>{listingData?.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits` : ''}</span>
+            </button>
+          )}
+          {canActions.boost && !onHold && (
+            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('BOOST')}>
+              <span>{listingData?.placement === 'BOOST' ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits` : ''}</span>
             </button>
           )}
 

@@ -8,7 +8,8 @@ import { getBaseUrl } from './cmpConnectApi';
 
 export const RT_EVENTS = [
   'notification:new', 'message:new', 'message:read', 'conversation:updated',
-  'billing:request', 'billing:subscription', 'wallet:changed', 'lead:new', 'rto:offer', 'rto:status'
+  'billing:request', 'billing:subscription', 'wallet:changed', 'lead:new', 'rto:offer', 'rto:status',
+  'spotlight:update'
 ];
 // Reconnect par sab screens apna data dobara parh len (beech mein events chhoot gaye honge)
 export const RT_RESYNC = 'cmp:realtime-resync';

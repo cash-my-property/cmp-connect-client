@@ -8,12 +8,18 @@ import { toast } from '../common/Feedback';
 const CRM_PREFIXES = ['/rto', '/properties', '/clients', '/messages', '/billing', '/pricing', '/developer', '/transactions', '/growth', '/wallet', '/team', '/members', '/account', '/help', '/activity'];
 const isCrmPath = (url) => typeof url === 'string' && CRM_PREFIXES.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
 // /messages/:id → /clients/messages/:id (asal route)
-const crmUrl = (url) => (typeof url === 'string' && url.startsWith('/messages/') ? `/clients${url}` : url);
+// /insights/spotlight → /growth/spotlight (auction board)
+const crmUrl = (url) => {
+  if (typeof url !== 'string') return url;
+  if (url.startsWith('/messages/')) return `/clients${url}`;
+  if (url === '/insights/spotlight' || url.startsWith('/insights/spotlight?')) return url.replace('/insights/spotlight', '/growth/spotlight');
+  return url;
+};
 
 const toneOf = (type = '') => {
   const t = String(type).toUpperCase();
-  if (/PAYMENT_FAILED|CREDIT_LOW|CREDIT_EXPIR|BOUNCED/.test(t)) return 'warning';
-  if (/GRANTED|APPLIED/.test(t)) return 'success';
+  if (/PAYMENT_FAILED|CREDIT_LOW|CREDIT_EXPIR|BOUNCED|OUTBID|SPOTLIGHT_CANCELLED/.test(t)) return 'warning';
+  if (/GRANTED|APPLIED|SPOTLIGHT_WON/.test(t)) return 'success';
   return 'info';
 };
 
