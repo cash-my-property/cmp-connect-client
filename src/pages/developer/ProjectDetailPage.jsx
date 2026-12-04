@@ -17,6 +17,21 @@ import { errorMessage } from '../../utils/developerMappers';
 import { FreeAllowanceNote, useFreeQuota } from '../../components/common/FreeAllowance';
 import { CreditCostNote } from '../../components/common/CreditCost';
 import { isQuotaOut } from '../../utils/freeAllowance';
+import { useApp } from '../../context/AppContext';
+import { rateOf, fmtDate } from '../../utils/billing';
+import { errorCode } from '../../utils/developerMappers';
+
+// Project tier badge (PREMIUM / FEATURED) — STANDARD par kuch nahi
+export function ProjectPlacementBadge({ project, withDate = true }) {
+  const kind = project?.premiumUntil ? 'PREMIUM' : project?.featuredUntil ? 'FEATURED' : project?.placement;
+  if (kind !== 'PREMIUM' && kind !== 'FEATURED') return null;
+  const until = kind === 'PREMIUM' ? project.premiumUntil : project.featuredUntil;
+  return (
+    <Badge variant={kind === 'PREMIUM' ? 'accent' : 'brand'} title={until ? `Until ${fmtDate(until)}` : undefined}>
+      <Star size={13} /> {kind === 'PREMIUM' ? 'Premium' : 'Featured'}{withDate && until ? ` till ${fmtDate(until)}` : ''}
+    </Badge>
+  );
+}
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -35,8 +50,11 @@ export default function ProjectDetailPage() {
   const [params, setParams] = useSearchParams();
   const {
     isLive, getProject, loadProject, updateProject, markSoldOut, deleteProject,
-    enquiries, loadEnquiries, team, companyName, uploadFile
+    enquiries, loadEnquiries, team, companyName, uploadFile, placeProject
   } = useDeveloper();
+  const { creditRates } = useApp();
+  const featureRate = rateOf(creditRates, 'projectFeatured');
+  const premiumRate = rateOf(creditRates, 'projectPremium');
   const { loading, error, reload } = useLoad(() => loadProject(id), [id]);
   const project = getProject(id);
   const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'overview';
@@ -92,6 +110,39 @@ export default function ProjectDetailPage() {
     if (!await confirmDialog(`Mark ${project.name} as sold out? Buyers will no longer be able to enquire about it.`)) return;
     run('soldout', () => markSoldOut(project.id), `${project.name} is marked sold out.`);
   };
+  // Featured / Premium (credits) — chal raha ho to muddat aage badhti hai
+  const onPlacement = async (kind) => {
+    const r = kind === 'PREMIUM' ? premiumRate : featureRate;
+    const label = kind === 'PREMIUM' ? 'Premium' : 'Featured';
+    const days = r?.durationDays || 14;
+    const extend = Boolean(kind === 'PREMIUM' ? project.premiumUntil : project.featuredUntil);
+    const ok = await confirmDialog({
+      title: `${extend ? 'Extend' : 'Make'} ${project.name} ${label}?`,
+      message: `${kind === 'PREMIUM' ? 'Premium puts the project at the top of the New Projects page and in the home row.' : 'Featured puts the project above standard projects on the New Projects page.'} ${extend ? `This adds ${days} more days.` : `It runs for ${days} days.`}
+
+This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`,
+      confirmLabel: `${extend ? 'Extend' : 'Make'} ${label}`
+    });
+    if (!ok) return;
+    setBusy(kind);
+    setNotice({ tone: 'danger', text: '' });
+    try {
+      await placeProject(project.id, kind);
+      setNotice({ tone: 'success', text: `${project.name} is ${label} for ${extend ? `${days} more` : days} days.` });
+    } catch (err) {
+      const short = errorCode(err) === 'INSUFFICIENT_CREDITS' || err?.status === 402;
+      const d = err?.data?.details || err?.data || {};
+      setNotice({
+        tone: 'danger',
+        text: short ? (
+          <>Not enough credits{d.needed != null ? ` (needs ${d.needed}, you have ${d.balance ?? 0})` : ''}. <NavLink to="/wallet" style={{ textDecoration: 'underline' }}>Top up your wallet</NavLink></>
+        ) : errorMessage(err)
+      });
+    } finally {
+      setBusy('');
+    }
+  };
+
   const onDelete = async () => {
     if (!await confirmDialog(`Delete the draft “${project.name}”? This cannot be undone.`)) return;
     run('delete', async () => { await deleteProject(project.id); navigate('/developer/projects'); });
@@ -114,6 +165,18 @@ export default function ProjectDetailPage() {
           <NavLink to={`/developer/projects/${project.id}/edit`} className="btn btn-primary btn-sm">
             <Pencil size={15} /> Edit project
           </NavLink>
+          {project.status === 'LIVE' && project.can?.feature !== false && (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => onPlacement('FEATURED')} disabled={!!busy}
+              title={featureRate ? `${featureRate.credits} credits for ${featureRate.durationDays || 14} days` : undefined}>
+              <Star size={15} /> {busy === 'FEATURED' ? 'Saving…' : `${project.featuredUntil ? 'Extend Featured' : 'Make Featured'}${featureRate ? ` · ${featureRate.credits} cr / ${featureRate.durationDays || 14}d` : ''}`}
+            </button>
+          )}
+          {project.status === 'LIVE' && project.can?.premium !== false && (
+            <button type="button" className="btn btn-accent btn-sm" onClick={() => onPlacement('PREMIUM')} disabled={!!busy}
+              title={premiumRate ? `${premiumRate.credits} credits for ${premiumRate.durationDays || 14} days` : undefined}>
+              <Star size={15} /> {busy === 'PREMIUM' ? 'Saving…' : `${project.premiumUntil ? 'Extend Premium' : 'Make Premium'}${premiumRate ? ` · ${premiumRate.credits} cr / ${premiumRate.durationDays || 14}d` : ''}`}
+            </button>
+          )}
           {project.status === 'LIVE' && (
             <button type="button" className="btn btn-outline btn-sm" onClick={onSoldOut} disabled={busy === 'soldout'}>
               {busy === 'soldout' ? 'Saving…' : 'Mark sold out'}
@@ -129,6 +192,7 @@ export default function ProjectDetailPage() {
 
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
         <ProjectStatusBadge status={project.status} />
+        <ProjectPlacementBadge project={project} />
         {project.status === 'LIVE' && <Badge variant="success"><ShieldCheck size={13} /> Checked by Cash My Property</Badge>}
         {project.projectRef && <Badge>{project.projectRef}</Badge>}
         {project.rera && <Badge>{project.rera}</Badge>}

@@ -7,6 +7,7 @@ import { SearchInput } from '../../components/ui';
 import { useDebounce } from '../../hooks';
 import { errorMessage } from '../../utils/developerMappers';
 import { FreeAllowanceChip } from '../../components/common/FreeAllowance';
+import { ProjectPlacementBadge } from './ProjectDetailPage';
 
 const FILTERS = ['ALL', 'LIVE', 'IN_REVIEW', 'DRAFT', 'REJECTED', 'HANDED_OVER', 'SOLD_OUT'];
 
@@ -131,6 +132,7 @@ export default function ProjectsPage() {
                     </td>
                     <td>
                       <ProjectStatusBadge status={p.status} />
+                      <span style={{ display: 'block', marginTop: 4 }}><ProjectPlacementBadge project={p} /></span>
                       {issues.length > 0 && (
                         <span style={{ display: 'block', fontSize: 12, marginTop: 4, color: 'var(--cmp-warning)', fontWeight: 600 }}>
                           {issues.length} {issues.length === 1 ? 'thing' : 'things'} missing

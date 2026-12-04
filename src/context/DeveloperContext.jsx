@@ -271,6 +271,16 @@ export function DeveloperProvider({ children }) {
     else await loadProject(id);
   }, [loadProject]);
 
+  // Featured / Premium (credits) — kind FEATURED | PREMIUM
+  const placeProject = useCallback(async (id, kind) => {
+    const res = await (kind === 'PREMIUM' ? developerApi.premiumProject(id) : developerApi.featureProject(id));
+    if (res?.data) {
+      const mapped = mapProject(res.data);
+      storeDetail(mapped);
+      setLiveProjects((prev) => prev.map((p) => (p.id === id ? { ...p, placement: mapped.placement, featuredUntil: mapped.featuredUntil, premiumUntil: mapped.premiumUntil, can: mapped.can } : p)));
+    } else await loadProject(id);
+  }, [loadProject]);
+
   // ── Availability ─────────────────────────────────────────
   const loadAvailability = useCallback(async () => {
     const res = await developerApi.availability();
@@ -455,6 +465,7 @@ export function DeveloperProvider({ children }) {
       updateDocument,
       deleteProject,
       markSoldOut,
+      placeProject,
 
       availability: liveAvailability,
       loadAvailability,
@@ -490,7 +501,7 @@ export function DeveloperProvider({ children }) {
     companyName, options, projectOptions, roles, liveProjects, liveProjectMeta, liveDetails,
     liveEnquiries, liveEnquiryMeta, liveTeam, liveTeamMeta, liveProfile,
     liveHome, liveAvailability, loadProjects, loadProject, loadOptions, saveProject, updateProject, updateDocument,
-    deleteProject, markSoldOut, loadAvailability, moveUnit, loadMovements, loadEnquiries, pickUpEnquiry, updateEnquiry,
+    deleteProject, markSoldOut, placeProject, loadAvailability, moveUnit, loadMovements, loadEnquiries, pickUpEnquiry, updateEnquiry,
     loadTeam, loadRoles, updateMember, addMember, removeMember, loadProfile, saveProfile, loadHome, uploadFile, exportCsv
   ]);
 

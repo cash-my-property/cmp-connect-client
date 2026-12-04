@@ -38,6 +38,9 @@ export const developerApi = {
   updateProject: (id, payload) => apiRequest(`${BASE}/projects/${encodeURIComponent(id)}`, json('PATCH', payload)),
   deleteProject: (id) => apiRequest(`${BASE}/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   markSoldOut: (id) => apiRequest(`${BASE}/projects/${encodeURIComponent(id)}/sold-out`, { method: 'POST' }),
+  // Paid placement (credits): Featured / Premium — jawab = project detail
+  featureProject: (id) => apiRequest(`${BASE}/projects/${encodeURIComponent(id)}/feature`, { method: 'POST' }),
+  premiumProject: (id) => apiRequest(`${BASE}/projects/${encodeURIComponent(id)}/premium`, { method: 'POST' }),
   exportProjects: () => downloadCsv(`${BASE}/projects/export`, null, 'Could not export projects.'),
 
   /** kind: photo | brochure | document | video */

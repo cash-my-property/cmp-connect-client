@@ -118,10 +118,23 @@ export const PLACEMENT = {
   FEATURED: { label: 'Featured', field: 'featuredUntil', badge: 'badge-neutral', bg: 'var(--cmp-info)' },
   BOOST: { label: 'Boosted', field: 'boostedUntil', badge: 'badge-neutral', bg: 'var(--cmp-success)' }
 };
-// { label, until, badge, bg } ya null
+const isFuture = (d) => !!d && new Date(d) > new Date();
+// Ye placement abhi chal raha hai? (date se; backend placement sirf PREMIUM/FEATURED/STANDARD deta hai)
+export function hasPlacement(l, kind) {
+  const p = l && PLACEMENT[kind];
+  if (!p) return false;
+  if (kind === 'BOOST' && l.boosted === true) return true;
+  return isFuture(l[p.field]) || (l[p.field] === undefined && l.placement === kind);
+}
+// Sab se ooncha chalta placement: SPOTLIGHT > PREMIUM > FEATURED > BOOST > null
+export function placementKey(l) {
+  return l ? ['SPOTLIGHT', 'PREMIUM', 'FEATURED', 'BOOST'].find((k) => hasPlacement(l, k)) || null : null;
+}
+// { label, until, badge, bg, key } ya null
 export function placementInfo(l) {
-  const p = l && PLACEMENT[l.placement];
-  return p ? { ...p, key: l.placement, until: l[p.field] || null } : null;
+  const key = placementKey(l);
+  const p = key && PLACEMENT[key];
+  return p ? { ...p, key, until: l[p.field] || null } : null;
 }
 
 export const rateOf = (rates, key) => (Array.isArray(rates) ? rates.find((r) => r.key === key) : null) || null;
@@ -165,6 +178,8 @@ const LEDGER_REASON = {
   EXPIRE: 'Unused plan credits expired',
   RTO_SUBMIT: 'Real Time Offer property entered',
   PROJECT_SUBMIT: 'Project submitted',
+  PROJECT_FEATURED: 'Featured project',
+  PROJECT_PREMIUM: 'Premium project',
   CREDIT_RETURN: 'Credits returned by CMP',
   TOPUP_EXPIRED: 'Top-up credits expired'
 };
@@ -205,10 +220,11 @@ export function quoteCredits(q) {
 
 // Ledger entry kis cheez ki hai → link (ref.listingId RTO/project ke liye unka id hota hai)
 export function ledgerLink(e) {
+  if (e?.ref?.projectId) return { to: `/developer/projects/${e.ref.projectId}`, label: 'View project' };
   const id = e?.ref?.listingId;
   if (!id) return null;
   if (e.reason === 'RTO_SUBMIT') return { to: `/rto/${id}`, label: 'View property' };
-  if (e.reason === 'PROJECT_SUBMIT') return { to: `/developer/projects/${id}`, label: 'View project' };
+  if (String(e.reason || '').startsWith('PROJECT_')) return { to: `/developer/projects/${id}`, label: 'View project' };
   return { to: `/properties/${id}/edit`, label: 'View listing' };
 }
 

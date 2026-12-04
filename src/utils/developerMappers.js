@@ -85,6 +85,11 @@ export function mapProject(p) {
     // Pehli dafa submit kab hua (credits sirf pehli dafa) — null = kabhi nahi
     firstSubmittedAt: p.firstSubmittedAt || null,
     rejectionReason: str(p.rejectionReason),
+    // Paid placement: PREMIUM / FEATURED / STANDARD + kab tak; can.feature / can.premium (sirf LIVE)
+    placement: p.placement || 'STANDARD',
+    featuredUntil: p.featuredUntil || null,
+    premiumUntil: p.premiumUntil || null,
+    can: p.can || {},
     handoverDate: dateOnly(p.handoverDate),
     launchDate: dateOnly(p.launchDate),
     buildPct: Number(p.buildPct) || 0,

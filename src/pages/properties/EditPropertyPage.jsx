@@ -6,7 +6,7 @@ import { useNavigate, useParams, NavLink } from 'react-router-dom';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { CreditCostNote, listingWasLive } from '../../components/common/CreditCost';
 import { useApp } from '../../context/AppContext';
-import { rateOf, fmtDate, placementInfo } from '../../utils/billing';
+import { rateOf, fmtDate, placementInfo, hasPlacement } from '../../utils/billing';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
 import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
@@ -763,7 +763,7 @@ export default function EditPropertyPage() {
     const r = { PREMIUM: premiumRate, FEATURED: featureRate, BOOST: boostRate }[kind];
     const label = { PREMIUM: 'Premium placement', FEATURED: 'Featured placement', BOOST: 'Smart Boost' }[kind];
     const days = r?.durationDays || 7;
-    const extend = listingData?.placement === kind;
+    const extend = hasPlacement(listingData, kind);
     if (!await confirmDialog(`${extend ? 'Extend' : 'Turn on'} ${label} for ${days} days?
 
 This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`)) return;
@@ -951,17 +951,17 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
           )}
           {canActions.feature && !onHold && (
             <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('FEATURED')}>
-              <span>{listingData?.placement === 'FEATURED' ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits` : ''}</span>
+              <span>{hasPlacement(listingData, 'FEATURED') ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits` : ''}</span>
             </button>
           )}
           {canActions.premium && !onHold && (
             <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('PREMIUM')}>
-              <span>{listingData?.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits` : ''}</span>
+              <span>{hasPlacement(listingData, 'PREMIUM') ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits` : ''}</span>
             </button>
           )}
           {canActions.boost && !onHold && (
             <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('BOOST')}>
-              <span>{listingData?.placement === 'BOOST' ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits` : ''}</span>
+              <span>{hasPlacement(listingData, 'BOOST') ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits` : ''}</span>
             </button>
           )}
 

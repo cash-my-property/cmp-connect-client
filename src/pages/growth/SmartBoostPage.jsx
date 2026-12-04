@@ -6,7 +6,7 @@ import cmpConnectApi from '../../services/cmpConnectApi';
 import { confirmDialog, toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import usePersistentState from '../../hooks/usePersistentState';
-import { rateOf, fmtDate, placementInfo } from '../../utils/billing';
+import { rateOf, fmtDate, placementInfo, placementKey, hasPlacement } from '../../utils/billing';
 import { RT_RESYNC, useRealtime } from '../../services/realtime';
 
 // Smart Boost — POST /listings/:id/boost (rate GET /billing/rates key "boost", admin badal sakta hai).
@@ -59,7 +59,7 @@ export default function SmartBoostPage() {
   };
 
   const handleBoost = async (l) => {
-    const extend = l.placement === 'BOOST';
+    const extend = hasPlacement(l, 'BOOST');
     const ok = await confirmDialog({
       title: `${extend ? 'Extend' : 'Turn on'} Smart Boost for ${l.listingRef || 'this listing'} for ${days} days?`,
       message: `It shows above standard listings in search and on the community page. This uses ${cost.toLocaleString('en-US')} credits from your wallet.`,
@@ -70,7 +70,7 @@ export default function SmartBoostPage() {
     try {
       const res = await cmpConnectApi.boostListing(l.id);
       const updated = res?.data || null;
-      setListings((prev) => prev.map((x) => (x.id === l.id ? { ...x, ...(updated || {}), placement: updated?.placement || 'BOOST' } : x)));
+      setListings((prev) => prev.map((x) => (x.id === l.id ? { ...x, ...(updated || {}), boostedUntil: updated?.boostedUntil || x.boostedUntil, boosted: true } : x)));
       toast.success(`Smart Boost is on for ${l.listingRef || 'the listing'} until ${fmtDate(updated?.boostedUntil) || `${days} days from now`}.`);
     } catch (err) {
       toast.error(err?.message || 'Could not boost this listing.');
@@ -82,7 +82,7 @@ export default function SmartBoostPage() {
   const communities = useMemo(() => [...new Set(listings.map((l) => communityOf(l.location)))].filter((c) => c !== '—').sort(), [listings]);
 
   // Suggestions: boost ho sakti hain (abhi boost nahi); Results: abhi boosted
-  const inTab = useCallback((l) => (activeTab === 'results' ? l.placement === 'BOOST' : l.can?.boost && l.placement !== 'BOOST'), [activeTab]);
+  const inTab = useCallback((l) => (activeTab === 'results' ? hasPlacement(l, 'BOOST') : l.can?.boost && !hasPlacement(l, 'BOOST')), [activeTab]);
   const base = useMemo(() => listings.filter(inTab).filter((l) => communityFilter === 'All' || communityOf(l.location) === communityFilter), [listings, inTab, communityFilter]);
   const filteredItems = useMemo(() => {
     const rows = base
@@ -99,8 +99,8 @@ export default function SmartBoostPage() {
     good: base.filter((l) => levelOf(l.qualityScore) === 'good').length,
     low: base.filter((l) => levelOf(l.qualityScore) === 'low').length
   };
-  const boostedCount = listings.filter((l) => l.placement === 'BOOST').length;
-  const higherCount = listings.filter((l) => ['SPOTLIGHT', 'PREMIUM', 'FEATURED'].includes(l.placement)).length;
+  const boostedCount = listings.filter((l) => hasPlacement(l, 'BOOST')).length;
+  const higherCount = listings.filter((l) => ['SPOTLIGHT', 'PREMIUM', 'FEATURED'].includes(placementKey(l))).length;
   const canBoost = can ? can('listings.update') : true;
 
   return (
@@ -259,12 +259,12 @@ export default function SmartBoostPage() {
                     </td>
                     <td style={{ textAlign: 'end' }}>
                       {l.can?.boost && canBoost ? (
-                        <button type="button" className={`btn ${l.placement === 'BOOST' ? 'btn-outline' : 'btn-primary'} btn-sm`} style={{ minWidth: '110px' }}
+                        <button type="button" className={`btn ${hasPlacement(l, 'BOOST') ? 'btn-outline' : 'btn-primary'} btn-sm`} style={{ minWidth: '110px' }}
                           disabled={busyId === l.id || short}
                           title={short ? `You need ${cost} credits. Add credits from the wallet.` : undefined}
                           onClick={() => handleBoost(l)}>
                           {busyId === l.id ? <RefreshCw size={14} className="spin" /> : <Zap size={14} />}
-                          <span>{l.placement === 'BOOST' ? 'Extend' : 'Boost'}{cost ? ` (${cost})` : ''}</span>
+                          <span>{hasPlacement(l, 'BOOST') ? 'Extend' : 'Boost'}{cost ? ` (${cost})` : ''}</span>
                         </button>
                       ) : (
                         <span className="faint" style={{ fontSize: '12.5px' }}>—</span>

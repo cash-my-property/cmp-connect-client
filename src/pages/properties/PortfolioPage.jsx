@@ -4,7 +4,7 @@ import { confirmDialog, toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { rateOf, fmtDate, placementInfo } from '../../utils/billing';
+import { rateOf, fmtDate, placementInfo, placementKey, hasPlacement } from '../../utils/billing';
 import {
   CountBadge,
   SearchInput,
@@ -277,7 +277,7 @@ export default function PortfolioPage() {
       const f = advancedFilters;
       if (f.purpose && String(l.purpose || '').toUpperCase() !== f.purpose.toUpperCase()) return false;
       if (f.propertyType && String(l.typeLabel || l.propertyType || '').toLowerCase() !== f.propertyType.toLowerCase()) return false;
-      if (f.tier && String(l.placement || 'standard').toLowerCase() !== f.tier.toLowerCase()) return false;
+      if (f.tier && String(placementKey(l) || 'standard').toLowerCase() !== f.tier.toLowerCase()) return false;
       if (f.verification) {
         const ver = String(l.verificationStatus || l.verification || '').toLowerCase();
         if (f.verification === 'verified' && ver !== 'verified') return false;
@@ -467,7 +467,7 @@ export default function PortfolioPage() {
     const r = { PREMIUM: premiumRate, FEATURED: featureRate, BOOST: boostRate }[kind];
     const label = { PREMIUM: 'Premium', FEATURED: 'Featured', BOOST: 'Smart Boost' }[kind];
     const days = r?.durationDays || 7;
-    const extend = listing.placement === kind;
+    const extend = hasPlacement(listing, kind);
     const ok = await confirmDialog(
       `${extend ? 'Extend' : 'Turn on'} ${label}${kind === 'BOOST' ? '' : ' placement'} for ${listing.listingRef || 'this listing'} for ${days} days?
 
@@ -1483,7 +1483,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                 onClick={() => handlePlacement(listing, 'FEATURED')}
                               >
                                 <Star size={14} />
-                                <span>{listing.placement === 'FEATURED' ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits / ${featureRate.durationDays || 7}d` : ''}</span>
+                                <span>{hasPlacement(listing, 'FEATURED') ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits / ${featureRate.durationDays || 7}d` : ''}</span>
                               </button>
                             )}
                             {listing.can?.premium && (
@@ -1494,7 +1494,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                 onClick={() => handlePlacement(listing, 'PREMIUM')}
                               >
                                 <Crown size={14} />
-                                <span>{listing.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits / ${premiumRate.durationDays || 7}d` : ''}</span>
+                                <span>{hasPlacement(listing, 'PREMIUM') ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits / ${premiumRate.durationDays || 7}d` : ''}</span>
                               </button>
                             )}
                             {listing.can?.boost && (
@@ -1505,7 +1505,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                 onClick={() => handlePlacement(listing, 'BOOST')}
                               >
                                 <Zap size={14} />
-                                <span>{listing.placement === 'BOOST' ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits / ${boostRate.durationDays || 7}d` : ''}</span>
+                                <span>{hasPlacement(listing, 'BOOST') ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits / ${boostRate.durationDays || 7}d` : ''}</span>
                               </button>
                             )}
 
@@ -2328,7 +2328,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                   onClick={() => handlePlacement(listing, 'FEATURED')}
                                 >
                                   <Star size={14} />
-                                  <span>{listing.placement === 'FEATURED' ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits / ${featureRate.durationDays || 7}d` : ''}</span>
+                                  <span>{hasPlacement(listing, 'FEATURED') ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits / ${featureRate.durationDays || 7}d` : ''}</span>
                                 </button>
                               )}
                               {listing.can?.premium && (
@@ -2339,7 +2339,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                   onClick={() => handlePlacement(listing, 'PREMIUM')}
                                 >
                                   <Crown size={14} />
-                                  <span>{listing.placement === 'PREMIUM' ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits / ${premiumRate.durationDays || 7}d` : ''}</span>
+                                  <span>{hasPlacement(listing, 'PREMIUM') ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits / ${premiumRate.durationDays || 7}d` : ''}</span>
                                 </button>
                               )}
                               {listing.can?.boost && (
@@ -2350,7 +2350,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                   onClick={() => handlePlacement(listing, 'BOOST')}
                                 >
                                   <Zap size={14} />
-                                  <span>{listing.placement === 'BOOST' ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits / ${boostRate.durationDays || 7}d` : ''}</span>
+                                  <span>{hasPlacement(listing, 'BOOST') ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits / ${boostRate.durationDays || 7}d` : ''}</span>
                                 </button>
                               )}
 
