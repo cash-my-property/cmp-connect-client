@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { Coins, Star, Clock, X, Sparkles, RefreshCw, Crown, Info } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -12,7 +12,8 @@ import { fmtDate } from '../../utils/billing';
 
 // Community Spotlight — hafta-war auction (Monday 00:00 Dubai) har community × offering.
 //   GET /insights/spotlight → { settings, auctions, entries, current, eligible, minQuality }
-//   POST /insights/spotlight/bids { listingId, credits } → { auction, bid, charged, balance }
+//   POST /insights/spotlight/bids { listingId | rtoPropertyId, credits } → { auction, bid, charged, balance }
+//   eligibleRto[] = Real Time Offer properties (SALE); bid/current rows: kind LISTING | RTO + item { reference, title, coverImage }
 // Credits offer par foran katte hain; outbid → poore wapas (bell); leading raise → sirf farq.
 const n = (v) => Number(v || 0).toLocaleString('en-US');
 const keyOf = (s) => String(s || '').trim().toLowerCase();
@@ -36,6 +37,10 @@ function useNow(ms = 30000) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
   return now;
 }
+
+// Bid / winner row ka card: item (naya) ya listing / rtoProperty (purana)
+const itemOf = (x) => x?.item || x?.listing || x?.rtoProperty || null;
+const itemLink = (x) => (x?.kind === 'RTO' ? `/rto/${itemOf(x)?.id}` : `/properties/${itemOf(x)?.id}/edit`);
 
 export default function CommunitySpotlightPage() {
   const { authToken, walletBalance, agency } = useApp();
@@ -71,7 +76,11 @@ export default function CommunitySpotlightPage() {
 
   const settings = data?.settings || {};
   const auctions = Array.isArray(data?.auctions) ? data.auctions : [];
-  const eligible = Array.isArray(data?.eligible) ? data.eligible : [];
+  // Listings + Real Time Offer properties ek hi list mein (id dono collections mein unique)
+  const eligible = useMemo(() => [
+    ...(Array.isArray(data?.eligible) ? data.eligible : []).map((l) => ({ ...l, kind: 'LISTING' })),
+    ...(Array.isArray(data?.eligibleRto) ? data.eligibleRto : []).map((r) => ({ ...r, purpose: r.purpose || 'SALE', kind: 'RTO' }))
+  ], [data]);
   const current = Array.isArray(data?.current) ? data.current : [];
   const minQuality = data?.minQuality || 80;
   const balance = walletBalance ?? agency?.credits ?? 0;
@@ -87,19 +96,21 @@ export default function CommunitySpotlightPage() {
   const openOffer = useCallback((a, preferListingId = null) => {
     const options = listingsFor(a);
     setLot(a);
-    setListingId(String(preferListingId || (a.leading && a.myBid?.listingId) || a.myBid?.listingId || options[0]?.id || ''));
+    const mineId = a.myBid?.rtoPropertyId || a.myBid?.listingId;
+    setListingId(String(preferListingId || mineId || options[0]?.id || ''));
     setAmount(String(a.minNextCredits || settings.minCredits || 100));
   }, [listingsFor, settings.minCredits]);
 
   // /growth/spotlight?listing=<id> (Spotlighted page se) → us listing ka auction khol do
   useEffect(() => {
-    const want = params.get('listing');
+    const want = params.get('listing') || params.get('rto');
     if (!want || !data) return;
     const l = eligible.find((x) => String(x.id) === want);
     const a = l && auctions.find((x) => keyOf(x.community) === keyOf(l.location) && String(x.offering).toUpperCase() === String(l.purpose).toUpperCase());
     if (a) openOffer(a, l.id);
     else if (want) toast.error('This listing is not eligible for a spotlight offer right now.');
     params.delete('listing');
+    params.delete('rto');
     setParams(params, { replace: true });
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -115,7 +126,8 @@ export default function CommunitySpotlightPage() {
     if (!lot || !listingId || tooLow) return;
     setSending(true);
     try {
-      const res = await cmpConnectApi.placeSpotlightBid({ listingId, credits: value }, authToken);
+      const picked = eligible.find((x) => String(x.id) === String(listingId));
+      const res = await cmpConnectApi.placeSpotlightBid(picked?.kind === 'RTO' ? { rtoPropertyId: listingId, credits: value } : { listingId, credits: value }, authToken);
       const d = res?.data || {};
       toast.success(
         `${raising ? 'Offer raised' : 'Offer placed'} for ${lot.community} (${offeringLabel(lot.offering)}): ${n(value)} credits. ${n(d.charged ?? chargeNow)} taken from your wallet${d.balance != null ? `, ${n(d.balance)} left` : ''}.`,
@@ -204,13 +216,14 @@ export default function CommunitySpotlightPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
             {current.map((c) => (
               <div key={c.id} className="card" style={{ padding: 14, display: 'flex', gap: 12, alignItems: 'center', borderColor: c.mine ? 'var(--cmp-brand)' : undefined }}>
-                {c.listing?.coverImage
-                  ? <img src={c.listing.coverImage} alt="" style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
+                {itemOf(c)?.coverImage
+                  ? <img src={itemOf(c).coverImage} alt="" style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
                   : <span style={{ width: 48, height: 48, borderRadius: 8, background: 'var(--cmp-brand-subtle)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Crown size={20} color="var(--cmp-brand)" /></span>}
                 <div style={{ minWidth: 0 }}>
                   <strong style={{ display: 'block' }}>{c.community} · {offeringLabel(c.offering)}</strong>
                   <span className="muted" style={{ fontSize: 12.5, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {c.mine ? (c.listing ? <NavLink to={`/properties/${c.listing.id}/edit`}>{c.listing.reference || c.listing.title}</NavLink> : 'Your listing') : 'Another company'}
+                    {c.mine ? (itemOf(c) ? <NavLink to={itemLink(c)}>{itemOf(c).reference || itemOf(c).title}</NavLink> : 'Your listing') : 'Another company'}
+                    {c.mine && c.kind === 'RTO' && <span className="faint"> · Real Time Offer</span>}
                   </span>
                   <span className="faint" style={{ fontSize: 12 }}>Until {fmtDate(c.spotlightUntil) || '—'}</span>
                 </div>
@@ -247,7 +260,7 @@ export default function CommunitySpotlightPage() {
               <tr>
                 <td colSpan="6" style={{ textAlign: 'center', padding: '36px' }} className="muted">
                   {eligible.length === 0
-                    ? <>None of your live listings can take part yet. A listing needs a quality score of {minQuality}+. <NavLink to="/properties">Improve a listing</NavLink></>
+                    ? <>None of your live listings or Real Time Offers can take part yet. A listing needs a quality score of {minQuality}+. <NavLink to="/properties">Improve a listing</NavLink></>
                     : auctions.length === 0 ? 'No spotlight auctions are open right now.' : `No ${offering} auctions in your communities.`}
                 </td>
               </tr>
@@ -279,7 +292,7 @@ export default function CommunitySpotlightPage() {
                             <span style={{ fontWeight: 700, color: a.leading ? 'var(--cmp-success)' : 'var(--cmp-text-muted)' }}>{n(a.myBid.credits)}</span>
                             {statusBadge(a)}
                           </span>
-                          {a.myBid.listing && <span className="faint" style={{ display: 'block', fontSize: 12 }}>{a.myBid.listing.reference || a.myBid.listing.title}</span>}
+                          {itemOf(a.myBid) && <span className="faint" style={{ display: 'block', fontSize: 12 }}>{itemOf(a.myBid).reference || itemOf(a.myBid).title}{a.myBid.kind === 'RTO' ? ' · Real Time Offer' : ''}</span>}
                         </>
                       ) : (
                         <span className="muted">—</span>
@@ -320,10 +333,10 @@ export default function CommunitySpotlightPage() {
             </p>
             <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
               <div>
-                <label htmlFor="spot-listing">Listing to put in the spotlight</label>
+                <label htmlFor="spot-listing">Property to put in the spotlight</label>
                 <select id="spot-listing" value={listingId} onChange={(e) => setListingId(e.target.value)} required style={{ width: '100%', height: 40 }}>
                   {listingsFor(lot).map((l) => (
-                    <option key={l.id} value={l.id}>{l.reference} · {l.title} · quality {l.qualityScore}</option>
+                    <option key={l.id} value={l.id}>{l.reference} · {l.title} · {l.kind === 'RTO' ? 'Real Time Offer' : `quality ${l.qualityScore}`}</option>
                   ))}
                 </select>
               </div>

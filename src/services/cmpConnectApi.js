@@ -1601,8 +1601,10 @@ export const cmpConnectApi = {
    * POST /api/cmpConnect/insights/spotlight/bids { listingId, credits } → 201 { auction, bid, charged, balance }
    * 400 kam credits / quality · 402 wallet kam · 409 window band ya koi aage nikal gaya
    */
-  async placeSpotlightBid({ listingId, credits }, token) {
-    return apiRequest('/api/cmpConnect/insights/spotlight/bids', { method: 'POST', token, body: JSON.stringify({ listingId, credits }) });
+  // Listing ya Real Time Offer property — ek hi bhejo (dono = 400)
+  async placeSpotlightBid({ listingId, rtoPropertyId, credits }, token) {
+    const body = rtoPropertyId ? { rtoPropertyId, credits } : { listingId, credits };
+    return apiRequest('/api/cmpConnect/insights/spotlight/bids', { method: 'POST', token, body: JSON.stringify(body) });
   },
 
   // ───────────────────────────────────────────────
@@ -1667,6 +1669,11 @@ export const cmpConnectApi = {
    * 62. Get RTO Property Detail
    * GET /api/cmpConnect/rto/properties/:id
    */
+  // RTO paid placement (credits, listings wale rates): kind FEATURED | PREMIUM | BOOST → RTO detail
+  async placeRtoProperty(id, kind, options = {}) {
+    const path = { FEATURED: 'feature', PREMIUM: 'premium', BOOST: 'boost' }[kind];
+    return apiRequest(`/api/cmpConnect/rto/properties/${id}/${path}`, { method: 'POST', ...options });
+  },
   async getRtoProperty(id, token) {
     return apiRequest(`/api/cmpConnect/rto/properties/${id}`, {
       method: 'GET',

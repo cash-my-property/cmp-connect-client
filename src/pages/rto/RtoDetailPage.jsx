@@ -8,6 +8,7 @@ import { publicAuctionUrl } from '../../utils/publicLinks';
 import PropertyGallery from '../../components/common/PropertyGallery';
 import { CreditCostNote } from '../../components/common/CreditCost';
 import { RT_RESYNC, useRealtime } from '../../services/realtime';
+import { rateOf, fmtDate, hasPlacement } from '../../utils/billing';
 import {
   ArrowLeft,
   Clock,
@@ -29,6 +30,8 @@ import {
   ChevronRight,
   Eye,
   Edit3,
+  Zap,
+  Star,
   Trash2,
   X,
   UploadCloud,
@@ -57,7 +60,11 @@ function formatCountdown(targetMs) {
 export default function RtoDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { account, authToken, can: appCan } = useApp();
+  const { account, authToken, can: appCan, creditRates } = useApp();
+  const featureRate = rateOf(creditRates, 'featured');
+  const premiumRate = rateOf(creditRates, 'premium');
+  const boostRate = rateOf(creditRates, 'boost');
+  const [placing, setPlacing] = useState('');
 
   const [property, setProperty] = useState(null);
   const [bidsData, setBidsData] = useState(null);
@@ -262,6 +269,40 @@ export default function RtoDetailPage() {
     }
   };
 
+  // Featured / Premium / Smart Boost (credits) — listings jaisa; chal raha ho to muddat aage
+  const handlePlacement = async (kind) => {
+    const r = { PREMIUM: premiumRate, FEATURED: featureRate, BOOST: boostRate }[kind];
+    const label = { PREMIUM: 'Premium placement', FEATURED: 'Featured placement', BOOST: 'Smart Boost' }[kind];
+    const days = r?.durationDays || 7;
+    const extend = hasPlacement(property, kind);
+    const ok = await confirmDialog({
+      title: `${extend ? 'Extend' : 'Turn on'} ${label}?`,
+      message: `${kind === 'BOOST' ? 'Smart Boost moves this Real Time Offer above standard ones on the website. Buyers do not see a badge.' : `${label} shows a ${kind === 'PREMIUM' ? 'Premium' : 'Featured'} label on the Real Time Offer card and puts it higher on the website.`} ${extend ? `This adds ${days} more days.` : `It runs for ${days} days.`}
+
+This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'the listed'} credits from your wallet.`,
+      confirmLabel: extend ? 'Extend' : 'Turn on'
+    });
+    if (!ok) return;
+    setPlacing(kind);
+    setAgencyActionError(null);
+    setAgencyActionSuccess(null);
+    try {
+      const res = await cmpConnectApi.placeRtoProperty(id, kind, { token });
+      if (res?.data && typeof res.data === 'object') setProperty((prev) => ({ ...prev, ...res.data }));
+      setAgencyActionSuccess(`${label} is on for ${extend ? `${days} more` : days} days.`);
+      await loadData(true);
+    } catch (err) {
+      const d = err?.data?.details || err?.data || {};
+      if (err?.status === 402 || d.code === 'INSUFFICIENT_CREDITS' || err?.data?.code === 'INSUFFICIENT_CREDITS') {
+        setAgencyActionError(<>Not enough credits{d.needed != null ? ` (needs ${d.needed}, you have ${d.balance ?? 0})` : ''}. <NavLink to="/wallet" style={{ textDecoration: 'underline' }}>Top up your wallet</NavLink></>);
+      } else {
+        setAgencyActionError(err.message || 'Could not turn on the placement.');
+      }
+    } finally {
+      setPlacing('');
+    }
+  };
+
   // Handle Delete Draft (DELETE /rto/properties/:id)
   const handleDeleteDraft = async () => {
     if (!await confirmDialog('Delete this draft property?')) return;
@@ -424,6 +465,18 @@ export default function RtoDetailPage() {
           <span className="badge badge-neutral" style={{ fontSize: '11px' }}>
             {propertyCategory} · {propertyPlan} · {propertyType}
           </span>
+          {/* Paid placements: Spotlight + tier; Boost alag (buyer ko nahi dikhta) */}
+          {property?.spotlightUntil && (
+            <span className="badge badge-brand" style={{ fontSize: '11px' }}>Spotlight till {fmtDate(property.spotlightUntil)}</span>
+          )}
+          {['PREMIUM', 'FEATURED'].filter((k) => hasPlacement(property, k)).slice(0, 1).map((k) => (
+            <span key={k} className={`badge ${k === 'PREMIUM' ? 'badge-accent' : 'badge-neutral'}`} style={{ fontSize: '11px' }}>
+              {k === 'PREMIUM' ? 'Premium' : 'Featured'} till {fmtDate(k === 'PREMIUM' ? property.premiumUntil : property.featuredUntil)}
+            </span>
+          ))}
+          {hasPlacement(property, 'BOOST') && (
+            <span className="badge badge-success" style={{ fontSize: '11px' }}>Boost on till {fmtDate(property.boostedUntil)}</span>
+          )}
         </div>
 
         <div className="row" style={{ gap: '8px' }}>
@@ -449,6 +502,28 @@ export default function RtoDetailPage() {
               <ExternalLink size={14} />
               <span>View on CMP Dubai</span>
             </a>
+          )}
+
+          {can.boost && (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => handlePlacement('BOOST')} disabled={!!placing}
+              title={boostRate ? `${boostRate.credits} credits for ${boostRate.durationDays || 7} days` : undefined}>
+              <Zap size={14} />
+              <span>{placing === 'BOOST' ? 'Saving…' : `${hasPlacement(property, 'BOOST') ? 'Extend Smart Boost' : 'Smart Boost'}${boostRate ? ` · ${boostRate.credits} cr` : ''}`}</span>
+            </button>
+          )}
+          {can.feature && (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => handlePlacement('FEATURED')} disabled={!!placing}
+              title={featureRate ? `${featureRate.credits} credits for ${featureRate.durationDays || 7} days` : undefined}>
+              <Star size={14} />
+              <span>{placing === 'FEATURED' ? 'Saving…' : `${hasPlacement(property, 'FEATURED') ? 'Extend Featured' : 'Make Featured'}${featureRate ? ` · ${featureRate.credits} cr` : ''}`}</span>
+            </button>
+          )}
+          {can.premium && (
+            <button type="button" className="btn btn-accent btn-sm" onClick={() => handlePlacement('PREMIUM')} disabled={!!placing}
+              title={premiumRate ? `${premiumRate.credits} credits for ${premiumRate.durationDays || 7} days` : undefined}>
+              <Star size={14} />
+              <span>{placing === 'PREMIUM' ? 'Saving…' : `${hasPlacement(property, 'PREMIUM') ? 'Extend Premium' : 'Make Premium'}${premiumRate ? ` · ${premiumRate.credits} cr` : ''}`}</span>
+            </button>
           )}
 
           {canDelete && (

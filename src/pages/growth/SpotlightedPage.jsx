@@ -48,14 +48,17 @@ export default function SpotlightedPage() {
   }, [fetchSpotlightData]);
   useRealtime(['spotlight:update', RT_RESYNC], () => fetchSpotlightData());
 
-  const eligibleListings = (apiData?.eligible || [])
-    .filter((l) => matchesOffering(offering, l.purpose));
+  const eligibleListings = [
+    ...(apiData?.eligible || []).map((l) => ({ ...l, kind: 'LISTING' })),
+    ...(apiData?.eligibleRto || []).map((r) => ({ ...r, purpose: r.purpose || 'SALE', kind: 'RTO' }))
+  ].filter((l) => matchesOffering(offering, l.purpose));
+  const itemOf = (c) => c?.item || c?.listing || c?.rtoProperty || null;
 
   const minQuality = apiData?.minQuality || 80;
   const biddingAvailable = apiData?.biddingAvailable || false;
   // Meri jo listings abhi spotlight par hain (auction jeet kar)
   const mineNow = (apiData?.current || []).filter((c) => c.mine);
-  const spotlightUntilOf = (l) => l.spotlightUntil || mineNow.find((c) => String(c.listing?.id) === String(l.id))?.spotlightUntil || null;
+  const spotlightUntilOf = (l) => l.spotlightUntil || mineNow.find((c) => String(itemOf(c)?.id) === String(l.id))?.spotlightUntil || null;
 
   const handleCopy = (id, e) => {
     e.stopPropagation();
@@ -171,14 +174,14 @@ export default function SpotlightedPage() {
       {mineNow.length > 0 ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
           {mineNow.map((c) => (
-            <NavLink key={c.id} to={c.listing ? `/properties/${c.listing.id}/edit` : '/growth/spotlight'} className="card"
+            <NavLink key={c.id} to={itemOf(c) ? (c.kind === 'RTO' ? `/rto/${itemOf(c).id}` : `/properties/${itemOf(c).id}/edit`) : '/growth/spotlight'} className="card"
               style={{ padding: 14, display: 'flex', gap: 12, alignItems: 'center', borderColor: 'var(--cmp-brand)', color: 'inherit', textDecoration: 'none' }}>
-              {c.listing?.coverImage
-                ? <img src={c.listing.coverImage} alt="" style={{ width: 56, height: 56, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
+              {itemOf(c)?.coverImage
+                ? <img src={itemOf(c).coverImage} alt="" style={{ width: 56, height: 56, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
                 : <span style={{ width: 56, height: 56, borderRadius: 8, background: 'var(--cmp-brand-subtle)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Sparkles size={22} color="var(--cmp-brand)" /></span>}
               <div style={{ minWidth: 0 }}>
                 <span className="badge badge-brand">Spotlight</span>
-                <strong style={{ display: 'block', marginTop: 4 }}>{c.listing?.reference || c.listing?.title || 'Your listing'}</strong>
+                <strong style={{ display: 'block', marginTop: 4 }}>{itemOf(c)?.reference || itemOf(c)?.title || 'Your listing'}{c.kind === 'RTO' ? ' · Real Time Offer' : ''}</strong>
                 <span className="muted" style={{ fontSize: 12.5 }}>{c.community} · {String(c.offering).toUpperCase() === 'RENT' ? 'Rent' : 'Sale'} · until {fmtDate(c.spotlightUntil) || '—'}</span>
               </div>
             </NavLink>
@@ -282,7 +285,7 @@ export default function SpotlightedPage() {
                               )}
                             </button>
                             <NavLink
-                              to={`/properties/${listing.id}/edit`}
+                              to={listing.kind === 'RTO' ? `/rto/${listing.id}` : `/properties/${listing.id}/edit`}
                               style={{
                                 color: 'var(--cmp-brand)',
                                 fontWeight: 600,
@@ -315,6 +318,7 @@ export default function SpotlightedPage() {
                               <span style={{ fontWeight: 600, color: 'var(--cmp-text)', display: 'block' }}>
                                 {listing.title || listing.propertyTitle}
                               </span>
+                              {listing.kind === 'RTO' && <span className="badge badge-accent" style={{ fontSize: 10.5, marginBottom: 2 }}>Real Time Offer</span>}
                               <span className="faint" style={{ fontSize: '12px' }}>
                                 {location}
                               </span>
@@ -342,8 +346,9 @@ export default function SpotlightedPage() {
                         <td style={{ padding: '14px 16px', textAlign: 'center' }}>
                           <div
                             style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                            title={`Quality Score: ${quality} / 100`}
+                            title={listing.kind === 'RTO' ? 'Real Time Offers are checked by CMP, so no quality score is needed' : `Quality Score: ${quality} / 100`}
                           >
+                            {listing.kind === 'RTO' ? <span className="faint">—</span> : (<>
                             <QualityScoreCircle score={quality} size={36} strokeWidth={3}>
                               <span
                                 style={{
@@ -360,6 +365,7 @@ export default function SpotlightedPage() {
                                 {quality}
                               </span>
                             </QualityScoreCircle>
+                            </>)}
                           </div>
                         </td>
                         <td style={{ padding: '14px 20px', textAlign: 'right' }}>
@@ -372,7 +378,7 @@ export default function SpotlightedPage() {
                               disabled={!biddingAvailable}
                               style={{ height: '32px', padding: '0 12px', opacity: !biddingAvailable ? 0.6 : 1 }}
                               title="Make an offer in this week's auction"
-                              onClick={() => navigate(`/growth/spotlight?listing=${listing.id}`)}
+                              onClick={() => navigate(`/growth/spotlight?${listing.kind === 'RTO' ? 'rto' : 'listing'}=${listing.id}`)}
                             >
                               <span>Make an offer</span>
                             </button>

@@ -8,6 +8,7 @@ import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { publicAuctionUrl } from '../../utils/publicLinks';
 import CardCarousel from '../../components/common/CardCarousel';
 import { imageUrls } from '../../utils/imageUrl';
+import { placementInfo, fmtDate as fmtPlacementDate } from '../../utils/billing';
 import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import {
   Plus,
@@ -588,8 +589,13 @@ export default function EntriesPage() {
 
                 {/* Card Body */}
                 <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
-                  <div style={{ marginBottom: '8px' }}>
+                  <div style={{ marginBottom: '8px', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                     {renderStatusBadge(item.status, item)}
+                    {placementInfo(item) && (
+                      <span className={`badge ${placementInfo(item).badge}`} style={{ fontSize: 10.5 }} title={`Until ${fmtPlacementDate(placementInfo(item).until) || '—'}`}>
+                        {placementInfo(item).label}
+                      </span>
+                    )}
                   </div>
 
                   <h3
@@ -796,7 +802,14 @@ export default function EntriesPage() {
                         {ref} {category ? `· ${category}` : ''} {type ? `· ${type}` : ''}
                       </span>
                     </td>
-                    <td>{renderStatusBadge(item.status, item)}</td>
+                    <td>
+                      {renderStatusBadge(item.status, item)}
+                      {placementInfo(item) && (
+                        <span className={`badge ${placementInfo(item).badge}`} style={{ display: 'table', marginTop: 4, fontSize: 10.5 }} title={`Until ${fmtPlacementDate(placementInfo(item).until) || '—'}`}>
+                          {placementInfo(item).label}
+                        </span>
+                      )}
+                    </td>
                     <td style={{ whiteSpace: 'nowrap' }}>{formatAed(startingPrice)}</td>
                     <td style={{ whiteSpace: 'nowrap', fontWeight: 700, color: isLive ? 'var(--cmp-brand)' : 'inherit' }}>
                       {formatAed(item.soldPrice || item.auction?.currentHighestBid)}

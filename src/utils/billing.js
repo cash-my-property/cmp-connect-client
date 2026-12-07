@@ -177,6 +177,9 @@ const LEDGER_REASON = {
   PERIOD_END: 'Unused plan credits expired',
   EXPIRE: 'Unused plan credits expired',
   RTO_SUBMIT: 'Real Time Offer property entered',
+  RTO_FEATURED: 'Real Time Offer · Featured placement',
+  RTO_PREMIUM: 'Real Time Offer · Premium placement',
+  RTO_BOOST: 'Real Time Offer · Smart Boost',
   PROJECT_SUBMIT: 'Project submitted',
   PROJECT_FEATURED: 'Featured project',
   PROJECT_PREMIUM: 'Premium project',
@@ -223,7 +226,7 @@ export function ledgerLink(e) {
   if (e?.ref?.projectId) return { to: `/developer/projects/${e.ref.projectId}`, label: 'View project' };
   const id = e?.ref?.listingId;
   if (!id) return null;
-  if (e.reason === 'RTO_SUBMIT') return { to: `/rto/${id}`, label: 'View property' };
+  if (String(e.reason || '').startsWith('RTO_')) return { to: `/rto/${id}`, label: 'View property' };
   if (String(e.reason || '').startsWith('PROJECT_')) return { to: `/developer/projects/${id}`, label: 'View project' };
   return { to: `/properties/${id}/edit`, label: 'View listing' };
 }
