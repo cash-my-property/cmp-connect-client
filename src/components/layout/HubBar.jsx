@@ -326,13 +326,13 @@ export default function HubBar() {
         tabs.push({ label: 'Refunds', path: '/wallet/refunds' });
       }
       if (!account || can('contracts.view')) {
-        tabs.push({ label: 'Contract', path: '/wallet/contract' });
+        // Contract tab chhupa hai — backend ne Contracts feature hata diya (page /wallet/contract rakha hai)
         tabs.push({ label: 'Invoices', path: '/wallet/invoices' });
       }
 
       return {
         title: 'Wallet',
-        blurb: 'Your credits, your contract with Cash My Property and its invoices.',
+        blurb: 'Your credits, your plan with Cash My Property and its invoices.',
         tabs
       };
     }
