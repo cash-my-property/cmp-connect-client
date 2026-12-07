@@ -151,7 +151,8 @@ async function executeTokenRefresh() {
  */
 // "Pehli 5 muft" — in calls ke baad free-allowance counter badal sakta hai
 export const QUOTA_EVENT = 'cmp_connect_quota_changed';
-const QUOTA_ENDPOINT = /\/api\/cmpConnect\/(listings\/[^/]+\/(publish|approve|submit|feature|premium|boost|refresh)|billing\/topups\/verify|rto\/properties\/[^/]+\/submit|developer\/projects(\/[^/]+)?)$/;
+// Credits kaatne wali calls → header ka balance foran dobara (RTO / project placement, spotlight offer bhi)
+const QUOTA_ENDPOINT = /\/api\/cmpConnect\/(listings\/[^/]+\/(publish|approve|submit|feature|premium|boost|refresh)|billing\/topups\/verify|rto\/properties\/[^/]+\/(submit|feature|premium|boost)|developer\/projects(\/[^/]+(\/(feature|premium))?)?|insights\/spotlight\/bids)$/;
 
 async function apiRequest(endpoint, options = {}) {
   const url = resolveApiUrl(endpoint);
