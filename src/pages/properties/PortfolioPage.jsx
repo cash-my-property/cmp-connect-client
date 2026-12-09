@@ -125,7 +125,8 @@ export default function PortfolioPage() {
     beds: '',
     areaMin: '',
     areaMax: '',
-    agentId: ''
+    agentId: '',
+    permit: ''
   });
 
   // Visible Columns for Table View
@@ -295,6 +296,10 @@ export default function PortfolioPage() {
         if (f.beds !== 'studio' && f.beds !== '6+' && b !== f.beds) return false;
       }
       if (f.agentId && (l.listedBy?.id || l.agentId) !== f.agentId) return false;
+      if (f.permit.trim()) {
+        const norm = (v) => String(v || '').toLowerCase().replace(/[\s-]/g, '');
+        if (!norm(l.permitNumber || l.dldPermitNumber).includes(norm(f.permit))) return false;
+      }
       return true;
     });
   }, [baseListings, activeFilter, showDraftsInAll, advancedFilters]);
@@ -2736,7 +2741,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   beds: '',
                   areaMin: '',
                   areaMax: '',
-                  agentId: ''
+                  agentId: '',
+                  permit: ''
                 });
                 setFiltersOpen(false);
               }}
@@ -2754,6 +2760,18 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
         }
       >
         <div style={{ display: 'grid', gap: 14 }}>
+          <div>
+            <label htmlFor="filter-permit">Permit number</label>
+            <input
+              id="filter-permit"
+              type="search"
+              inputMode="numeric"
+              placeholder="DLD / Trakheesi permit number"
+              value={advancedFilters.permit}
+              onChange={(e) => setAdvancedFilters((f) => ({ ...f, permit: e.target.value }))}
+            />
+          </div>
+
           <div>
             <label>Purpose</label>
             <select

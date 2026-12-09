@@ -1300,7 +1300,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                     value={formData.listingPurpose}
                     onChange={(e) => setFormData({ ...formData, listingPurpose: e.target.value })}
                   >
-                    <option value="SALE">Sale (Buy)</option>
+                    <option value="SALE">Sale</option>
                     <option value="RENT">Rent</option>
                   </select>
                 </div>
