@@ -24,6 +24,21 @@ import {
 // Listings off the market do not need a permit or Form A on file
 const COMPLIANCE_EXEMPT_STATUSES = ['ARCHIVED', 'CLOSED'];
 
+// compliance.missingRequired[] keys → naam (backend LISTING_DOC_LABELS)
+const REQUIRED_DOC_LABELS = {
+  contractA: 'Form A',
+  propertyTitleDeed: 'Title deed',
+  propertyTrakheesi: 'Trakheesi / DLD permit',
+  passportDocument: "Owner's passport",
+  oqoodDocument: 'Oqood',
+  spaDocument: 'SPA',
+  propertyEid_Visa: "Owner's Emirates ID / visa",
+  propertyFloorPlan: 'Floor plan',
+  propertySitePlan: 'Site plan',
+  companyLicense: 'Company licence',
+  statementOfAccount: 'Statement of account'
+};
+
 export default function CompliancePage() {
   const { authToken } = useApp();
   const navigate = useNavigate();
@@ -93,35 +108,50 @@ export default function CompliancePage() {
       const title = l.title || l.propertyTitle || 'Untitled Property';
       const location = l.location || l.propertyLocation || '—';
       const status = l.status || 'DRAFT';
-      const permitNumber = l.permitNumber || null;
-
-      // Extract Form A document if available
+      // Backend (9 Dec): row.compliance { permitNumber, permitDocument, formA, documentsOnFile[], missingRequired[], ok }
+      // Purana backend (compliance nahi) → documents[] se andaza
       const docs = Array.isArray(l.documents) ? l.documents : [];
-      const formADoc = docs.find((d) => ['contractA', 'propertyFormA', 'formA'].includes(d.key) || (d.label && d.label.toLowerCase().includes('form a')));
-      const trakheesiDoc = docs.find((d) => d.key === 'propertyTrakheesi' || (d.label && d.label.toLowerCase().includes('trakheesi')));
-      // Archived / closed listings are off the market; every other listing needs its permit and Form A,
-      // drafts included, so the score never reads 100% while documents are missing.
+      const legacyDoc = (keys) => {
+        const d = docs.find((x) => keys.includes(x.key));
+        return d?.url ? { url: d.url, fileName: d.fileName || null, uploadedAt: null } : null;
+      };
+      const c = l.compliance || {
+        permitNumber: l.permitNumber || null,
+        permitDocument: legacyDoc(['propertyTrakheesi']),
+        formA: legacyDoc(['contractA']),
+        missingRequired: [],
+        ok: null
+      };
+      const permitNumber = c.permitNumber || l.permitNumber || null;
+      const permitDocument = c.permitDocument || null;
+      const formADoc = c.formA || null;
+      const missingRequired = Array.isArray(c.missingRequired) ? c.missingRequired : [];
+      // Archived / closed listings are off the market; every other listing needs its permit and Form A.
       const needsDocs = !COMPLIANCE_EXEMPT_STATUSES.includes(status);
+      // Red sirf LIVE + compliance.ok === false (purane backend par: permit / Form A na hon)
+      const notOk = c.ok === false || (c.ok == null && !(permitNumber && permitDocument && formADoc));
+      const liveRed = status === 'LIVE' && notOk;
 
-      // Permit status logic
+      // DLD permit = permit number + Trakheesi file
       let permitStatus = 'Not on file';
-      let permitSeverity = 'muted';
-      if (permitNumber || trakheesiDoc?.url) {
-        permitStatus = permitNumber || 'Uploaded';
+      let permitSeverity = needsDocs ? 'warning' : 'muted';
+      if (permitNumber && permitDocument) {
+        permitStatus = 'On file';
         permitSeverity = 'success';
-      } else if (status === 'LIVE') {
+      } else if (permitNumber || permitDocument) {
+        permitStatus = permitNumber ? 'Trakheesi file missing' : 'Permit number missing';
+        permitSeverity = liveRed ? 'danger' : (needsDocs ? 'warning' : 'muted');
+      } else if (liveRed) {
         permitStatus = 'Missing (Live listing!)';
         permitSeverity = 'danger';
-      } else if (needsDocs) {
-        permitSeverity = 'warning';
       }
 
-      // Form A status logic
-      let formAFileName = formADoc?.fileName || (formADoc?.url ? 'form-a-agreement.pdf' : null);
-      let formAStatus = formAFileName ? 'Valid on file' : 'Not on file';
-      let formASeverity = formAFileName ? 'success' : (needsDocs ? 'warning' : 'muted');
+      // Form A = compliance.formA
+      const formAFileName = formADoc ? (formADoc.fileName || 'Form A') : null;
+      let formAStatus = formADoc ? 'Valid on file' : (liveRed ? 'Missing (Live listing!)' : 'Not on file');
+      let formASeverity = formADoc ? 'success' : (liveRed ? 'danger' : (needsDocs ? 'warning' : 'muted'));
 
-      const hasProblem = permitSeverity === 'danger' || permitSeverity === 'warning' || formASeverity === 'danger' || formASeverity === 'warning' || status === 'REJECTED';
+      const hasProblem = (needsDocs && notOk) || permitSeverity === 'danger' || formASeverity === 'danger' || status === 'REJECTED';
 
       return {
         id: l.id || l._id,
@@ -134,7 +164,12 @@ export default function CompliancePage() {
         permitStatus,
         permitSeverity,
         formAFileName,
-        formAExpiry: formADoc?.expiryDate || '',
+        formAExpiry: '',
+        permitDocument,
+        formAUrl: formADoc?.url || null,
+        formAUploadedAt: formADoc?.uploadedAt || null,
+        missingRequired,
+        complianceOk: !notOk,
         formAStatus,
         formASeverity,
         formAActive: formADoc ? 'active' : 'expired',
@@ -209,7 +244,7 @@ export default function CompliancePage() {
     const compliantProps = processedProperties.filter((p) => !p.hasProblem).length;
     const compliancePercent = totalProps > 0 ? Math.round((compliantProps / totalProps) * 100) : 100;
 
-    const liveWithoutPermit = processedProperties.filter((p) => p.status === 'LIVE' && p.permitSeverity === 'danger').length;
+    const liveWithoutPermit = processedProperties.filter((p) => p.status === 'LIVE' && !(p.permitNumber && p.permitDocument)).length;
     const expiringIn30Days = processedProperties.filter((p) => p.permitSeverity === 'warning' || p.formASeverity === 'warning').length +
       processedAgents.filter((a) => a.severity === 'warning').length;
 
@@ -541,6 +576,11 @@ export default function CompliancePage() {
                       <span style={{ fontWeight: 600, color: 'var(--cmp-text)', display: 'block', fontSize: '13px' }}>
                         {p.title}
                       </span>
+                      {p.missingRequired.length > 0 && !COMPLIANCE_EXEMPT_STATUSES.includes(p.status) && (
+                        <span style={{ display: 'block', fontSize: '12px', color: p.status === 'LIVE' ? 'var(--cmp-danger)' : 'var(--cmp-warning)', fontWeight: 600 }}>
+                          Missing: {p.missingRequired.map((k) => REQUIRED_DOC_LABELS[k] || k).join(', ')}
+                        </span>
+                      )}
                       <span className="faint" style={{ display: 'block', fontSize: '12px' }}>
                         {p.location}
                       </span>
@@ -570,6 +610,12 @@ export default function CompliancePage() {
                       <span style={{ fontSize: '13px', fontWeight: 600, display: 'block' }}>
                         {p.permitNumber || '—'}
                       </span>
+                      {p.permitDocument?.url && (
+                        <a href={p.permitDocument.url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '12px', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                          title={p.permitDocument.uploadedAt ? `Uploaded ${new Date(p.permitDocument.uploadedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Trakheesi file'}>
+                          <ExternalLink size={12} /> {p.permitDocument.fileName || 'Trakheesi file'}
+                        </a>
+                      )}
                       <span
                         className={`badge ${
                           p.permitSeverity === 'danger'
@@ -586,9 +632,14 @@ export default function CompliancePage() {
                       </span>
                     </td>
                     <td>
-                      <span style={{ fontSize: '13px', fontWeight: 600, display: 'block' }}>
-                        {p.formAFileName || 'No file'}
-                      </span>
+                      {p.formAUrl ? (
+                        <a href={p.formAUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', fontWeight: 600, display: 'block', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                          title={p.formAUploadedAt ? `Uploaded ${new Date(p.formAUploadedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Form A'}>
+                          {p.formAFileName}
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: '13px', fontWeight: 600, display: 'block' }}>No file</span>
+                      )}
                       <span
                         className={`badge ${
                           p.formASeverity === 'danger'
