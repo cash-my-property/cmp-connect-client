@@ -24,10 +24,11 @@ export default function UpdateDocumentsModal({
   useEffect(() => {
     if (property) {
       setPermitNumber(property.permitNumber || '');
-      setPermitExpiry(property.permitExpiry || '2026-12-24');
-      setExistingFileName(property.formAFileName || 'form-a-marina-gate.pdf');
+      // Asal data hi dikhao (pehle yahan dummy file / dates thi — "on file" lagta tha jab kuch nahi tha)
+      setPermitExpiry(property.permitExpiry || '');
+      setExistingFileName(property.formAFileName || '');
       setFormAFile(null);
-      setFormAExpiry(property.formAExpiry || '2027-05-19');
+      setFormAExpiry(property.formAExpiry || '');
       setFormAStatus(
         property.formAActive || (property.formASeverity === 'danger' ? 'expired' : 'active')
       );

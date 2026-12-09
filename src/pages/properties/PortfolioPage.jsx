@@ -21,7 +21,6 @@ import {
   Grid,
   List,
   Plus,
-  Radio,
   Sliders,
   SlidersHorizontal,
   Bell,
@@ -706,11 +705,6 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
         </div>
 
         <div className="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
-          <NavLink to="/rto" className="btn btn-outline btn-sm">
-            <Radio size={16} />
-            <span>Offers</span>
-          </NavLink>
-
           {/* Export Dropdown Menu */}
           {can('listings.view') && (
             <div style={{ position: 'relative' }}>
