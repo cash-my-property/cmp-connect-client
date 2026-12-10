@@ -5,7 +5,7 @@ import { SkeletonDetail } from '../../components/common/Skeleton';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
-import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
+import LocationPicker from '../../components/common/LocationPicker';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { CreditCostNote } from '../../components/common/CreditCost';
 import {
@@ -187,7 +187,8 @@ export default function EnterPropertyPage() {
     propertyType: 'APARTMENT',
     propertyTitle: '',
     propertyDescription: '',
-    propertyLocation: 'Dubai Marina, Dubai',
+    locationId: null, // location picker; null = typed by hand ("Location not listed")
+    propertyLocation: '',
     propertyLatitude: '',
     propertyLongitude: '',
     propertyPrice: '',
@@ -264,6 +265,7 @@ export default function EnterPropertyPage() {
       propertyType: p.type || p.propertyType || prev.propertyType,
       propertyTitle: p.title ?? p.propertyTitle ?? prev.propertyTitle,
       propertyDescription: p.description ?? p.propertyDescription ?? prev.propertyDescription,
+      locationId: p.locationId !== undefined ? p.locationId : prev.locationId,
       propertyLocation: p.location ?? p.propertyLocation ?? prev.propertyLocation,
       propertyLatitude: p.coordinates?.latitude ?? p.propertyLatitude ?? prev.propertyLatitude,
       propertyLongitude: p.coordinates?.longitude ?? p.propertyLongitude ?? prev.propertyLongitude,
@@ -513,6 +515,14 @@ export default function EnterPropertyPage() {
   };
 
   // Build payload for a specific step (Section 13.1)
+  // Picked location → only locationId (backend fills propertyLocation + lat/lng); "Location not listed" → free text
+  const locationPayload = () => (formData.locationId ? { locationId: formData.locationId } : {
+    locationId: null,
+    propertyLocation: formData.propertyLocation.trim(),
+    propertyLatitude: Number(formData.propertyLatitude) || null,
+    propertyLongitude: Number(formData.propertyLongitude) || null
+  });
+
   const buildStepPayload = (stepNum) => {
     if (stepNum === 1) {
       const p = {
@@ -528,11 +538,7 @@ export default function EnterPropertyPage() {
       return p;
     }
     if (stepNum === 2) {
-      return {
-        propertyLocation: formData.propertyLocation.trim(),
-        propertyLatitude: Number(formData.propertyLatitude) || null,
-        propertyLongitude: Number(formData.propertyLongitude) || null
-      };
+      return locationPayload();
     }
     if (stepNum === 3) {
       const p = {
@@ -803,9 +809,7 @@ export default function EnterPropertyPage() {
             propertyType: formData.propertyType,
             propertyTitle: formData.propertyTitle.trim(),
             propertyDescription: formData.propertyDescription.trim(),
-            propertyLocation: formData.propertyLocation.trim(),
-            propertyLatitude: Number(formData.propertyLatitude) || null,
-            propertyLongitude: Number(formData.propertyLongitude) || null,
+            ...locationPayload(),
             propertyPrice: Number(formData.propertyPrice),
             propertyArea: Number(formData.propertyArea),
             propertyAreaUnit: formData.propertyAreaUnit || 'sqft',
@@ -836,9 +840,7 @@ export default function EnterPropertyPage() {
           propertyType: formData.propertyType,
           propertyTitle: formData.propertyTitle.trim(),
           propertyDescription: formData.propertyDescription.trim(),
-          propertyLocation: formData.propertyLocation.trim(),
-          propertyLatitude: Number(formData.propertyLatitude) || null,
-          propertyLongitude: Number(formData.propertyLongitude) || null,
+          ...locationPayload(),
           propertyPrice: Number(formData.propertyPrice),
           propertyArea: Number(formData.propertyArea),
           propertyAreaUnit: formData.propertyAreaUnit || 'sqft',
@@ -1337,22 +1339,15 @@ export default function EnterPropertyPage() {
                 <label className="field-label" style={{ display: 'block', marginBottom: '6px', fontWeight: 600 }}>
                   Search Community or Building *
                 </label>
-                <GooglePlacesLocationInput
+                <LocationPicker
                   value={formData.propertyLocation}
-                  // Typing by hand clears the old place's coordinates; picking a suggestion sets new ones
-                  onChange={(val) => setFormData((prev) => ({ ...prev, propertyLocation: val, propertyLatitude: '', propertyLongitude: '' }))}
-                  onSelectLocation={({ address, lat, lng }) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      propertyLocation: address || prev.propertyLocation,
-                      propertyLatitude: lat ?? '',
-                      propertyLongitude: lng ?? ''
-                    }));
-                  }}
+                  locationId={formData.locationId}
+                  onChange={({ locationId, propertyLocation }) =>
+                    setFormData((prev) => ({ ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '' }))}
                 />
               </div>
 
-              {/* Coordinates come from the location search and are sent to the backend; not shown in the UI */}
+              {/* Coordinates are filled by the backend from the picked location */}
             </div>
           )}
 

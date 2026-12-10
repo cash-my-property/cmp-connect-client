@@ -1,0 +1,62 @@
+/* Location picker (posting form) — checker-style rows: name bold, rest of displayName faint, type tag on the right */
+.lp { position: relative; width: 100%; }
+.lp-input-wrap { position: relative; }
+.lp .lp-input-wrap > input { width: 100%; padding-left: 36px !important; padding-right: 60px !important; }
+.lp-input-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--cmp-text-faint); pointer-events: none; }
+.lp-input-tail { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; color: var(--cmp-brand); }
+.lp-clear { background: transparent; border: none; padding: 2px; cursor: pointer; color: var(--cmp-text-faint); display: grid; place-items: center; border-radius: 50%; }
+
+.lp-dropdown {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 1050;
+  background: var(--cmp-surface); border: 1px solid var(--cmp-border); border-radius: 10px;
+  box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.08);
+  max-height: 340px; overflow-y: auto; padding: 4px 0;
+}
+
+.lp-row { display: flex; align-items: stretch; }
+.lp-row.is-active, .lp-row:hover { background: var(--cmp-brand-subtle); }
+.lp-row-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+  background: transparent; border: none; cursor: pointer; text-align: start; color: var(--cmp-text); font-size: 13px;
+}
+.lp-row-pin { color: var(--cmp-brand); flex-shrink: 0; }
+.lp-row-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-row-text strong { font-weight: 600; }
+.lp-drill { background: transparent; border: none; border-left: 1px solid var(--cmp-border); padding: 0 10px; cursor: pointer; color: var(--cmp-text-faint); }
+.lp-drill:hover { color: var(--cmp-brand); }
+
+.lp-tag {
+  flex-shrink: 0; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: var(--cmp-surface-sunken); border: 1px solid var(--cmp-border); color: var(--cmp-text-faint);
+}
+
+.lp-note { padding: 7px 14px 5px; font-size: 11.5px; color: var(--cmp-text-faint); border-top: 1px solid var(--cmp-border); }
+.lp-dropdown .lp-row + .lp-note, .lp-dropdown .lp-note:first-child { margin-top: 2px; }
+.lp-dropdown .lp-note:first-child { border-top: none; }
+
+.lp-under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 7px; }
+.lp-check { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 400; margin: 0; cursor: pointer; }
+.lp-check input { width: auto; margin: 0; }
+.lp-actions { display: inline-flex; gap: 14px; }
+.lp-link {
+  display: inline-flex; align-items: center; gap: 4px; background: transparent; border: none; padding: 0;
+  font-size: 12.5px; font-weight: 500; color: var(--cmp-brand); cursor: pointer;
+}
+.lp-link:disabled { opacity: 0.5; cursor: default; }
+.lp-small { font-size: 12px; margin-top: 3px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.lp-error { color: var(--cmp-danger, #ef4444); }
+
+.lp-picked {
+  display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px;
+  border: 1px solid var(--cmp-border); border-radius: 10px; background: var(--cmp-surface-sunken);
+}
+.lp-picked .lp-row-pin { margin-top: 2px; }
+.lp-picked-body { flex: 1; min-width: 0; }
+.lp-picked-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+
+.lp-browse { margin-top: 10px; border: 1px solid var(--cmp-border); border-radius: 10px; background: var(--cmp-surface); overflow: hidden; }
+.lp-trail { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--cmp-border); background: var(--cmp-surface-sunken); }
+.lp-crumb { background: transparent; border: none; padding: 0; font-size: 12.5px; font-weight: 500; color: var(--cmp-brand); cursor: pointer; }
+.lp-crumb:disabled { color: var(--cmp-text); cursor: default; }
+.lp-browse-list { max-height: 300px; overflow-y: auto; padding: 4px 0; }
+.lp-over { margin: 0 0 7px; }

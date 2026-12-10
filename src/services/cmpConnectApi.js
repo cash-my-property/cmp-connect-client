@@ -1675,6 +1675,21 @@ export const cmpConnectApi = {
     const path = { FEATURED: 'feature', PREMIUM: 'premium', BOOST: 'boost' }[kind];
     return apiRequest(`/api/cmpConnect/rto/properties/${id}/${path}`, { method: 'POST', ...options });
   },
+  /**
+   * Location picker (posting form, replaces Google autocomplete) — GET /api/cmpConnect/locations/*
+   * search → { data, total } (API order is the ranking: never re-sort), children → { data (first 300), total },
+   * detail → location + childCount, units[], unitTypes, buildingTypes, floors.
+   */
+  async searchLocations({ q, buildings = false, limit = 12 } = {}, options = {}) {
+    return apiRequest(`/api/cmpConnect/locations/search${toQuery({ q, limit, buildings: buildings ? 1 : undefined })}`, { method: 'GET', ...options });
+  },
+  async getLocationChildren(parent, options = {}) {
+    return apiRequest(`/api/cmpConnect/locations/children${toQuery({ parent })}`, { method: 'GET', ...options });
+  },
+  async getLocation(id, options = {}) {
+    return apiRequest(`/api/cmpConnect/locations/${encodeURIComponent(id)}`, { method: 'GET', ...options });
+  },
+
   async getRtoProperty(id, token) {
     return apiRequest(`/api/cmpConnect/rto/properties/${id}`, {
       method: 'GET',

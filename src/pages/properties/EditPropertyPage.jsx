@@ -9,7 +9,8 @@ import { useApp } from '../../context/AppContext';
 import { rateOf, fmtDate, placementInfo, hasPlacement } from '../../utils/billing';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
-import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
+import LocationPicker from '../../components/common/LocationPicker';
+import UnitNumberInput from '../../components/common/UnitNumberInput';
 import DescriptionCounter from '../../components/common/DescriptionCounter';
 import {
   Check,
@@ -88,6 +89,7 @@ export default function EditPropertyPage() {
     propertyDescriptionAr: '',
     listedBy: '',
 
+    locationId: null,
     propertyLocation: '',
     propertyLatitude: '',
     propertyLongitude: '',
@@ -150,6 +152,7 @@ export default function EditPropertyPage() {
           propertyDescriptionAr: d.descriptionAr || '',
           listedBy: d.listedBy?.id || '',
 
+          locationId: d.locationId || null,
           propertyLocation: d.location || '',
           propertyLatitude: d.coordinates?.latitude ?? '',
           propertyLongitude: d.coordinates?.longitude ?? '',
@@ -527,9 +530,13 @@ export default function EditPropertyPage() {
         propertyDescription: formData.propertyDescription.trim() || undefined,
         propertyDescriptionAr: formData.propertyDescriptionAr.trim() || undefined,
 
-        propertyLocation: formData.propertyLocation,
-        propertyLatitude: Number(formData.propertyLatitude) || undefined,
-        propertyLongitude: Number(formData.propertyLongitude) || undefined,
+        // Picked location → only locationId (backend fills propertyLocation + lat/lng); typed by hand → free text
+        ...(formData.locationId ? { locationId: formData.locationId } : {
+          locationId: null,
+          propertyLocation: formData.propertyLocation,
+          propertyLatitude: Number(formData.propertyLatitude) || undefined,
+          propertyLongitude: Number(formData.propertyLongitude) || undefined
+        }),
 
         propertyArea: formData.propertyArea ? Number(formData.propertyArea) : null,
         propertyAreaUnit: formData.propertyAreaUnit || 'sqft',
@@ -586,7 +593,8 @@ export default function EditPropertyPage() {
         return payload;
       }
       case 2:
-        return {
+        return formData.locationId ? { locationId: formData.locationId } : {
+          locationId: null,
           propertyLocation: formData.propertyLocation,
           propertyLatitude: Number(formData.propertyLatitude) || null,
           propertyLongitude: Number(formData.propertyLongitude) || null
@@ -1392,24 +1400,16 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
 
               <div>
                 <label>Property Location / Building</label>
-                <GooglePlacesLocationInput
+                <LocationPicker
                   disabled={onHold}
-                  placeholder="e.g. Marina Gate Tower 1, Dubai Marina, Dubai"
                   value={formData.propertyLocation}
-                  // Typing by hand clears the old place's coordinates; picking a suggestion sets new ones
-                  onChange={(val) => setFormData((prev) => ({ ...prev, propertyLocation: val, propertyLatitude: '', propertyLongitude: '' }))}
-                  onSelectLocation={({ address, lat, lng }) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      propertyLocation: address,
-                      propertyLatitude: lat ?? '',
-                      propertyLongitude: lng ?? ''
-                    }));
-                  }}
+                  locationId={formData.locationId}
+                  onChange={({ locationId, propertyLocation }) =>
+                    setFormData((prev) => ({ ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '' }))}
                 />
               </div>
 
-              {/* Coordinates come from the location search and are sent to the backend; not shown in the UI */}
+              {/* Coordinates are filled by the backend from the picked location */}
             </div>
           )}
 
@@ -1537,10 +1537,12 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                     <label>
                       Unit Number (Confidential){' '}
                     </label>
-                    <input
+                    <UnitNumberInput
                       disabled={onHold}
+                      placeholder=""
+                      locationId={formData.locationId}
                       value={formData.unitNumber}
-                      onChange={(e) => setFormData({ ...formData, unitNumber: e.target.value })}
+                      onChange={(v) => setFormData((prev) => ({ ...prev, unitNumber: v }))}
                     />
                     <p className="faint" style={{ fontSize: '12px', margin: '4px 0 0' }}>
                       Never displayed publicly to buyers.

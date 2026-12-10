@@ -4,7 +4,8 @@ import { useNavigate, NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
-import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
+import LocationPicker from '../../components/common/LocationPicker';
+import UnitNumberInput from '../../components/common/UnitNumberInput';
 import DescriptionCounter from '../../components/common/DescriptionCounter';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { CreditCostNote } from '../../components/common/CreditCost';
@@ -94,7 +95,8 @@ export default function AddPropertyPage() {
     propertyDescriptionAr: '',
     listedBy: '',
 
-    // Step 2
+    // Step 2 (locationId from the location picker; null = typed by hand)
+    locationId: null,
     propertyLocation: '',
     propertyLatitude: '',
     propertyLongitude: '',
@@ -583,10 +585,14 @@ export default function AddPropertyPage() {
           await cmpConnectApi.updateListing(listingId, step1Payload, authToken);
         }
       } else if (currentStep === 2) {
-        // Step 2 Location
+        // Step 2 Location: picked → only locationId (backend fills propertyLocation + lat/lng); "not listed" → free text
+        if (!formData.locationId && !String(formData.propertyLocation || '').trim()) {
+          throw new Error('Pick the property location from the suggestions.');
+        }
         await cmpConnectApi.updateListing(
           listingId,
-          {
+          formData.locationId ? { locationId: formData.locationId } : {
+            locationId: null,
             propertyLocation: formData.propertyLocation,
             propertyLatitude: Number(formData.propertyLatitude) || null,
             propertyLongitude: Number(formData.propertyLongitude) || null
@@ -1102,23 +1108,15 @@ export default function AddPropertyPage() {
 
               <div>
                 <label>Location / Community / Building <span style={{ color: 'var(--cmp-danger)' }}>*</span></label>
-                <GooglePlacesLocationInput
-                  placeholder="e.g. Marina Gate Tower 1, Dubai Marina, Dubai"
+                <LocationPicker
                   value={formData.propertyLocation}
-                  // Typing by hand clears the old place's coordinates; picking a suggestion sets new ones
-                  onChange={(val) => setFormData((prev) => ({ ...prev, propertyLocation: val, propertyLatitude: '', propertyLongitude: '' }))}
-                  onSelectLocation={({ address, lat, lng }) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      propertyLocation: address,
-                      propertyLatitude: lat ?? '',
-                      propertyLongitude: lng ?? ''
-                    }));
-                  }}
+                  locationId={formData.locationId}
+                  onChange={({ locationId, propertyLocation }) =>
+                    setFormData((prev) => ({ ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '' }))}
                 />
               </div>
 
-              {/* Coordinates come from the location search and are sent to the backend; not shown in the UI */}
+              {/* Coordinates are filled by the backend from the picked location */}
             </div>
           )}
 
@@ -1242,10 +1240,10 @@ export default function AddPropertyPage() {
                     <label>
                       Unit Number (Confidential){' '}
                     </label>
-                    <input
-                      placeholder="e.g. 2104"
+                    <UnitNumberInput
+                      locationId={formData.locationId}
                       value={formData.unitNumber}
-                      onChange={(e) => setFormData({ ...formData, unitNumber: e.target.value })}
+                      onChange={(v) => setFormData((prev) => ({ ...prev, unitNumber: v }))}
                     />
                     <p className="faint" style={{ fontSize: '12px', margin: '4px 0 0' }}>
                       Never displayed publicly to buyers.
