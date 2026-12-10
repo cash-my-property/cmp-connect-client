@@ -11,7 +11,7 @@ import { FreeAllowanceChip, FreeAllowanceNote, useFreeQuota } from '../../compon
 import { CreditCostNote } from '../../components/common/CreditCost';
 import { PhotoManager } from './ProjectDetailPage';
 import DescriptionCounter from '../../components/common/DescriptionCounter';
-import GooglePlacesLocationInput from '../../components/common/GooglePlacesLocationInput';
+import LocationPicker, { fetchLocationDetail } from '../../components/common/LocationPicker';
 import ProjectDocumentsEditor, { DocumentsSummaryBar } from './ProjectDocuments';
 import { emptyDocuments, normalizeDocuments, documentsSummary } from '../../utils/projectDocuments';
 import './projectForm.css';
@@ -233,6 +233,27 @@ function ProjectForm({ existing }) {
     delete next[key];
     return next;
   });
+  // Location picker (backend /locations): map pin = the location's own coordinates, else the nearest parent's;
+  // community / emirate filled when still empty. Projects don't store locationId — only geo + the text fields.
+  const applyPickedLocation = async (loc) => {
+    let lat = loc.lat;
+    let lng = loc.lng;
+    for (const a of [...(loc.ancestors || [])].reverse()) {
+      if (lat != null && lng != null) break;
+      try {
+        const up = await fetchLocationDetail(a.id);
+        if (up?.lat != null && up?.lng != null) { lat = up.lat; lng = up.lng; }
+      } catch { /* try the next parent */ }
+    }
+    setForm((f) => (f.locationPickId !== loc.id ? f : {
+      ...f,
+      geo: lat != null && lng != null ? { lat: Number(lat), lng: Number(lng) } : null,
+      community: f.community || loc.community || loc.subCommunity || '',
+      emirate: EMIRATES.includes(loc.emirate) ? loc.emirate : f.emirate
+    }));
+    clearError('community');
+  };
+
   const set = (key) => (e) => {
     const value = e?.target ? e.target.value : e;
     setForm((f) => ({ ...f, [key]: value }));
@@ -379,18 +400,12 @@ function ProjectForm({ existing }) {
                 </select>
               </FormField>
               <FormField id="pf-location" label="Location on the map" hint={form.geo ? 'Pinned — buyers will see the project on the map.' : 'Search the building or community so buyers can find the project on the map.'} className="span-all">
-                <GooglePlacesLocationInput
-                  placeholder="e.g. Saffar Rise, Business Bay, Dubai"
+                <LocationPicker
                   value={form.locationLabel || ''}
-                  onChange={(val) => setForm((f) => ({ ...f, locationLabel: val, geo: null }))}
-                  onSelectLocation={({ address, lat, lng, community, subCommunity, emirate }) => setForm((f) => ({
-                    ...f,
-                    locationLabel: address,
-                    // Coordinates backend ko jaate hain, UI pe nahi dikhte
-                    geo: lat != null && lng != null ? { lat, lng } : null,
-                    community: f.community || community || subCommunity || '',
-                    emirate: EMIRATES.includes(emirate) ? emirate : f.emirate
-                  }))}
+                  locationId={form.locationPickId || null}
+                  onChange={({ locationId, propertyLocation }) =>
+                    setForm((f) => ({ ...f, locationPickId: locationId, locationLabel: propertyLocation, geo: null }))}
+                  onDetail={(loc) => { if (loc) applyPickedLocation(loc); }}
                 />
               </FormField>
               <FormField id="pf-stage" label="Stage">

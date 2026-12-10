@@ -288,7 +288,7 @@ export default function LocationPicker({
                 {loc.hiddenArea && <div className="lp-small faint">DLD official area: {loc.hiddenArea}</div>}
                 {info.length > 0 && <div className="lp-small faint">{info.join(' · ')}</div>}
                 {Array.isArray(loc.units) && loc.units.length > 0 && (
-                  <div className="lp-small faint">{loc.units.length.toLocaleString()} unit numbers on file</div>
+                  <div className="lp-small faint">{loc.units.length.toLocaleString()} unit number{loc.units.length === 1 ? "" : "s"} on file</div>
                 )}
               </>
             ) : detailLoading ? (
