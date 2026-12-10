@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import useUnsavedChanges from '../../hooks/useUnsavedChanges';
 import { NavLink, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, Check, Video, Upload, Loader2, X } from 'lucide-react';
@@ -11,7 +11,7 @@ import { FreeAllowanceChip, FreeAllowanceNote, useFreeQuota } from '../../compon
 import { CreditCostNote } from '../../components/common/CreditCost';
 import { PhotoManager } from './ProjectDetailPage';
 import DescriptionCounter from '../../components/common/DescriptionCounter';
-import LocationPicker, { fetchLocationDetail } from '../../components/common/LocationPicker';
+import LocationPicker from '../../components/common/LocationPicker';
 import ProjectDocumentsEditor, { DocumentsSummaryBar } from './ProjectDocuments';
 import { emptyDocuments, normalizeDocuments, documentsSummary } from '../../utils/projectDocuments';
 import './projectForm.css';
@@ -32,6 +32,7 @@ const blankProject = () => ({
   video: null,
   geo: null,
   locationLabel: '',
+  locationId: null, // location picker (backend fills community / emirate / geo)
   rera: '',
   escrowAccount: '',
   escrowBank: '',
@@ -233,22 +234,16 @@ function ProjectForm({ existing }) {
     delete next[key];
     return next;
   });
-  // Location picker (backend /locations): map pin = the location's own coordinates, else the nearest parent's;
-  // community / emirate filled when still empty. Projects don't store locationId — only geo + the text fields.
-  const applyPickedLocation = async (loc) => {
-    let lat = loc.lat;
-    let lng = loc.lng;
-    for (const a of [...(loc.ancestors || [])].reverse()) {
-      if (lat != null && lng != null) break;
-      try {
-        const up = await fetchLocationDetail(a.id);
-        if (up?.lat != null && up?.lng != null) { lat = up.lat; lng = up.lng; }
-      } catch { /* try the next parent */ }
-    }
-    setForm((f) => (f.locationPickId !== loc.id ? f : {
+  // Location picker (backend /locations): save sends locationId and the backend fills community / emirate / geo
+  // (geo = the location's coordinates, else the nearest parent's). Fill the same community / emirate here right after a pick
+  // (not when an existing project loads, so opening the form doesn't count as an unsaved change).
+  const userPicked = useRef(false);
+  const applyPickedLocation = (loc) => {
+    if (!userPicked.current) return;
+    const community = (loc.ancestors || []).find((a) => a.type === 'community')?.name || loc.name;
+    setForm((f) => (f.locationId !== loc.id ? f : {
       ...f,
-      geo: lat != null && lng != null ? { lat: Number(lat), lng: Number(lng) } : null,
-      community: f.community || loc.community || loc.subCommunity || '',
+      community: community || f.community,
       emirate: EMIRATES.includes(loc.emirate) ? loc.emirate : f.emirate
     }));
     clearError('community');
@@ -399,12 +394,15 @@ function ProjectForm({ existing }) {
                   {EMIRATES.map((e) => <option key={e}>{e}</option>)}
                 </select>
               </FormField>
-              <FormField id="pf-location" label="Location on the map" hint={form.geo ? 'Pinned — buyers will see the project on the map.' : 'Search the building or community so buyers can find the project on the map.'} className="span-all">
+              <FormField id="pf-location" label="Location on the map" hint={form.geo || form.locationId ? 'Pinned — buyers will see the project on the map.' : 'Search the building or community so buyers can find the project on the map.'} className="span-all">
                 <LocationPicker
                   value={form.locationLabel || ''}
-                  locationId={form.locationPickId || null}
-                  onChange={({ locationId, propertyLocation }) =>
-                    setForm((f) => ({ ...f, locationPickId: locationId, locationLabel: propertyLocation, geo: null }))}
+                  locationId={form.locationId || null}
+                  onChange={({ locationId, propertyLocation }) => {
+                    userPicked.current = Boolean(locationId);
+                    // New pick → drop the old pin; the backend sets geo from the location on save
+                    setForm((f) => ({ ...f, locationId, locationLabel: propertyLocation, geo: null }));
+                  }}
                   onDetail={(loc) => { if (loc) applyPickedLocation(loc); }}
                 />
               </FormField>

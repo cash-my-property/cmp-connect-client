@@ -98,6 +98,7 @@ export function mapProject(p) {
     buildingsCount: numOrBlank(p.buildingsCount),
     video: p.video?.url ? { url: str(p.video.url), public_id: str(p.video.public_id), fileName: lastSegment(p.video.url) } : null,
     geo: p.geo?.lat != null && p.geo?.lng != null ? { lat: Number(p.geo.lat), lng: Number(p.geo.lng) } : null,
+    locationId: p.locationId || null, // location picker — backend fills community / emirate / geo from it
     rera: str(p.rera),
     escrowAccount: str(p.escrowAccount),
     escrowBank: str(p.escrowBank),
@@ -174,6 +175,7 @@ export function toProjectPayload(f) {
     buildingsCount: f.buildingsCount === '' || f.buildingsCount == null ? null : Math.max(0, Math.round(Number(f.buildingsCount) || 0)),
     video: f.video?.url && !String(f.video.url).startsWith('blob:') ? { url: f.video.url, public_id: f.video.public_id || null } : null,
     geo: f.geo && f.geo.lat != null && f.geo.lng != null ? { lat: Number(f.geo.lat), lng: Number(f.geo.lng) } : null,
+    locationId: f.locationId || null,
     rera: str(docs.dldRegistration?.number || f.rera).trim() || null,
     escrowAccount: str(docs.escrowLetter?.number || f.escrowAccount).trim() || null,
     escrowBank: str(f.escrowBank).trim() || null,

@@ -9,6 +9,7 @@ import UnitNumberInput from '../../components/common/UnitNumberInput';
 import DescriptionCounter from '../../components/common/DescriptionCounter';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { CreditCostNote } from '../../components/common/CreditCost';
+import PermitConflictLink, { permitConflictOf } from '../../components/common/PermitConflictLink';
 import {
   Check,
   Building,
@@ -76,6 +77,9 @@ export default function AddPropertyPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingDocKey, setUploadingDocKey] = useState(null);
   const [stepError, setStepError] = useState(null);
+  // 409 PERMIT_IN_USE_SAME_COMPANY → link to the listing already using this permit (cleared with the banner)
+  const [permitConflict, setPermitConflict] = useState(null);
+  useEffect(() => { if (!stepError) setPermitConflict(null); }, [stepError]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Review step data from GET /listings/:id
@@ -679,6 +683,7 @@ export default function AddPropertyPage() {
     } catch (err) {
       console.error('[Step save error]', err);
       setStepError(err.message || 'Failed to save step.');
+      setPermitConflict(permitConflictOf(err));
     } finally {
       setIsStepSaving(false);
     }
@@ -702,6 +707,7 @@ export default function AddPropertyPage() {
     } catch (err) {
       console.error('[Final Submit Error]', err);
       setStepError(err.message || 'Submission failed.');
+      setPermitConflict(permitConflictOf(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -744,6 +750,7 @@ export default function AddPropertyPage() {
         >
           <AlertCircle size={18} style={{ flexShrink: 0 }} />
           <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{stepError}</span>
+          <PermitConflictLink conflict={permitConflict} style={{ marginLeft: 'auto' }} />
         </div>
       )}
 

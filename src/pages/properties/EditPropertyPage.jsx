@@ -11,6 +11,7 @@ import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
 import LocationPicker from '../../components/common/LocationPicker';
 import UnitNumberInput from '../../components/common/UnitNumberInput';
+import PermitConflictLink, { permitConflictOf } from '../../components/common/PermitConflictLink';
 import DescriptionCounter from '../../components/common/DescriptionCounter';
 import {
   Check,
@@ -75,6 +76,9 @@ export default function EditPropertyPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingDocKey, setUploadingDocKey] = useState(null);
   const [errorBanner, setErrorBanner] = useState(null);
+  // 409 PERMIT_IN_USE_SAME_COMPANY → link to the listing already using this permit (cleared with the banner)
+  const [permitConflict, setPermitConflict] = useState(null);
+  useEffect(() => { if (!errorBanner) setPermitConflict(null); }, [errorBanner]);
   const [successBanner, setSuccessBanner] = useState(null);
 
   // Form Fields State
@@ -568,6 +572,7 @@ export default function EditPropertyPage() {
       console.error('[Save error]', err);
       const msg = err.response?.data?.message || err.message || 'Failed to save changes.';
       setErrorBanner(msg);
+      setPermitConflict(permitConflictOf(err));
     } finally {
       setIsSaving(false);
     }
@@ -683,6 +688,7 @@ export default function EditPropertyPage() {
       console.error('[Step save error]', err);
       const msg = err.response?.data?.message || err.message || 'Failed to save step.';
       setErrorBanner(msg);
+      setPermitConflict(permitConflictOf(err));
     } finally {
       setIsSaving(false);
     }
@@ -720,6 +726,7 @@ export default function EditPropertyPage() {
     } catch (err) {
       console.error('[Action error]', err);
       setErrorBanner(err.message || 'Action failed.');
+      setPermitConflict(permitConflictOf(err));
     } finally {
       setIsSaving(false);
     }
@@ -1130,6 +1137,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
         >
           <AlertCircle size={16} />
           <span style={{ fontSize: '13.5px' }}>{errorBanner}</span>
+          <PermitConflictLink conflict={permitConflict} style={{ marginLeft: 'auto' }} />
         </div>
       )}
 
