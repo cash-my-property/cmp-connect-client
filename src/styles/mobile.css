@@ -97,3 +97,25 @@
   .hub-bar-top > .row { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
   .search-trigger { min-width: 0; }
 }
+
+/* Phone / tablet: the rail is the bottom nav. A desktop user who expanded the sidebar (saved in localStorage)
+   kept the 224px sidebar column → the page squeezed into that column. Same layout as collapsed here. */
+@media (max-width: 900px) {
+  .portal-shell.rail-expanded { grid-template-columns: minmax(0, 1fr); }
+  .app-rail.expanded { padding: 6px 8px; }
+  .app-rail.expanded .rail-top { display: none; }
+  .app-rail.expanded .rail-link {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    min-width: 58px;
+    padding: 6px 4px;
+    font-size: 10.5px;
+    text-align: center;
+  }
+  .app-rail.expanded .rail-link.active::before {
+    left: 10px; right: 10px; top: -6px; bottom: auto;
+    width: auto; height: 3px; border-radius: 0 0 3px 3px;
+  }
+  .rail-toggle-btn { display: none !important; }
+}
