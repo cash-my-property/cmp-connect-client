@@ -245,7 +245,7 @@ export default function RolesPage() {
         <div className="card" style={{ padding: '8px 12px' }}><SkeletonTable rows={10} cols={6} label="Loading roles and permissions" /></div>
       ) : (
         <div className="card table-scroll" style={{ overflowX: 'auto' }}>
-          <table className="data" style={{ width: '100%', borderCollapse: 'collapse', minWidth: '880px' }}>
+          <table className="data mob-keep-table" style={{ width: '100%', borderCollapse: 'collapse', minWidth: '880px' }}>
           <thead>
             <tr>
               <th style={{ width: '300px', position: 'sticky', left: 0, background: 'var(--cmp-surface)', zIndex: 2 }}>

@@ -1941,7 +1941,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
 
           {/* Step Navigation Footer */}
           <div
-            className="row"
+            className="row form-actions"
             style={{
               justifyContent: 'space-between',
               marginTop: '28px',

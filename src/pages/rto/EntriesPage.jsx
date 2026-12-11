@@ -292,7 +292,8 @@ export default function EntriesPage() {
       default:
         return (
           <span className="faint" style={{ fontSize: '12.5px' }}>
-            {status}
+            {/* A status the UI doesn't know yet: "PENDING_APPROVAL" → "Pending approval", never the raw code */}
+            {status ? String(status).charAt(0) + String(status).slice(1).toLowerCase().replace(/_/g, ' ') : '—'}
           </span>
         );
     }
@@ -347,7 +348,7 @@ export default function EntriesPage() {
           alignItems: 'center'
         }}
       >
-        <div className="row" style={{ gap: '6px', flexWrap: 'wrap', flex: 1 }}>
+        <div className="row chip-filters" style={{ gap: '6px', flexWrap: 'wrap', flex: 1 }}>
           {STATUS_FILTERS.map((tab) => {
             const count = counts[tab.key] ?? (tab.key === 'all' ? counts.all : 0);
             const isActive = activeFilter === tab.key;

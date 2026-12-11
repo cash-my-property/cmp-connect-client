@@ -76,6 +76,7 @@
     padding: 0 16px 4px !important;
     scrollbar-width: none;
     scroll-snap-type: x proximity;
+    scroll-padding-inline: 16px;
   }
   .wizard-aside > .wizard-steps::-webkit-scrollbar { display: none; }
   .wizard-aside > .wizard-steps > li { flex: none; scroll-snap-align: start; }
@@ -118,4 +119,224 @@
     width: auto; height: 3px; border-radius: 0 0 3px 3px;
   }
   .rail-toggle-btn { display: none !important; }
+}
+
+/* ---------------------------------------------------------------- Bottom nav: 4 items + More
+   Desktop rail shows every item; the More button / sheet only exist on phone + tablet. */
+@media (min-width: 901px) {
+  .rail-more, .rail-more-backdrop, .rail-more-sheet { display: none !important; }
+}
+@media (max-width: 900px) {
+  .app-rail .rail-overflow, .app-rail .rail-bottom { display: none !important; }
+  .app-rail .rail-group:not(.rail-bottom) { flex: 1; justify-content: space-around; }
+  .app-rail .rail-group:not(.rail-bottom) > .rail-link { flex: 1 1 0; min-width: 0; }
+  .rail-more {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    background: transparent;
+    border: none;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #A8BDB1;
+    cursor: pointer;
+  }
+  .rail-more-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 88;
+    background: rgba(4, 21, 14, 0.45);
+  }
+  .rail-more-sheet {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    z-index: 95;
+    padding: 10px;
+    border-radius: 16px;
+    background: #0B2219;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.35);
+    animation: rail-sheet-in 0.18s ease-out;
+  }
+  .rail-more-item {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 12px 6px;
+    border-radius: 12px;
+    color: #C9D8CF;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .rail-more-item.active { background: rgba(110, 212, 161, 0.14); color: #fff; }
+  .rail-more-item:active { background: rgba(255, 255, 255, 0.08); }
+  .app-rail { overflow: visible !important; }
+
+  /* Bottom labels a bit larger */
+  .app-rail .rail-link, .rail-more { font-size: 11px; }
+
+  /* iPhone home indicator: keep the bar and the page clear of it */
+  .app-rail {
+    height: calc(64px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom)) !important;
+  }
+  .portal-main { padding-bottom: calc(100px + env(safe-area-inset-bottom)) !important; }
+
+  /* Ask CMP: small round icon button above the bottom nav (drag position still wins via inline style) */
+  .assistant-launcher {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    justify-content: center;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    right: 14px;
+  }
+  .assistant-launcher > span { display: none; }
+}
+@keyframes rail-sheet-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------------------------------------------------------------- Header: one line on phones
+   Theme + Help move into the profile menu (phone-only items there). */
+.phone-only { display: none !important; }
+.user-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 8px 10px; border-radius: 6px; border: none; background: transparent;
+  color: var(--cmp-text); font: inherit; font-size: 13px; text-align: left; text-decoration: none; cursor: pointer;
+}
+.user-menu-item:hover { background: var(--cmp-surface-sunken); }
+@media (max-width: 640px) {
+  .hide-on-phone { display: none !important; }
+  .phone-only { display: flex !important; }
+  .hub-bar-top { flex-wrap: nowrap !important; gap: 6px !important; }
+  .hub-bar-top > .row { flex-wrap: nowrap !important; gap: 6px !important; }
+  .hub-blurb { display: none; }
+}
+
+/* ---------------------------------------------------------------- Filter chips / segmented tabs: one swipeable row */
+@media (max-width: 640px) {
+  .chip-filters {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    min-width: 0;
+    max-width: calc(100% + 32px);
+    margin-left: -16px !important;
+    margin-right: -16px !important;
+    padding: 2px 16px 4px !important;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 16px;
+  }
+  .chip-filters::-webkit-scrollbar { display: none; }
+  .chip-filters > * { flex: none !important; white-space: nowrap; scroll-snap-align: start; }
+
+  .segmented { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+  .segmented::-webkit-scrollbar { display: none; }
+  .segmented > * { flex: none; white-space: nowrap; }
+
+  /* Tap targets: chips / small buttons at least ~40px tall */
+  .chip, .btn-sm { min-height: 40px; }
+  .segmented button, .segmented .seg-item { min-height: 36px; }
+}
+
+/* ---------------------------------------------------------------- Tables → one card per row (phones)
+   Column names come from <th> via data-label (hooks/useTableCardLabels). The first labelled cell is the card
+   title. Matrices that only make sense as a grid opt out with .mob-keep-table (Roles, Availability). */
+@media (max-width: 640px) {
+  table.data:not(.mob-keep-table), table.wal-table:not(.mob-keep-table) {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    border: none;
+    background: transparent;
+  }
+  table.data:not(.mob-keep-table) > thead, table.wal-table:not(.mob-keep-table) > thead { display: none; }
+  table.data:not(.mob-keep-table) > tbody, table.wal-table:not(.mob-keep-table) > tbody { display: grid; gap: 10px; padding: 10px; }
+  table.data:not(.mob-keep-table) > tbody > tr, table.wal-table:not(.mob-keep-table) > tbody > tr {
+    display: block;
+    padding: 10px 14px;
+    border: 1px solid var(--cmp-border);
+    border-radius: 12px;
+    background: var(--cmp-surface);
+  }
+  table.data:not(.mob-keep-table) > tbody > tr > td, table.wal-table:not(.mob-keep-table) > tbody > tr > td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0 !important;
+    border: none !important;
+    background: transparent !important;
+    text-align: right;
+    white-space: normal !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  table.data:not(.mob-keep-table) td[data-label]:not([data-label=""])::before,
+  table.wal-table:not(.mob-keep-table) td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 45%;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cmp-text-muted);
+  }
+  /* Card title: the row's main cell, full width, no label */
+  table.data:not(.mob-keep-table) td[data-primary], table.wal-table:not(.mob-keep-table) td[data-primary] {
+    display: block;
+    text-align: left;
+    padding-bottom: 8px !important;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--cmp-border) !important;
+  }
+  table.data:not(.mob-keep-table) td[data-primary]::before, table.wal-table:not(.mob-keep-table) td[data-primary]::before { display: none !important; }
+  /* Unlabelled cells (checkbox, actions) and full-width messages ("No … yet") */
+  table.data:not(.mob-keep-table) td[data-label=""], table.wal-table:not(.mob-keep-table) td[data-label=""] { justify-content: flex-start; text-align: left; }
+  table.data:not(.mob-keep-table) td[colspan], table.wal-table:not(.mob-keep-table) td[colspan] { display: block; text-align: center; }
+  table.data:not(.mob-keep-table) tr:has(> td[colspan]:only-child), table.wal-table:not(.mob-keep-table) tr:has(> td[colspan]:only-child) { border-style: dashed; }
+}
+
+/* ---------------------------------------------------------------- Long forms: actions stay on screen (phones)
+   Wizard footers (Back / Save & Continue) stick above the bottom nav; the project form's own sticky save bar
+   moves above it too. */
+@media (max-width: 900px) {
+  .pf-savebar { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  .form-actions {
+    position: sticky;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    z-index: 6;
+    margin-top: 20px !important;
+    padding: 10px 12px !important;
+    border: 1px solid var(--cmp-border) !important;
+    border-radius: 14px;
+    background: var(--cmp-surface);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.08);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* ---------------------------------------------------------------- Wide SVG charts (viewBox 596 / 760 wide)
+   Scaled to a phone their labels shrink to ~4–6px. Keep a readable minimum width and swipe sideways. */
+@media (max-width: 640px) {
+  div:has(> svg[viewBox^="0 0 760"]), div:has(> svg[viewBox^="0 0 596"]) { overflow-x: auto; scrollbar-width: thin; }
+  svg[viewBox^="0 0 760"], svg[viewBox^="0 0 596"] { min-width: 560px; }
+}
+
+/* Pages with a sticky save bar: lift the Ask CMP button above it */
+@media (max-width: 640px) {
+  body:has(.form-actions) .assistant-launcher,
+  body:has(.pf-savebar) .assistant-launcher { bottom: calc(156px + env(safe-area-inset-bottom)); }
 }

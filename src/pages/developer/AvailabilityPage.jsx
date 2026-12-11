@@ -67,7 +67,7 @@ export default function AvailabilityPage() {
                     <p className="faint" style={{ margin: 0, padding: '0 20px 10px', fontSize: 12.5 }}>Units can be moved once the project is out of draft.</p>
                   )}
                   <div className="table-scroll">
-                    <table className="data">
+                    <table className="data mob-keep-table">
                       <thead>
                         <tr><th>Unit type</th><th>Size</th><th>From</th><th>Available</th><th>Reserved</th><th>Sold</th><th aria-label="Actions" /></tr>
                       </thead>

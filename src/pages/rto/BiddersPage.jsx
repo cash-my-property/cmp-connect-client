@@ -519,7 +519,7 @@ export default function BiddersPage() {
       </div>
 
       {/* Unified Filter Chips & Batch Action */}
-      <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '14px', alignItems: 'center' }}>
+      <div className="row chip-filters" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '14px', alignItems: 'center' }}>
         {isChequesPage ? (
           CHEQUE_FILTERS.map((ch) => (
             <button key={ch.key} type="button" className="chip" aria-pressed={filter === ch.key} onClick={() => setFilter(ch.key)}>

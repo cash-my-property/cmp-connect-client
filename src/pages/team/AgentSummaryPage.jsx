@@ -752,12 +752,14 @@ export default function AgentSummaryPage() {
                           />
                           <circle cx="744" cy="22" r="4.5" fill="var(--cmp-brand)" stroke="var(--cmp-surface)" strokeWidth="2" />
                         </>
-                      ) : (
-                        <text x="396" y="92" textAnchor="middle" fontSize="13" fill="var(--cmp-text-muted)">
-                          Response rate series N/A (no website enquiries yet)
-                        </text>
-                      )}
+                      ) : null}
                     </svg>
+                    {/* No data: plain HTML text (SVG text scales down to ~4px on a phone) */}
+                    {agent.responseRate == null && (
+                      <p className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', margin: 0, padding: '0 12px', textAlign: 'center', fontSize: '13px', background: 'color-mix(in srgb, var(--cmp-surface) 80%, transparent)' }}>
+                        Response rate series N/A (no website enquiries yet)
+                      </p>
+                    )}
                   </div>
 
                   <div className="row" style={{ justifyContent: 'space-between', marginTop: '6px', fontSize: '13.5px' }}>

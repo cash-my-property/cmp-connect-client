@@ -516,7 +516,7 @@ export default function HubBar() {
           {/* Theme Toggle Button */}
           <button
             type="button"
-            className="icon-button"
+            className="icon-button hide-on-phone"
             aria-label="Toggle dark mode"
             onClick={toggleTheme}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -535,7 +535,7 @@ export default function HubBar() {
           </button>
 
           {/* Help Button */}
-          <NavLink to="/help" className="icon-button" aria-label="Help">
+          <NavLink to="/help" className="icon-button hide-on-phone" aria-label="Help">
             <HelpCircle size={18} />
           </NavLink>
 
@@ -616,6 +616,20 @@ export default function HubBar() {
                 >
                   <Settings size={15} style={{ color: 'var(--cmp-text-muted)' }} />
                   <span>{isDeveloper ? "Developer profile & settings" : "Agency Profile & Settings"}</span>
+                </NavLink>
+
+                {/* Phone: theme + help live here (the header icons are hidden to keep the header on one line) */}
+                <button
+                  type="button"
+                  className="phone-only user-menu-item"
+                  onClick={() => { toggleTheme(); setIsUserMenuOpen(false); }}
+                >
+                  {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+                  <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+                </button>
+                <NavLink to="/help" className="phone-only user-menu-item" onClick={() => setIsUserMenuOpen(false)}>
+                  <HelpCircle size={15} />
+                  <span>Help</span>
                 </NavLink>
 
                 <p style={{ margin: 0, padding: "4px 10px", fontSize: "12px", color: "var(--cmp-text-faint)" }}>

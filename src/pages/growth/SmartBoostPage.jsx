@@ -177,7 +177,7 @@ export default function SmartBoostPage() {
       </section>
 
       {/* Opportunity filter chips */}
-      <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
+      <div className="row chip-filters" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
         {[['all', 'All'], ['excellent', 'Excellent opportunity'], ['good', 'Good opportunity'], ['low', 'Low opportunity']].map(([k, label]) => (
           <button key={k} type="button" className="chip" aria-pressed={opportunityFilter === k} onClick={() => setOpportunityFilter(k)}>
             {label} ({counts[k]})

@@ -715,7 +715,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                 title="Export listings"
               >
                 {isExporting ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
-                <span>Export listings</span>
+                <span>Export<span className="hide-on-phone"> listings</span></span>
                 <ChevronDown size={14} />
               </button>
               {exportMenuOpen && (
@@ -771,7 +771,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               if (isBulkMode) setSelectedListingIds(new Set());
             }}
           >
-            <span>Select listings</span>
+            <span>Select<span className="hide-on-phone"> listings</span></span>
           </button>
 
           {/* "Add property" lives once, in the Properties header bar (HubBar) */}
@@ -953,7 +953,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
       </div>
 
       {/* Status Tabs Chips */}
-      <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+      <div className="row chip-filters" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
         {filterTabs.map((tab) => (
           <button
             key={tab.label}

@@ -11,10 +11,12 @@ import BrnComplianceBanner from './BrnComplianceBanner';
 import PaymentOverdueBanner from './PaymentOverdueBanner';
 import CreditShortfallBanner from './CreditShortfallBanner';
 import '../../pages/wallet/billing.css';
+import useTableCardLabels from '../../hooks/useTableCardLabels';
 
 export default function AppShell({ children }) {
   const { isAuthenticated } = useApp();
   const location = useLocation();
+  useTableCardLabels(); // phone: tables → one card per row (column names on each cell)
   const [isRailExpanded, setIsRailExpanded] = useState(() => {
     try {
       return localStorage.getItem('cmp_connect_rail_expanded') === 'true';

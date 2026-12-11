@@ -97,7 +97,7 @@ export default function RefundsPage() {
         <EmptyState title="You can't request credit returns" text="Ask your company owner to give your role the “Request credit returns” permission." />
       ) : (
         <>
-          <div className="row" role="tablist" aria-label="Request status" style={{ gap: '6px', flexWrap: 'wrap', marginBottom: '14px' }}>
+          <div className="row chip-filters" role="tablist" aria-label="Request status" style={{ gap: '6px', flexWrap: 'wrap', marginBottom: '14px' }}>
             {TABS.map((t) => {
               const n = t.key ? state.counts?.[t.key] || 0 : total;
               const on = status === t.key;

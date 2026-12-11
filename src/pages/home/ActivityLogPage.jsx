@@ -187,7 +187,7 @@ export default function ActivityLogPage() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="row" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+      <div className="row chip-filters" style={{ gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
         {TYPE_TABS.map((tab) => (
           <Chip
             key={tab.value}

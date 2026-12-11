@@ -41,7 +41,7 @@ export function AppProvider({ children }) {
       initials: acc?.fullName
         ? acc.fullName.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
         : 'U',
-      role: acc?.role?.name || acc?.role || 'User',
+      role: acc?.role?.name || (typeof acc?.role === 'string' ? acc.role : acc?.role?.key) || 'User',
       email: acc?.email || '—'
     }
   });
@@ -80,7 +80,8 @@ export function AppProvider({ children }) {
               ...prev.currentUser,
               name: acc.fullName || prev.currentUser.name,
               email: acc.email || prev.currentUser.email,
-              role: acc.role?.name || acc.role || prev.currentUser.role,
+              // role is { name, key } from the API; never put the object itself in (it's rendered as text)
+              role: acc.role?.name || (typeof acc.role === 'string' ? acc.role : acc.role?.key) || prev.currentUser.role,
               initials: acc.fullName
                 ? acc.fullName.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
                 : prev.currentUser.initials
@@ -170,7 +171,7 @@ export function AppProvider({ children }) {
           ...prev.currentUser,
           name: acc.fullName || prev.currentUser.name,
           email: acc.email || prev.currentUser.email,
-          role: acc.role?.name || acc.role || prev.currentUser.role,
+          role: acc.role?.name || (typeof acc.role === 'string' ? acc.role : acc.role?.key) || prev.currentUser.role,
           initials: acc.fullName
             ? acc.fullName.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
             : prev.currentUser.initials

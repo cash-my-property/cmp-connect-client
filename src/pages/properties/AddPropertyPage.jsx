@@ -1666,7 +1666,7 @@ export default function AddPropertyPage() {
 
           {/* Navigation Buttons Footer */}
           <div
-            className="row"
+            className="row form-actions"
             style={{
               justifyContent: 'space-between',
               marginTop: '28px',

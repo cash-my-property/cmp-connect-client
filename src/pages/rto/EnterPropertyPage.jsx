@@ -1981,7 +1981,7 @@ export default function EnterPropertyPage() {
 
           {/* Wizard Action Footer Bar */}
           <div
-            className="row"
+            className="row form-actions"
             style={{
               justifyContent: 'space-between',
               alignItems: 'center',
