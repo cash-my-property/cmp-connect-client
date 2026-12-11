@@ -1,0 +1,99 @@
+/* =====================================================================
+   Phone layout (≤ 640px) — app-wide safety net.
+   Most pages lay out with inline styles (style={{ gridTemplateColumns: … }}), which a stylesheet can only
+   reach through the style attribute + !important. These rules stack fixed multi-column layouts, keep
+   auto-fit grids inside the screen, and stop wide content from widening the page.
+   Page-specific phone fixes use the classes at the bottom (mob-*).
+   ===================================================================== */
+
+@media (max-width: 640px) {
+  /* Fixed column layouts ("1fr 1fr", "2fr 1fr", "260px minmax(0,1fr)" …) → one column.
+     Not: auto-fit / auto-fill grids (they reflow by themselves), "auto 1fr" icon + text rows. */
+  [style*="grid-template-columns"]:not([style*="auto-fit"]):not([style*="auto-fill"]):not([style*="grid-template-columns: auto"]):not(.mob-keep-cols) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* auto-fit / auto-fill with a big minimum (240px+) is wider than a padded card on a phone → one column */
+  [style*="auto-f"][style*="minmax(24"], [style*="auto-f"][style*="minmax(25"], [style*="auto-f"][style*="minmax(26"],
+  [style*="auto-f"][style*="minmax(27"], [style*="auto-f"][style*="minmax(28"], [style*="auto-f"][style*="minmax(29"],
+  [style*="auto-f"][style*="minmax(3"], [style*="auto-f"][style*="minmax(4"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* Grid children may shrink below their content (long words, inputs) instead of pushing the page wider */
+  [style*="display: grid"] > * { min-width: 0; }
+
+  /* Fixed min-widths from desktop filter bars: never wider than the screen */
+  [style*="min-width"] { max-width: 100%; }
+
+  /* iOS zooms into inputs under 16px on focus — keep them at 16px on phones */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px; }
+
+  /* Long words / links / refs wrap instead of overflowing */
+  .portal-main { overflow-wrap: anywhere; }
+  .portal-main table { overflow-wrap: normal; }
+
+  /* Cards: a little less padding on phones */
+  .portal-main .card[style*="padding: 24px"], .portal-main .card[style*="padding: 28px"], .portal-main .card[style*="padding: 32px"] {
+    padding: 18px !important;
+  }
+
+  /* Page title rows (title + action buttons) wrap */
+  .portal-main h1 { font-size: 22px !important; }
+
+  /* Modals / dialogs: full width minus a small gutter */
+  [role="dialog"] { max-width: calc(100vw - 20px) !important; }
+
+  /* ---- helpers for page-level phone fixes ---- */
+  .mob-stack { flex-direction: column !important; align-items: stretch !important; }
+  .mob-wrap { flex-wrap: wrap !important; }
+  .mob-hide { display: none !important; }
+  .mob-full { width: 100% !important; max-width: 100% !important; }
+  /* Horizontal scroller (step lists, tab rows): one line, swipe sideways */
+  .mob-scroll-x {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 6px !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mob-scroll-x::-webkit-scrollbar { display: none; }
+  .mob-scroll-x > * { flex: none !important; }
+}
+
+/* Wizards (add / edit listing, RTO): steps become one swipeable row above the form, side cards move below it */
+@media (max-width: 640px) {
+  .wizard-aside { display: contents !important; }
+  .wizard-aside > .wizard-steps {
+    order: -1;
+    display: flex !important;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px !important;
+    margin: 0 -16px !important;
+    padding: 0 16px 4px !important;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+  .wizard-aside > .wizard-steps::-webkit-scrollbar { display: none; }
+  .wizard-aside > .wizard-steps > li { flex: none; scroll-snap-align: start; }
+  .wizard-aside > .wizard-steps button { white-space: nowrap; width: auto !important; border: 1px solid var(--cmp-border) !important; border-radius: 999px !important; padding: 7px 12px !important; }
+  .wizard-aside > :not(.wizard-steps) { order: 2; }
+}
+
+/* Phone: while a drawer / modal is open, the bottom nav and the Ask CMP button would sit on top of its
+   footer (Apply / Save buttons) — hide them until it closes. */
+@media (max-width: 900px) {
+  body:has([role="dialog"]) .app-rail,
+  body:has([role="dialog"]) .assistant-launcher { display: none !important; }
+}
+
+/* Tablet (641–900px): the header row (platform · search · credits · icons) is ~930px — let it wrap
+   like on phones instead of widening the page. */
+@media (max-width: 900px) {
+  .hub-bar-top { flex-wrap: wrap; row-gap: 8px; }
+  .hub-bar-top > .row { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+  .search-trigger { min-width: 0; }
+}

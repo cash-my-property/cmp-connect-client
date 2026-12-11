@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import useUnsavedChanges from '../../hooks/useUnsavedChanges';
+import useActiveStepInView from '../../hooks/useActiveStepInView';
 import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonDetail } from '../../components/common/Skeleton';
 import { useNavigate, useParams, NavLink } from 'react-router-dom';
@@ -59,6 +60,7 @@ export default function EditPropertyPage() {
   const { id } = useParams();
 
   const [currentStep, setCurrentStep] = useState(1);
+  useActiveStepInView(currentStep);
   const [listingData, setListingData] = useState(null);
   const [options, setOptions] = useState(null);
   const [activeMembers, setActiveMembers] = useState([]);
@@ -1170,8 +1172,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
         }}
       >
         {/* Left Step Navigator & Quality Meter */}
-        <aside style={{ display: 'grid', gap: '16px' }}>
-          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '4px' }}>
+        <aside className="wizard-aside" style={{ display: 'grid', gap: '16px' }}>
+          <ol className="wizard-steps" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '4px' }}>
             {STEPS.map((s) => {
               const isActive = currentStep === s.num;
               return (

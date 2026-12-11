@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import useUnsavedChanges from '../../hooks/useUnsavedChanges';
+import useActiveStepInView from '../../hooks/useActiveStepInView';
 import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonDetail } from '../../components/common/Skeleton';
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -165,6 +166,7 @@ export default function EnterPropertyPage() {
   const [serverSubmitIssues, setServerSubmitIssues] = useState(null);
 
   const [currentStep, setCurrentStep] = useState(1);
+  useActiveStepInView(currentStep);
   const [options, setOptions] = useState(null);
   const [activeMembers, setActiveMembers] = useState([]);
   const [isLoadingInitial, setIsLoadingInitial] = useState(Boolean(initialPropertyId));
@@ -995,8 +997,8 @@ export default function EnterPropertyPage() {
         }}
       >
         {/* Left Sidebar: Step Indicators */}
-        <aside style={{ display: 'grid', gap: '16px' }}>
-          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '4px' }}>
+        <aside className="wizard-aside" style={{ display: 'grid', gap: '16px' }}>
+          <ol className="wizard-steps" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '4px' }}>
             {STEPS.map((st) => {
               const isActive = currentStep === st.num;
               const isDone = currentStep > st.num;

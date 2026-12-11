@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import useUnsavedChanges from '../../hooks/useUnsavedChanges';
+import useActiveStepInView from '../../hooks/useActiveStepInView';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -53,6 +54,7 @@ export default function AddPropertyPage() {
   const navigate = useNavigate();
 
   const [currentStep, setCurrentStep] = useState(1);
+  useActiveStepInView(currentStep);
   const [listingId, setListingId] = useState(null);
   const [listingRef, setListingRef] = useState(null);
 
@@ -763,8 +765,8 @@ export default function AddPropertyPage() {
         }}
       >
         {/* Left Sidebar: Step Indicators & Quality Meter */}
-        <aside style={{ display: 'grid', gap: '16px' }}>
-          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '4px' }}>
+        <aside className="wizard-aside" style={{ display: 'grid', gap: '16px' }}>
+          <ol className="wizard-steps" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '4px' }}>
             {STEPS.map((st) => (
               <li key={st.num}>
                 <button
