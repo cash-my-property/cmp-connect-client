@@ -42,7 +42,12 @@
   .portal-main h1 { font-size: 22px !important; }
 
   /* Modals / dialogs: full width minus a small gutter */
-  [role="dialog"] { max-width: calc(100vw - 20px) !important; }
+  /* Many dialogs are a full-screen backdrop (role=dialog, inset 0) wrapping the panel: never wider than the screen,
+     and the panel inside never wider than the backdrop */
+  [role="dialog"] { max-width: 100vw !important; }
+  [role="dialog"] > * { max-width: 100%; }
+  /* Grid backdrops (place-items: center): one full-width column, so the panel's max-width resolves against the screen */
+  [role="dialog"][style*="display: grid"] { grid-template-columns: minmax(0, 1fr) !important; }
 
   /* ---- helpers for page-level phone fixes ---- */
   .mob-stack { flex-direction: column !important; align-items: stretch !important; }
@@ -251,23 +256,23 @@
    Column names come from <th> via data-label (hooks/useTableCardLabels). The first labelled cell is the card
    title. Matrices that only make sense as a grid opt out with .mob-keep-table (Roles, Availability). */
 @media (max-width: 640px) {
-  table.data:not(.mob-keep-table), table.wal-table:not(.mob-keep-table) {
+  table.data:not(.mob-keep-table), table.wal-table:not(.mob-keep-table) , table.mob-cards {
     display: block;
     width: 100% !important;
     min-width: 0 !important;
     border: none;
     background: transparent;
   }
-  table.data:not(.mob-keep-table) > thead, table.wal-table:not(.mob-keep-table) > thead { display: none; }
-  table.data:not(.mob-keep-table) > tbody, table.wal-table:not(.mob-keep-table) > tbody { display: grid; gap: 10px; padding: 10px; }
-  table.data:not(.mob-keep-table) > tbody > tr, table.wal-table:not(.mob-keep-table) > tbody > tr {
+  table.data:not(.mob-keep-table) > thead, table.wal-table:not(.mob-keep-table) > thead , table.mob-cards > thead { display: none; }
+  table.data:not(.mob-keep-table) > tbody, table.wal-table:not(.mob-keep-table) > tbody , table.mob-cards > tbody { display: grid; gap: 10px; padding: 10px; }
+  table.data:not(.mob-keep-table) > tbody > tr, table.wal-table:not(.mob-keep-table) > tbody > tr , table.mob-cards > tbody > tr {
     display: block;
     padding: 10px 14px;
     border: 1px solid var(--cmp-border);
     border-radius: 12px;
     background: var(--cmp-surface);
   }
-  table.data:not(.mob-keep-table) > tbody > tr > td, table.wal-table:not(.mob-keep-table) > tbody > tr > td {
+  table.data:not(.mob-keep-table) > tbody > tr > td, table.wal-table:not(.mob-keep-table) > tbody > tr > td , table.mob-cards > tbody > tr > td {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -282,7 +287,7 @@
     min-width: 0 !important;
   }
   table.data:not(.mob-keep-table) td[data-label]:not([data-label=""])::before,
-  table.wal-table:not(.mob-keep-table) td[data-label]:not([data-label=""])::before {
+  table.wal-table:not(.mob-keep-table) td[data-label]:not([data-label=""])::before , table.mob-cards td[data-label]:not([data-label=""])::before {
     content: attr(data-label);
     flex: none;
     max-width: 45%;
@@ -292,18 +297,18 @@
     color: var(--cmp-text-muted);
   }
   /* Card title: the row's main cell, full width, no label */
-  table.data:not(.mob-keep-table) td[data-primary], table.wal-table:not(.mob-keep-table) td[data-primary] {
+  table.data:not(.mob-keep-table) td[data-primary], table.wal-table:not(.mob-keep-table) td[data-primary] , table.mob-cards td[data-primary] {
     display: block;
     text-align: left;
     padding-bottom: 8px !important;
     margin-bottom: 4px;
     border-bottom: 1px solid var(--cmp-border) !important;
   }
-  table.data:not(.mob-keep-table) td[data-primary]::before, table.wal-table:not(.mob-keep-table) td[data-primary]::before { display: none !important; }
+  table.data:not(.mob-keep-table) td[data-primary]::before, table.wal-table:not(.mob-keep-table) td[data-primary]::before , table.mob-cards td[data-primary]::before { display: none !important; }
   /* Unlabelled cells (checkbox, actions) and full-width messages ("No … yet") */
-  table.data:not(.mob-keep-table) td[data-label=""], table.wal-table:not(.mob-keep-table) td[data-label=""] { justify-content: flex-start; text-align: left; }
-  table.data:not(.mob-keep-table) td[colspan], table.wal-table:not(.mob-keep-table) td[colspan] { display: block; text-align: center; }
-  table.data:not(.mob-keep-table) tr:has(> td[colspan]:only-child), table.wal-table:not(.mob-keep-table) tr:has(> td[colspan]:only-child) { border-style: dashed; }
+  table.data:not(.mob-keep-table) td[data-label=""], table.wal-table:not(.mob-keep-table) td[data-label=""] , table.mob-cards td[data-label=""] { justify-content: flex-start; text-align: left; }
+  table.data:not(.mob-keep-table) td[colspan], table.wal-table:not(.mob-keep-table) td[colspan] , table.mob-cards td[colspan] { display: block; text-align: center; }
+  table.data:not(.mob-keep-table) tr:has(> td[colspan]:only-child), table.wal-table:not(.mob-keep-table) tr:has(> td[colspan]:only-child) , table.mob-cards tr:has(> td[colspan]:only-child) { border-style: dashed; }
 }
 
 /* ---------------------------------------------------------------- Long forms: actions stay on screen (phones)
@@ -339,4 +344,15 @@
 @media (max-width: 640px) {
   body:has(.form-actions) .assistant-launcher,
   body:has(.pf-savebar) .assistant-launcher { bottom: calc(156px + env(safe-area-inset-bottom)); }
+}
+
+/* Search boxes in list toolbars: full width on phones (desktop keeps its max width) */
+@media (max-width: 640px) {
+  .search-input { flex: 1 1 100% !important; max-width: 100% !important; }
+}
+
+/* Phones: the hub bar already names the page and its tabs show the section; the one-line description under each
+   section title only pushes content down — hide it (the title + count stay). */
+@media (max-width: 640px) {
+  .portal-main h1 + p.muted { display: none; }
 }

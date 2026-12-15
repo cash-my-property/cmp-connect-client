@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 // Phone: data tables are shown as one card per row (styles/mobile.css). Each cell needs its column name for the
 // "Label   value" line, so copy the <th> text onto every <td> as data-label. The first labelled cell of a row is the
 // card title (data-primary). Runs app-wide whenever rows change; only on phone widths.
-const TABLES = 'table.data:not(.mob-keep-table), table.wal-table:not(.mob-keep-table)';
+const TABLES = 'table.data:not(.mob-keep-table), table.wal-table:not(.mob-keep-table), table.mob-cards';
 
 function labelTable(table) {
   const heads = [...table.querySelectorAll(':scope > thead > tr:last-child > th')];

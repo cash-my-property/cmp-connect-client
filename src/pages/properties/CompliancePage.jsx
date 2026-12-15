@@ -191,6 +191,7 @@ export default function CompliancePage() {
       let statusText = 'No BRN registered';
       let severity = 'muted';
       let hasProblem = false;
+      let expiresSoon = false; // BRN expiry date within the next 30 days (the only real expiry date we have)
 
       if (brn) {
         if (brnExpiry) {
@@ -204,6 +205,7 @@ export default function CompliancePage() {
             statusText = `Expires in ${daysLeft} days`;
             severity = 'warning';
             hasProblem = true;
+            expiresSoon = true;
           } else {
             statusText = `Valid · ${daysLeft} days left`;
             severity = 'success';
@@ -233,7 +235,8 @@ export default function CompliancePage() {
         whitelisted,
         statusText,
         severity,
-        hasProblem
+        hasProblem,
+        expiresSoon
       };
     });
   }, [rawMembers]);
@@ -245,8 +248,9 @@ export default function CompliancePage() {
     const compliancePercent = totalProps > 0 ? Math.round((compliantProps / totalProps) * 100) : 100;
 
     const liveWithoutPermit = processedProperties.filter((p) => p.status === 'LIVE' && !(p.permitNumber && p.permitDocument)).length;
-    const expiringIn30Days = processedProperties.filter((p) => p.permitSeverity === 'warning' || p.formASeverity === 'warning').length +
-      processedAgents.filter((a) => a.severity === 'warning').length;
+    // Only real expiry dates count. Yellow listing rows are "not on file" (missing docs), not expiring; listing permit /
+    // Form A expiry isn't stored by the backend yet, so today this is agent BRNs expiring within 30 days.
+    const expiringIn30Days = processedAgents.filter((a) => a.expiresSoon).length;
 
     const formAExpiredOrMissing = processedProperties.filter(
       (p) => !COMPLIANCE_EXEMPT_STATUSES.includes(p.status) && (!p.formAFileName || p.formASeverity === 'danger')
@@ -409,7 +413,7 @@ export default function CompliancePage() {
               {isLoading ? '...' : kpis.expiringIn30Days}
             </span>
             <span className="faint" style={{ fontSize: '12px' }}>
-              Permits or agent BRNs needing renewal
+              Agent BRNs expiring within 30 days
             </span>
           </span>
         </div>

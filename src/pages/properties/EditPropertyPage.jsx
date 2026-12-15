@@ -702,6 +702,7 @@ export default function EditPropertyPage() {
     setErrorBanner(null);
 
     if (!onHold && authToken && listingData?.id && currentStep < 7) {
+      setIsSaving(true);
       try {
         const stepPayload = getStepPayload(currentStep);
         const res = await cmpConnectApi.updateListing(listingData.id, stepPayload, authToken);
@@ -709,7 +710,14 @@ export default function EditPropertyPage() {
           setListingData(res.data);
         }
       } catch (err) {
+        // The step did not save (e.g. 409 permit already used): say so and stay here, like "Next step" does —
+        // moving on silently would lose the change without the agent knowing.
         console.warn('[Auto-save step error]', err);
+        setErrorBanner(err.response?.data?.message || err.message || 'Failed to save this step.');
+        setPermitConflict(permitConflictOf(err));
+        return;
+      } finally {
+        setIsSaving(false);
       }
     }
 

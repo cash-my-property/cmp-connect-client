@@ -25,6 +25,7 @@ function SearchInput({
 }) {
   return (
     <div
+      className="search-input"
       style={{
         position: 'relative',
         flex: `1 1 ${maxWidth}`,
