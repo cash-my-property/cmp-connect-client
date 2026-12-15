@@ -9,6 +9,7 @@ import PropertyGallery from '../../components/common/PropertyGallery';
 import { CreditCostNote } from '../../components/common/CreditCost';
 import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import { rateOf, fmtDate, hasPlacement } from '../../utils/billing';
+import { toDubaiParts, dubaiIso, dubaiToday, formatDubaiDateTime } from '../../utils/dubaiTime';
 import {
   ArrowLeft,
   Clock,
@@ -88,6 +89,11 @@ export default function RtoDetailPage() {
   const [fixSubmitting, setFixSubmitting] = useState(false);
   const [fixError, setFixError] = useState(null);
   const [fixSuccess, setFixSuccess] = useState(false);
+  // Modal khula ho to refresh (polling / socket) user ka likha form na mitaye
+  const fixOpenRef = useRef(false);
+  useEffect(() => { fixOpenRef.current = isFixModalOpen; }, [isFixModalOpen]);
+  // Form bharte waqt ka "offers open" — sirf badla ho to dobara bhejo
+  const fixStartRef = useRef({ date: '', time: '' });
   const [fixForm, setFixForm] = useState({
     propertyTitle: '',
     propertyDescription: '',
@@ -133,27 +139,31 @@ export default function RtoDetailPage() {
           let openDate = '';
           let openTime = '10:00';
           if (rawStart) {
-            const dt = new Date(rawStart);
-            if (!isNaN(dt.getTime())) {
-              openDate = dt.toISOString().slice(0, 10);
-              openTime = dt.toTimeString().slice(0, 5);
+            // Dubai time mein parho (browser time zone nahi)
+            const parts = toDubaiParts(rawStart);
+            if (parts) {
+              openDate = parts.date;
+              openTime = parts.time;
             }
           } else {
-            openDate = new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10);
+            openDate = dubaiToday(2);
           }
 
-          // Populate fix form default values
-          setFixForm({
-            propertyTitle: p.title || p.propertyTitle || '',
-            propertyDescription: p.description || p.propertyDescription || '',
-            propertyPrice: p.startingPrice ?? p.propertyPrice ?? '',
-            propertyArea: p.area ?? p.propertyArea ?? '',
-            trakheesiNumber: p.trakheesiNumber || '',
-            emiratesIdExpiry: p.emiratesIdExpiry ? p.emiratesIdExpiry.substring(0, 10) : '',
-            auctionOpenDate: openDate,
-            auctionOpenTime: openTime,
-            auctionDurationDays: p.schedule?.durationDays || 7
-          });
+          // Populate fix form default values (modal khula ho to nahi)
+          if (!fixOpenRef.current) {
+            fixStartRef.current = { date: rawStart ? openDate : '', time: rawStart ? openTime : '' };
+            setFixForm({
+              propertyTitle: p.title || p.propertyTitle || '',
+              propertyDescription: p.description || p.propertyDescription || '',
+              propertyPrice: p.startingPrice ?? p.propertyPrice ?? '',
+              propertyArea: p.area ?? p.propertyArea ?? '',
+              trakheesiNumber: p.trakheesiNumber || '',
+              emiratesIdExpiry: p.emiratesIdExpiry ? p.emiratesIdExpiry.substring(0, 10) : '',
+              auctionOpenDate: openDate,
+              auctionOpenTime: openTime,
+              auctionDurationDays: p.schedule?.durationDays || 7
+            });
+          }
         } else if (!silent) {
           // 401/404/network — error screen (Retry); silent refresh par purana data rehne do
           setProperty(null);
@@ -320,6 +330,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
   // Handle Fix and Resend / Edit submit
   const handleFixSubmit = async (e) => {
     e.preventDefault();
+    if (fixSubmitting || fixSuccess) return;
     setFixSubmitting(true);
     setFixError(null);
 
@@ -332,8 +343,10 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
         trakheesiNumber: fixForm.trakheesiNumber.trim(),
         emiratesIdExpiry: fixForm.emiratesIdExpiry
       };
-      if (fixForm.auctionOpenDate && fixForm.auctionOpenTime) {
-        payload.auctionStartAt = `${fixForm.auctionOpenDate}T${fixForm.auctionOpenTime}:00+04:00`;
+      // Waqt sirf tab bhejo jab user ne badla ho (warna title badalne se schedule khisak jata tha)
+      const startChanged = fixForm.auctionOpenDate !== fixStartRef.current.date || fixForm.auctionOpenTime !== fixStartRef.current.time;
+      if (startChanged && fixForm.auctionOpenDate && fixForm.auctionOpenTime) {
+        payload.auctionStartAt = dubaiIso(fixForm.auctionOpenDate, fixForm.auctionOpenTime);
       }
       if (fixForm.auctionDurationDays) {
         payload.auctionDurationDays = Number(fixForm.auctionDurationDays);
@@ -412,6 +425,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
 
   const auction = property?.auction || {};
   const schedule = property?.schedule || {};
+  const windowDays = Number(schedule.durationDays || property?.auctionDurationDays) || 7;
+
   const can = property?.can || {};
   const submitIssues = Array.isArray(property?.submitIssues) ? property.submitIssues : [];
   const canEdit = Boolean(can?.edit);
@@ -449,6 +464,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
 
   const currentPrice = auction.currentHighestBid || soldPrice || propertyPrice;
   const offersList = bidsData?.offers || [];
+  // Koi offer nahi → backend currentHighestBid = starting price rakhta hai; usay "highest" na dikhao
+  const offerCount = Number(auction.offers ?? offersList.length) || 0;
   const biddersList = bidsData?.bidders || [];
 
   return (
@@ -884,11 +901,11 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                 <div className="row" style={{ gap: '8px', alignItems: 'center', marginBottom: '6px' }}>
                   <span className="cmp-live-dot" />
                   <span style={{ fontWeight: 800, fontSize: '13px', letterSpacing: '0.05em', color: 'var(--cmp-success)', textTransform: 'uppercase' }}>
-                    Live 7-Day Real-Time Offer
+                    Live {windowDays}-Day Real-Time Offer
                   </span>
                   {auction.extensionCount > 0 && (
                     <span className="badge badge-accent" style={{ fontSize: '11px' }}>
-                      +{auction.extensionCount * 10}m extension active
+                      Extended {auction.extensionCount} {auction.extensionCount === 1 ? 'time' : 'times'}
                     </span>
                   )}
                 </div>
@@ -947,7 +964,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   Current Highest Bid
                 </span>
                 <p style={{ margin: '2px 0 0', fontSize: '22px', fontWeight: 800, color: 'var(--cmp-brand)' }}>
-                  {formatAed(auction.currentHighestBid || propertyPrice)}
+                  {offerCount > 0 ? formatAed(auction.currentHighestBid) : 'No offers yet'}
                 </p>
               </div>
 
@@ -1091,7 +1108,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             <div className="row" style={{ gap: '8px', alignItems: 'center' }}>
               <Calendar size={19} color="var(--cmp-brand)" />
               <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--cmp-brand)' }}>
-                Starts {(auction.startTime || schedule.startAt) ? new Date(auction.startTime || schedule.startAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : 'soon'}
+                Starts {(auction.startTime || schedule.startAt) ? `${formatDubaiDateTime(auction.startTime || schedule.startAt)} (Dubai time)` : 'soon'}
               </span>
             </div>
             <p className="muted" style={{ margin: '4px 0 0', fontSize: '13.5px' }}>
@@ -1158,7 +1175,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               </span>
             </div>
             <p className="muted" style={{ margin: '4px 0 0', fontSize: '13.5px' }}>
-              The 7-day offer window ended without receiving offers. CMP can relist it with updated starting terms.
+              The {windowDays}-day offer window ended without receiving offers. CMP can relist it with updated starting terms.
             </p>
           </div>
         )}
@@ -1225,7 +1242,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                 <div>
                   <span className="faint" style={{ fontSize: '11px', textTransform: 'uppercase', fontWeight: 700 }}>Offers Open</span>
                   <p style={{ margin: '2px 0 0', fontWeight: 700, fontSize: '14px' }}>
-                    {new Date(schedule?.startAt || property?.auctionStartAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+                    {formatDubaiDateTime(schedule?.startAt || property?.auctionStartAt)} <span className="faint" style={{ fontWeight: 500, fontSize: '12px' }}>Dubai time</span>
                   </p>
                 </div>
               )}
@@ -1339,7 +1356,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   No offers placed yet
                 </p>
                 <p className="faint" style={{ margin: '4px 0 0', fontSize: '12px' }}>
-                  Offers from pre-qualified buyers will appear live here during the 7-day Real-Time Offer.
+                  Offers from pre-qualified buyers will appear live here during the {windowDays}-day Real-Time Offer.
                 </p>
               </div>
             ) : (
@@ -1680,7 +1697,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   </div>
                   <div>
                     <label className="field-label" style={{ fontSize: '11.5px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
-                      At (+04:00)
+                      At (Dubai time)
                     </label>
                     <input
                       type="time"
@@ -1742,14 +1759,14 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   type="button"
                   className="btn btn-outline"
                   onClick={() => setIsFixModalOpen(false)}
-                  disabled={fixSubmitting}
+                  disabled={fixSubmitting || fixSuccess}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   className="btn btn-accent"
-                  disabled={fixSubmitting}
+                  disabled={fixSubmitting || fixSuccess}
                 >
                   {fixSubmitting
                     ? 'Saving…'

@@ -460,7 +460,8 @@ export default function HubBar() {
             const liveCredits = account?.organization?.credits;
             const hasCredits = liveCredits != null;
             // Plan wali company: wallet ka asal balance (GET /billing/subscription → wallet.balance)
-            const hasWallet = liveCredits == null && walletBalance != null && isManagedPlan(subscription);
+            // Bina plan ke bhi top-up credits pade hon to dikhao (kharch ho sakte hain)
+            const hasWallet = liveCredits == null && walletBalance != null && (isManagedPlan(subscription) || Number(walletBalance) > 0);
             if (hasWallet) {
               const monthly = Number(subscription?.plan?.monthlyCredits) || 0;
               return (

@@ -149,7 +149,7 @@ export default function WalletActivityLive() {
                               <> {detail ? '· ' : ''}<Link to={link.to}>{link.label}</Link></>
                             )}
                             {canReturn && e.type === 'DEDUCT' && (
-                              <> {detail || link ? '· ' : ''}<Link to="/wallet/refunds" state={{ ledgerEntryId: e.id }}>Request return</Link></>
+                              <> {detail || link ? '· ' : ''}<Link to="/wallet/refunds" state={{ ledgerEntryId: e.id, ledgerEntry: e }}>Request return</Link></>
                             )}
                           </div>
                         )}

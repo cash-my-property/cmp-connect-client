@@ -17,15 +17,23 @@ export default function ResultsPage() {
   const fetchLiveResults = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await cmpConnectApi.getRtoResults({ status: filter, limit: 50 }, token);
+      const res = await cmpConnectApi.getRtoResults({ status: filter, limit: 100, page: 1 }, token);
       const payload = res?.data && !Array.isArray(res.data) ? res.data : res;
-      const rawItems = Array.isArray(res?.data)
+      let rawItems = Array.isArray(res?.data)
         ? res.data
         : Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload?.items)
             ? payload.items
             : [];
+      // 100 se zyada → baqi pages bhi lao (warna purane results chhup jate the)
+      const pages = Math.min(Number(res?.pagination?.pages) || 1, 20);
+      if (pages > 1) {
+        const rest = await Promise.all(
+          Array.from({ length: pages - 1 }, (_, i) => cmpConnectApi.getRtoResults({ status: filter, limit: 100, page: i + 2 }, token))
+        );
+        rawItems = rawItems.concat(...rest.map((r) => (Array.isArray(r?.data) ? r.data : [])));
+      }
 
       if (res?.stats || payload?.stats) {
         setServerStats(res?.stats || payload?.stats);

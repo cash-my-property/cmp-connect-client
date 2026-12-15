@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import useUnsavedChanges from '../../hooks/useUnsavedChanges';
 import useActiveStepInView from '../../hooks/useActiveStepInView';
-import { useNavigate, NavLink } from 'react-router-dom';
+import { useNavigate, NavLink, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
@@ -57,6 +57,13 @@ export default function AddPropertyPage() {
   useActiveStepInView(currentStep);
   const [listingId, setListingId] = useState(null);
   const [listingRef, setListingRef] = useState(null);
+  const savedListedByRef = useRef(null);
+  // Draft ban chuka ho to id URL mein (?draft=) — reload par wahi draft Edit mein khulta hai, naya orphan draft nahi banta
+  const [searchParams, setSearchParams] = useSearchParams();
+  const draftParam = searchParams.get('draft');
+  useEffect(() => {
+    if (draftParam && !listingId) navigate(`/properties/${encodeURIComponent(draftParam)}/edit`, { replace: true });
+  }, [draftParam, listingId, navigate]);
 
   // Options from API
   const [options, setOptions] = useState(null);
@@ -191,7 +198,8 @@ export default function AddPropertyPage() {
     const ruleBranch = options?.rules?.[listingPurpose]?.[propertyCategory]?.[propertyPlan] || {};
     let keys = Object.keys(ruleBranch);
 
-    if (propertyCategory === 'COMMERCIAL' && (!keys.length || keys.length <= 1)) {
+    // Backend rules hi sach hain (off-plan mein sirf kuch types) — fallback sirf jab rules aaye hi na hon
+    if (propertyCategory === 'COMMERCIAL' && !keys.length) {
       const isRent = listingPurpose === 'RENT';
       keys = [
         'OFFICES', 'RETAIL', 'SHOP', 'SHOWROOM', 'WAREHOUSE',
@@ -200,7 +208,7 @@ export default function AddPropertyPage() {
         'FACTORY', 'LABOR_CAMP', 'STAFF_ACCOMMODATION',
         'BUSINESS_CENTRE', 'CO_WORKING_SPACE', 'FARM', 'HOTEL_APARTMENT'
       ];
-    } else if (propertyCategory === 'RESIDENTIAL' && (!keys.length || (propertyPlan === 'OFF_PLAN' && keys.length <= 3))) {
+    } else if (propertyCategory === 'RESIDENTIAL' && !keys.length) {
       const isRent = listingPurpose === 'RENT';
       keys = [
         'APARTMENT', 'VILLA', 'TOWNHOUSE', 'PENTHOUSE', 'COMPOUND',
@@ -541,8 +549,11 @@ export default function AddPropertyPage() {
     }
   };
 
-  // Save current step data and advance
-  const handleContinue = async () => {
+  // Save current step data and advance (target = sidebar se kisi step par jump)
+  const handleContinue = async (target) => {
+    const goTo = typeof target === 'number' ? target : null;
+    // Review (7) par kuch save nahi hota
+    if (currentStep === 7 && goTo) { setCurrentStep(goTo); return; }
     setStepError(null);
 
     setIsStepSaving(true);
@@ -586,9 +597,16 @@ export default function AddPropertyPage() {
           const newRef = res?.data?.listingRef;
           setListingId(newId);
           setListingRef(newRef);
+          if (newId) setSearchParams({ draft: newId }, { replace: true });
+          savedListedByRef.current = step1Payload.listedBy || null;
         } else {
-          // PATCH /listings/:id
-          await cmpConnectApi.updateListing(listingId, step1Payload, authToken);
+          // PATCH /listings/:id — backend PATCH listedBy nahi badalta, agent badla ho to /assign
+          const { listedBy, ...patch } = step1Payload;
+          await cmpConnectApi.updateListing(listingId, patch, authToken);
+          if (listedBy && listedBy !== savedListedByRef.current) {
+            await cmpConnectApi.assignListing(listingId, listedBy, authToken);
+            savedListedByRef.current = listedBy;
+          }
         }
       } else if (currentStep === 2) {
         // Step 2 Location: picked → only locationId (backend fills propertyLocation + lat/lng); "not listed" → free text
@@ -681,9 +699,11 @@ export default function AddPropertyPage() {
       }
 
       // Step saved successfully, go to next step
-      setCurrentStep((prev) => Math.min(7, prev + 1));
+      setCurrentStep((prev) => goTo ?? Math.min(7, prev + 1));
     } catch (err) {
       console.error('[Step save error]', err);
+      // Peeche jana ho to rok-tok nahi (adhoori step save ho hi nahi sakti); aage jane se pehle step theek ho
+      if (goTo && goTo < currentStep) { setCurrentStep(goTo); return; }
       setStepError(err.message || 'Failed to save step.');
       setPermitConflict(permitConflictOf(err));
     } finally {
@@ -772,7 +792,7 @@ export default function AddPropertyPage() {
                 <button
                   type="button"
                   disabled={isStepSaving || (st.num > 1 && !listingId)}
-                  onClick={() => setCurrentStep(st.num)}
+                  onClick={() => { if (st.num !== currentStep) handleContinue(st.num); }}
                   style={{
                     width: '100%',
                     display: 'flex',

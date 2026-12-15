@@ -197,7 +197,7 @@ export default function EnquiriesPage() {
       setExporting(true);
       setExportError('');
       try {
-        const blob = await cmpConnectApi.exportLeadsCsv({ tab: 'ENQUIRIES', search: debouncedSearch.trim() }, authToken);
+        const blob = await cmpConnectApi.exportLeadsCsv({ tab: 'ENQUIRIES', search: debouncedSearch.trim(), source: source || undefined }, authToken);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -212,7 +212,7 @@ export default function EnquiriesPage() {
         setExporting(false);
       }
     }
-  }, [authToken, debouncedSearch]);
+  }, [authToken, debouncedSearch, source]);
 
   const renderChannelIcon = (channel) => {
     switch (channel) {

@@ -47,9 +47,10 @@ const LIVE_FILTER_PARAMS = {
   pending: { status: 'PENDING' },
   approved: { status: 'APPROVED' },
   declined: { status: 'REJECTED' },
-  cheque_received: { chequeStatus: 'RECEIVED' },
-  cheque_awaiting: { chequeStatus: 'NOT_RECEIVED' },
-  cheque_returned: { chequeStatus: 'RETURNED' }
+  // Cheque sirf APPROVED buyers ka hota hai — counts bhi sirf APPROVED ginte hain
+  cheque_received: { status: 'APPROVED', chequeStatus: 'RECEIVED' },
+  cheque_awaiting: { status: 'APPROVED', chequeStatus: 'NOT_RECEIVED' },
+  cheque_returned: { status: 'APPROVED', chequeStatus: 'RETURNED' }
 };
 
 // /rto/cheques: GET /rto/cheques (sirf APPROVED buyers) — chip → chequeStatus
@@ -133,22 +134,31 @@ export default function BiddersPage() {
   const [declineFor, setDeclineFor] = useState(null);
   const [declineReason, setDeclineReason] = useState('');
   const reqSeq = useRef(0);
+  // Pages: 100 ek baar; "Load more" agle
+  const PAGE = 100;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const canReview = typeof can === 'function' ? can('listings.approve') : true;
   const canManageCheques = typeof can === 'function' ? can('contracts.manage') : true;
+
+  const fetchPage = useCallback((p) => (isChequesPage
+    ? cmpConnectApi.listRtoCheques({ limit: PAGE, page: p, chequeStatus: CHEQUE_FILTERS.some((ch) => ch.key === filter && filter !== 'all') ? filter : undefined }, token)
+    : cmpConnectApi.listRtoRegistrations({ limit: PAGE, page: p, ...(LIVE_FILTER_PARAMS[filter] || {}) }, token)), [isChequesPage, filter, token]);
+  // Cheques API: registration status 'registration' field mein aata hai
+  const mapRows = useCallback((res) => (Array.isArray(res?.data) ? res.data : []).map((r) => mapRegistration(isChequesPage ? { ...r, status: r.status || r.registration } : r)), [isChequesPage]);
 
   const fetchLiveOffers = useCallback(async () => {
     const seq = ++reqSeq.current;
     setLoading(true);
     setLoadError(null);
     try {
-      const res = isChequesPage
-        ? await cmpConnectApi.listRtoCheques({ limit: 100, page: 1, chequeStatus: CHEQUE_FILTERS.some((ch) => ch.key === filter && filter !== 'all') ? filter : undefined }, token)
-        : await cmpConnectApi.listRtoRegistrations({ limit: 100, page: 1, ...(LIVE_FILTER_PARAMS[filter] || {}) }, token);
+      const res = await fetchPage(1);
       if (seq !== reqSeq.current) return; // purana response, ignore
-      const list = Array.isArray(res?.data) ? res.data : [];
-      // Cheques API: registration status 'registration' field mein aata hai
-      setRows(list.map((r) => mapRegistration(isChequesPage ? { ...r, status: r.status || r.registration } : r)));
+      setRows(mapRows(res));
+      setPage(1);
+      setTotal(res?.pagination?.total ?? (Array.isArray(res?.data) ? res.data.length : 0));
       setLiveCounts(res?.counts || null);
     } catch (err) {
       if (seq !== reqSeq.current) return;
@@ -158,7 +168,26 @@ export default function BiddersPage() {
     } finally {
       if (seq === reqSeq.current) setLoading(false);
     }
-  }, [token, filter, isChequesPage]);
+  }, [fetchPage, mapRows]);
+
+  const loadMore = async () => {
+    const seq = reqSeq.current;
+    setLoadingMore(true);
+    try {
+      const res = await fetchPage(page + 1);
+      if (seq !== reqSeq.current) return;
+      const more = mapRows(res);
+      setRows((prev) => {
+        const seen = new Set(prev.map((r) => String(r.id)));
+        return [...prev, ...more.filter((r) => !seen.has(String(r.id)))];
+      });
+      setPage((p) => p + 1);
+    } catch (err) {
+      toast.error(err?.message || 'Could not load more.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   // Raasta badla (offers ↔ cheques) → filter wapas 'all' (dono ke chips alag hain)
   useEffect(() => { setFilter('all'); }, [isChequesPage]);
@@ -218,8 +247,11 @@ export default function BiddersPage() {
     try {
       const res = isChequesPage
         ? await cmpConnectApi.listRtoCheques({ chequeStatus: 'RECEIVED', limit: 100, page: 1 }, token)
-        : await cmpConnectApi.listRtoRegistrations({ chequeStatus: 'RECEIVED', limit: 100, page: 1 }, token);
-      const ids = (Array.isArray(res?.data) ? res.data : []).map((r) => r.id).filter(Boolean);
+        : await cmpConnectApi.listRtoRegistrations({ status: 'APPROVED', chequeStatus: 'RECEIVED', limit: 100, page: 1 }, token);
+      // Sirf approved buyers ke cheques (pending / declined par cheque action nahi)
+      const ids = (Array.isArray(res?.data) ? res.data : [])
+        .filter((r) => !r.status || r.status === 'APPROVED' || r.registration === 'APPROVED')
+        .map((r) => r.id).filter(Boolean);
       if (ids.length === 0) {
         showNotice('No held cheques to mark ready for return.');
         return;
@@ -339,7 +371,8 @@ export default function BiddersPage() {
   // Live row ke actions — permission + backend transitions ke hisaab se
   const renderLiveActions = (row) => {
     const busy = busyId === row.id;
-    const chequeOpts = canManageCheques ? (LIVE_CHEQUE_ACTIONS[row.rawChequeStatus] || []) : [];
+    // Cheque sirf approved registration par — pending / declined par koi cheque button nahi
+    const chequeOpts = canManageCheques && row.status === 'approved' ? (LIVE_CHEQUE_ACTIONS[row.rawChequeStatus] || []) : [];
     const showReview = canReview && row.status === 'pending';
 
     if (declineFor === row.id) {
@@ -770,6 +803,14 @@ export default function BiddersPage() {
           </tbody>
         </table>
       </div>
+      {!loading && !loadError && rows.length < total && (
+        <div className="row" style={{ justifyContent: 'center', marginTop: '14px', gap: '10px' }}>
+          <span className="faint" style={{ fontSize: '12.5px' }}>Showing {rows.length} of {total}</span>
+          <button type="button" className="btn btn-outline btn-sm" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Loading…' : 'Load more'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

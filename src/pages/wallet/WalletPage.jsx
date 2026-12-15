@@ -256,11 +256,14 @@ function WalletContent() {
               color: 'var(--cmp-brand)'
             }}
           >
-            {sub && (wallet.data?.balance ?? walletBalance) != null ? Number(wallet.data?.balance ?? walletBalance).toLocaleString('en-US') : '—'}
+            {/* Bina plan ke bhi top-up credits ho sakte hain — asal balance /billing/wallet se */}
+            {(wallet.data?.balance ?? walletBalance) != null ? Number(wallet.data?.balance ?? walletBalance).toLocaleString('en-US') : '—'}
           </p>
           <p className="muted" style={{ margin: '4px 0 0', fontSize: '13px' }}>
             {!sub
-                ? 'Choose a package to get monthly credits'
+                ? (Number(wallet.data?.topupBalance) > 0
+                  ? `Top-up credits${topupExpiryText(wallet.data)} · Choose a package to get monthly credits`
+                  : 'Choose a package to get monthly credits')
                 : [
                   planMonthly ? `${sub.plan?.name || 'Package'} adds ${planMonthly.toLocaleString('en-US')} a month${planBonus && planBonusMonths ? ` (+${planBonus.toLocaleString('en-US')} bonus for ${planBonusMonths} months)` : ''}` : null,
                   period ? `This period: +${Number(period.granted || 0).toLocaleString('en-US')} added · ${Number(period.used || 0).toLocaleString('en-US')} used` : null,

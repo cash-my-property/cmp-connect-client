@@ -52,7 +52,9 @@ export default function ProjectDetailPage() {
     isLive, getProject, loadProject, updateProject, markSoldOut, deleteProject,
     enquiries, loadEnquiries, team, companyName, uploadFile, placeProject
   } = useDeveloper();
-  const { creditRates } = useApp();
+  const { creditRates, can } = useApp();
+  // Featured / Premium route ko listings.update chahiye (ACCOUNTS ke paas nahi) — button bhi wahi dekhe
+  const canPlace = typeof can === 'function' ? can('listings.update') : true;
   const featureRate = rateOf(creditRates, 'projectFeatured');
   const premiumRate = rateOf(creditRates, 'projectPremium');
   const { loading, error, reload } = useLoad(() => loadProject(id), [id]);
@@ -165,13 +167,13 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
           <NavLink to={`/developer/projects/${project.id}/edit`} className="btn btn-primary btn-sm">
             <Pencil size={15} /> Edit project
           </NavLink>
-          {project.status === 'LIVE' && project.can?.feature !== false && (
+          {project.status === 'LIVE' && canPlace && project.can?.feature !== false && (
             <button type="button" className="btn btn-outline btn-sm" onClick={() => onPlacement('FEATURED')} disabled={!!busy}
               title={featureRate ? `${featureRate.credits} credits for ${featureRate.durationDays || 14} days` : undefined}>
               <Star size={15} /> {busy === 'FEATURED' ? 'Saving…' : `${project.featuredUntil ? 'Extend Featured' : 'Make Featured'}${featureRate ? ` · ${featureRate.credits} cr / ${featureRate.durationDays || 14}d` : ''}`}
             </button>
           )}
-          {project.status === 'LIVE' && project.can?.premium !== false && (
+          {project.status === 'LIVE' && canPlace && project.can?.premium !== false && (
             <button type="button" className="btn btn-accent btn-sm" onClick={() => onPlacement('PREMIUM')} disabled={!!busy}
               title={premiumRate ? `${premiumRate.credits} credits for ${premiumRate.durationDays || 14} days` : undefined}>
               <Star size={15} /> {busy === 'PREMIUM' ? 'Saving…' : `${project.premiumUntil ? 'Extend Premium' : 'Make Premium'}${premiumRate ? ` · ${premiumRate.credits} cr / ${premiumRate.durationDays || 14}d` : ''}`}

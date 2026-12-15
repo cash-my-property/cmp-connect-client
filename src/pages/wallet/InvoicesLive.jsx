@@ -19,16 +19,17 @@ const INV_STATUS = {
 
 export function useInvoices(limit = 24) {
   const { account, canChangePackage } = useApp();
-  const [state, setState] = useState({ loading: canChangePackage, error: '', invoices: [] });
+  const [state, setState] = useState({ loading: canChangePackage, error: '', invoices: [], noPlan: false });
 
   const load = useCallback(async () => {
-    if (!account?.id || !canChangePackage) { setState({ loading: false, error: '', invoices: [] }); return; }
+    if (!account?.id || !canChangePackage) { setState({ loading: false, error: '', invoices: [], noPlan: false }); return; }
     setState((s) => ({ ...s, loading: true, error: '' }));
     try {
       const res = await cmpConnectApi.getSubscriptionWithInvoices(limit, { _silent: true });
-      setState({ loading: false, error: '', invoices: Array.isArray(res?.data?.invoices) ? res.data.invoices : [] });
+      // Plan na ho (cancel / sirf top-up) to backend data:null deta hai — invoices bhi nahi aate
+      setState({ loading: false, error: '', invoices: Array.isArray(res?.data?.invoices) ? res.data.invoices : [], noPlan: !res?.data });
     } catch (err) {
-      setState({ loading: false, error: err?.message || 'Could not load invoices.', invoices: [] });
+      setState({ loading: false, error: err?.message || 'Could not load invoices.', invoices: [], noPlan: false });
     }
   }, [account?.id, canChangePackage, limit]);
 
@@ -94,7 +95,7 @@ export function InvoiceTable({ invoices, compact = false }) {
 // Wallet → Invoices (Live)
 export default function InvoicesLive() {
   const { canChangePackage } = useApp();
-  const { loading, error, invoices, reload } = useInvoices(50);
+  const { loading, error, invoices, noPlan, reload } = useInvoices(50);
 
   return (
     <div className="wal">
@@ -127,6 +128,16 @@ export default function InvoicesLive() {
           <section className="card wal-table-card">
             {loading ? (
               <div className="bill-skel wal-skel" aria-busy="true" />
+            ) : invoices.length === 0 && !error && noPlan ? (
+              <div className="wal-empty">
+                <FileText size={28} />
+                <p><b>No active package</b></p>
+                <p className="muted">Invoices are listed here while you have a package. For past invoices or top-up receipts, contact CMP billing support.</p>
+                <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
+                  <Link to="/pricing" className="btn btn-primary btn-sm">See packages</Link>
+                  <Link to="/help" className="btn btn-outline btn-sm">Contact CMP</Link>
+                </div>
+              </div>
             ) : invoices.length === 0 && !error ? (
               <div className="wal-empty">
                 <FileText size={28} />

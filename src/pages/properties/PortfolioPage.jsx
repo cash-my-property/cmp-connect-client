@@ -15,7 +15,7 @@ import { useDebounce } from '../../hooks';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { publicListingUrl } from '../../utils/publicLinks';
 import CardCarousel from '../../components/common/CardCarousel';
-import { publishCostConfirm } from '../../components/common/CreditCost';
+import { publishCostConfirm, listingWasLive, planChargesCredits } from '../../components/common/CreditCost';
 
 import {
   Grid,
@@ -56,6 +56,7 @@ import {
   Zap
 } from 'lucide-react';
 
+const PORTFOLIO_PAGE_SIZE = 50;
 const STATUS_TABS = [
   { label: 'All', key: 'all' },
   { label: 'Live', key: 'LIVE' },
@@ -71,13 +72,14 @@ const STATUS_TABS = [
 ];
 
 export default function PortfolioPage() {
-  const { authToken, can, account, creditRates, hasActivePlan, walletBalance } = useApp();
+  const { authToken, can, account, creditRates, hasActivePlan, isPaymentOverdue, walletBalance } = useApp();
+  const chargesCredits = planChargesCredits({ hasActivePlan, isPaymentOverdue });
   // Credits rate card (GET /billing/rates) — Feature / Premium / Refresh ke daam
   const featureRate = rateOf(creditRates, 'featured');
   const premiumRate = rateOf(creditRates, 'premium');
   const boostRate = rateOf(creditRates, 'boost');
   const refreshRate = rateOf(creditRates, 'refresh');
-  const refreshCost = hasActivePlan ? Number(refreshRate?.credits) || 0 : 0;
+  const refreshCost = chargesCredits ? Number(refreshRate?.credits) || 0 : 0;
 
   const [activeFilter, setActiveFilter] = usePersistentState('portfolio.filter', 'All');
   const [viewMode, setViewMode] = usePersistentState('portfolio.view', 'grid'); // 'grid' | 'table' — yaad rehta hai
@@ -221,27 +223,44 @@ export default function PortfolioPage() {
     return found ? found.key : 'all';
   }, [activeFilter]);
 
-  // Fetch live listings
-  const fetchLiveListings = useCallback(async () => {
+  // Fetch live listings — pehla page replace; "Load more" agle pages jorta hai
+  const listPageRef = React.useRef(1);
+  const [listTotal, setListTotal] = useState(0);
+  const listReqRef = React.useRef(0);
+  const fetchLiveListings = useCallback(async (opts = {}) => {
     if (!authToken) return;
+    const append = Boolean(opts.append);
+    const reqId = ++listReqRef.current;
     setIsLoading(true);
     setApiError(null);
 
     try {
+      const nextPage = append ? listPageRef.current + 1 : 1;
+      const limit = PORTFOLIO_PAGE_SIZE;
       const res = await cmpConnectApi.listListings(
         {
           status: currentApiStatus,
           search: debouncedSearch.trim() || undefined,
-          sort: sortBy
+          sort: sortBy,
+          page: nextPage,
+          limit
         },
         authToken
       );
+      if (reqId !== listReqRef.current) return; // purana jawab
 
-      if (Array.isArray(res?.data)) {
-        setLiveListings(res.data);
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      if (append) {
+        setLiveListings((prev) => {
+          const seen = new Set(prev.map((l) => l.id));
+          return [...prev, ...rows.filter((l) => !seen.has(l.id))];
+        });
+        listPageRef.current = nextPage;
       } else {
-        setLiveListings([]);
+        setLiveListings(rows);
+        listPageRef.current = 1;
       }
+      setListTotal(Number(res?.pagination?.total ?? rows.length) || 0);
 
       if (res?.counts) {
         setLiveCounts((prev) => ({ ...prev, ...res.counts }));
@@ -256,6 +275,8 @@ export default function PortfolioPage() {
 
   useEffect(() => {
     fetchLiveListings();
+    // Tab / search / sort badla → purani selection saaf (chhupi rows par bulk action na ho)
+    setSelectedListingIds(new Set());
   }, [fetchLiveListings]);
 
   // Filter tabs with dynamic counts
@@ -344,7 +365,7 @@ export default function PortfolioPage() {
   const handlePublish = async (listing) => {
     // Plan wale: pehli dafa live → credits lagenge, pehle batao (GET /listings/:id/price)
     setActionLoadingId(listing.id);
-    const ask = await publishCostConfirm(listing, { hasActivePlan, walletBalance });
+    const ask = await publishCostConfirm(listing, { hasActivePlan, isPaymentOverdue, walletBalance });
     setActionLoadingId(null);
     if (ask && !await confirmDialog({ title: 'Publish this listing?', message: ask.replace(/ Publish now\?$/, ''), confirmLabel: 'Publish' })) return;
     runListingAction(
@@ -569,17 +590,41 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
     !isBulkLoading && selectedListings.some((l) => (l.can ? Boolean(l.can[action]) : true));
 
   const handleBulkAction = async (action, agentId = null) => {
-    if (selectedListingIds.size === 0) return;
-    const ids = Array.from(selectedListingIds);
+    // Sirf wahi jo abhi screen par selected hain (chhupi hui rows par action nahi)
+    const ids = selectedListings.map((l) => l.id);
+    if (ids.length === 0) return;
+    // Credits lagte hain: refresh har listing par; publish sirf pehli baar live hone par
+    if (action === 'refresh' && refreshCost > 0) {
+      const total = refreshCost * ids.length;
+      const bal = walletBalance != null ? ` Your wallet has ${Number(walletBalance).toLocaleString('en-US')}.` : '';
+      if (!(await confirmDialog(`Refreshing ${ids.length} listing${ids.length === 1 ? '' : 's'} uses up to ${total.toLocaleString('en-US')} credits (${refreshCost} each).${bal} Continue?`))) return;
+    }
+    if (action === 'publish' && chargesCredits) {
+      const firstTime = selectedListings.filter((l) => !listingWasLive(l)).length;
+      if (firstTime > 0 && !(await confirmDialog(`${firstTime} of the selected listing${firstTime === 1 ? '' : 's'} will go live for the first time and use credits at each location's publish rate. Continue?`))) return;
+    }
     setIsBulkLoading(true);
     try {
-      const res = await cmpConnectApi.bulkListingsAction({ ids, action, agentId }, authToken);
-      setFeedbackMessage({
-        type: 'success',
-        text: res?.message || `Bulk ${action} executed successfully.`
-      });
-      setSelectedListingIds(new Set());
-      setIsBulkMode(false);
+      // agentId sirf assign ke saath (baaki actions par backend 400 deta hai)
+      const body = action === 'assign' ? { ids, action, agentId } : { ids, action };
+      const res = await cmpConnectApi.bulkListingsAction(body, authToken);
+      const out = res?.data || {};
+      const results = Array.isArray(out.results) ? out.results : [];
+      const failed = results.filter((r) => !r.ok);
+      const done = out.done ?? results.length - failed.length;
+      if (failed.length) {
+        const reasons = [...new Set(failed.map((r) => r.message).filter(Boolean))].slice(0, 3).join(' · ');
+        setFeedbackMessage({
+          type: done > 0 ? 'info' : 'error',
+          text: `${done} done, ${failed.length} not done${reasons ? `: ${reasons}` : '.'}`
+        });
+        // Jo nahi hue unhi ko selected rakho taake dobara koshish ho sake
+        setSelectedListingIds(new Set(failed.map((r) => r.id)));
+      } else {
+        setFeedbackMessage({ type: 'success', text: res?.message || `${done || ids.length} listing${(done || ids.length) === 1 ? '' : 's'} updated.` });
+        setSelectedListingIds(new Set());
+        setIsBulkMode(false);
+      }
       await fetchLiveListings();
     } catch (err) {
       setFeedbackMessage({ type: 'error', text: err.message || `Bulk ${action} failed.` });
@@ -751,10 +796,10 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   <button
                     type="button"
                     className="menu-item"
-                    disabled={selectedListingIds.size === 0}
+                    disabled={selectedListings.length === 0}
                     onClick={() => handleExportCsv()}
                   >
-                    <span>Selected listings ({selectedListingIds.size})</span>
+                    <span>Selected listings ({selectedListings.length})</span>
                   </button>
                 </div>
               )}
@@ -1025,12 +1070,12 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               style={{ background: 'rgba(255,255,255,0.15)', color: '#FFF' }}
               onClick={handleSelectAll}
             >
-              {selectedListingIds.size === displayListings.length && displayListings.length > 0
+              {selectedListings.length === displayListings.length && displayListings.length > 0
                 ? 'Deselect All'
                 : 'Select All'}
             </button>
             <span style={{ fontWeight: 600, fontSize: '13.5px' }}>
-              {selectedListingIds.size} of {displayListings.length} selected
+              {selectedListings.length} of {displayListings.length} selected
             </span>
             {isBulkLoading && <Loader2 size={16} className="spin" />}
           </div>
@@ -1109,7 +1154,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                 className="btn btn-sm"
                 style={{ background: 'var(--cmp-danger)', color: '#FFF' }}
                 onClick={async () => {
-                  if (await confirmDialog(`Delete ${selectedListingIds.size} selected listings?`)) {
+                  if (await confirmDialog(`Delete ${selectedListings.length} selected listing${selectedListings.length === 1 ? '' : 's'}?`)) {
                     handleBulkAction('delete');
                   }
                 }}
@@ -2097,7 +2142,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   <th style={{ width: '40px', textAlign: 'center' }}>
                     <input
                       type="checkbox"
-                      checked={selectedListingIds.size === displayListings.length && displayListings.length > 0}
+                      checked={selectedListings.length === displayListings.length && displayListings.length > 0}
                       onChange={handleSelectAll}
                     />
                   </th>
@@ -2496,6 +2541,22 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
         </div>
       )}
 
+      {liveListings.length > 0 && listTotal > liveListings.length && (
+        <div className="row" style={{ justifyContent: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
+          <span className="muted" style={{ fontSize: 13 }}>
+            Showing {liveListings.length.toLocaleString('en-US')} of {listTotal.toLocaleString('en-US')} listings
+          </span>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            disabled={isLoading}
+            onClick={() => fetchLiveListings({ append: true })}
+          >
+            {isLoading ? 'Loading…' : 'Load more'}
+          </button>
+        </div>
+      )}
+
       {/* Reject Modal */}
       {rejectModal.isOpen && (
         <div
@@ -2609,9 +2670,9 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
           }}
         >
           <div className="card" style={{ maxWidth: '440px', width: '100%', padding: '24px' }}>
-            <h3 style={{ margin: '0 0 10px', fontSize: '18px' }}>Assign {selectedListingIds.size} listings to agent</h3>
+            <h3 style={{ margin: '0 0 10px', fontSize: '18px' }}>Assign {selectedListings.length} listings to agent</h3>
             <p className="muted" style={{ margin: '0 0 16px', fontSize: '13.5px' }}>
-              Select the active agent who will take over all {selectedListingIds.size} selected listings.
+              Select the active agent who will take over all {selectedListings.length} selected listings.
             </p>
             <div style={{ marginBottom: '18px' }}>
               <label>Select Agent</label>

@@ -65,17 +65,14 @@ export function getDeviceId() {
 // Backward compatibility helpers for token storage (cookies are primary)
 export function getAuthToken() {
   try {
+    // Sirf apni key — 'token'/'authToken' kisi aur app (same origin) ke ho sakte hain → ghalat Bearer, 401 loop
     const direct =
       localStorage.getItem(AUTH_TOKEN_KEY) ||
-      sessionStorage.getItem(AUTH_TOKEN_KEY) ||
-      localStorage.getItem('token') ||
-      sessionStorage.getItem('token') ||
-      localStorage.getItem('authToken') ||
-      sessionStorage.getItem('authToken');
+      sessionStorage.getItem(AUTH_TOKEN_KEY);
     if (direct) return direct;
 
     if (typeof document !== 'undefined' && document.cookie) {
-      const match = document.cookie.match(/(?:^|;\s*)(?:authToken|token|cmp_connect_auth_token)=([^;]+)/);
+      const match = document.cookie.match(/(?:^|;\s*)cmp_connect_auth_token=([^;]+)/);
       if (match && match[1]) {
         return decodeURIComponent(match[1]);
       }
@@ -152,7 +149,7 @@ async function executeTokenRefresh() {
 // "Pehli 5 muft" — in calls ke baad free-allowance counter badal sakta hai
 export const QUOTA_EVENT = 'cmp_connect_quota_changed';
 // Credits kaatne wali calls → header ka balance foran dobara (RTO / project placement, spotlight offer bhi)
-const QUOTA_ENDPOINT = /\/api\/cmpConnect\/(listings\/[^/]+\/(publish|approve|submit|feature|premium|boost|refresh)|billing\/topups\/verify|rto\/properties\/[^/]+\/(submit|feature|premium|boost)|developer\/projects(\/[^/]+(\/(feature|premium))?)?|insights\/spotlight\/bids)$/;
+const QUOTA_ENDPOINT = /\/api\/cmpConnect\/(listings\/[^/]+\/(publish|approve|submit|feature|premium|boost|refresh)|listings\/bulk|billing\/topups\/verify|rto\/properties\/[^/]+\/(submit|feature|premium|boost)|developer\/projects(\/[^/]+(\/(feature|premium))?)?|insights\/spotlight\/bids)$/;
 
 async function apiRequest(endpoint, options = {}) {
   const url = resolveApiUrl(endpoint);
@@ -1317,7 +1314,8 @@ export const cmpConnectApi = {
     return apiRequest('/api/cmpConnect/listings/bulk', {
       method: 'POST',
       token,
-      body: JSON.stringify({ ids, action, agentId })
+      // agentId sirf 'assign' par — baqi actions par backend Joi.forbidden() (null bhi) → 400
+      body: JSON.stringify(action === 'assign' ? { ids, action, agentId } : { ids, action })
     });
   },
 
@@ -2046,7 +2044,8 @@ function toQuery(params = {}) {
 }
 
 // CSV download (Blob). Cookie session pe Bearer nahi bhejte — "cookie_session_active" placeholder token tha, backend 401 deta tha.
-async function downloadCsv(path, token, failMessage) {
+// 401 (access token 15 min mein expire) → wahi shared refresh, phir ek dafa dobara
+async function downloadCsv(path, token, failMessage, _retry = false) {
   const actualToken = token || getAuthToken();
   const hasRealToken = actualToken && actualToken !== 'cookie_session_active';
   const response = await fetch(resolveApiUrl(path), {
@@ -2057,6 +2056,17 @@ async function downloadCsv(path, token, failMessage) {
       ...(hasRealToken ? { Authorization: `Bearer ${actualToken}` } : {})
     }
   });
+  if (response.status === 401 && !_retry) {
+    let refreshed = true;
+    try { await executeTokenRefresh(); } catch { refreshed = false; }
+    if (refreshed) return downloadCsv(path, null, failMessage, true);
+    clearAuthToken();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cmp_connect_unauthorized', {
+        detail: { message: 'Your session has ended. Please log in again.' }
+      }));
+    }
+  }
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
     throw new Error(err.message || failMessage);

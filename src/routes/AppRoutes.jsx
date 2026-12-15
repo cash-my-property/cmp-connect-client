@@ -239,8 +239,9 @@ export default function AppRoutes() {
           <Route path="/growth/insights" element={<LeadInsightsPage />} />
           <Route path="/growth/enquiries" element={<LeadInsightsPage />} />
           <Route path="/growth/smart-boost" element={<SmartBoostPage />} />
-          <Route path="/growth/spotlight" element={<CommunitySpotlightPage />} />
+          {/* Spotlight GET + POST dono ko listings.spotlight chahiye (backend homeRoutes) */}
           <Route element={<PermissionGuard required="listings.spotlight" redirectTo="/growth" />}>
+            <Route path="/growth/spotlight" element={<CommunitySpotlightPage />} />
             <Route path="/growth/spotlighted" element={<SpotlightedPage />} />
           </Route>
         </Route>
@@ -328,8 +329,11 @@ export default function AppRoutes() {
             </Route>
             <Route path="/rto/team" element={<TeamPage />} />
             <Route path="/rto/team/leaderboard" element={<TeamPage />} />
-            <Route path="/rto/team/agents/:id" element={<AgentSummaryPage />} />
-            <Route path="/rto/team/summary" element={<AgentSummaryPage />} />
+            {/* AgentSummaryPage listMembers chalata hai (team.view) — /team/agents/:id jaisa guard */}
+            <Route element={<PermissionGuard required="team.view" redirectTo="/rto/team" />}>
+              <Route path="/rto/team/agents/:id" element={<AgentSummaryPage />} />
+              <Route path="/rto/team/summary" element={<AgentSummaryPage />} />
+            </Route>
             <Route element={<PermissionGuard required="roles.view" redirectTo="/rto/team" />}>
               <Route path="/rto/team/roles" element={<RolesPage />} />
             </Route>

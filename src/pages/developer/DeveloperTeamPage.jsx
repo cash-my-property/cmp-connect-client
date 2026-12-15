@@ -6,6 +6,8 @@ import { useDeveloper, useLoad, newId } from '../../context/DeveloperContext';
 import { PageHead, InfoNote, StatTile, Field, fieldStyle, LoadState, Notice } from './DeveloperUi';
 import { Avatar, Badge } from '../../components/ui';
 import { errorMessage, errorCode } from '../../utils/developerMappers';
+import { useApp } from '../../context/AppContext';
+import { assignableRoles } from '../../utils/permissions';
 
 const MOCK_ACCESS = ['Owner', 'Admin', 'Sales', 'Marketing', 'Viewer'];
 const BRN_RE = /^(BRN-?)?\d{3,}$/i;
@@ -40,6 +42,7 @@ export default function DeveloperTeamPage() {
     isLive, team, teamSummary, assignableProjects, projectName, loadTeam, loadRoles, roles,
     updateMember, addMember, removeMember, companyName
   } = useDeveloper();
+  const { account } = useApp();
   const { loading, error, reload } = useLoad(async () => { await loadTeam(); await loadRoles(); });
   const [editing, setEditing] = useState(null);
   const [formError, setFormError] = useState('');
@@ -56,7 +59,8 @@ export default function DeveloperTeamPage() {
     return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
   };
   const shownNames = team.filter((m) => m.shownToBuyers).map((m) => m.name.split(' ')[0]).join(', ');
-  const inviteRoles = roles.filter((r) => r.key !== 'OWNER');
+  // Backend getAssignableRole: Owner nahi, aur apni permissions se zyada wala role nahi (warna 403)
+  const inviteRoles = assignableRoles(roles, account).filter((r) => !r.disabled);
   // CMP ki lagayi hui seat limit (limit null = unlimited)
   const seats = teamSummary.seats || null;
   const seatsFull = seats ? seats.canInviteMore === false : false;

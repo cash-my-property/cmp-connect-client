@@ -25,7 +25,9 @@ export default function SmartBoostPage() {
   const boostRate = rateOf(creditRates, 'boost');
   const cost = Number(boostRate?.credits) || 0;
   const days = boostRate?.durationDays || 7;
-  const balance = walletBalance ?? agency?.credits ?? 0;
+  // null = abhi pata nahi (load ho raha) — tab button band mat karo, backend 402 batayega
+  const balance = walletBalance ?? agency?.credits ?? null;
+  const balanceKnown = balance != null;
 
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -169,8 +171,8 @@ export default function SmartBoostPage() {
           </div>
         </div>
         <p className="muted" style={{ margin: '10px 0 0', fontSize: '13px' }}>
-          Available credits: <strong>{Number(balance || 0).toLocaleString('en-US')}</strong>
-          {cost > 0 && <> · enough for <strong>{Math.floor((Number(balance) || 0) / cost)}</strong> boost{Math.floor((Number(balance) || 0) / cost) === 1 ? '' : 's'}</>}
+          Available credits: <strong>{balanceKnown ? Number(balance).toLocaleString('en-US') : '—'}</strong>
+          {cost > 0 && balanceKnown && <> · enough for <strong>{Math.floor((Number(balance) || 0) / cost)}</strong> boost{Math.floor((Number(balance) || 0) / cost) === 1 ? '' : 's'}</>}
           {activeTab === 'suggestions' && Number(budgetFilter) > 0 && cost > 0 && <> · showing your best {Math.floor(Number(budgetFilter) / cost)} for {Number(budgetFilter).toLocaleString('en-US')} credits</>}
           {higherCount > 0 && <> · {higherCount} already on Featured, Premium or Spotlight</>}
         </p>
@@ -221,7 +223,7 @@ export default function SmartBoostPage() {
               filteredItems.map((l) => {
                 const lvl = LEVEL[levelOf(l.qualityScore)];
                 const p = placementInfo(l);
-                const short = cost > 0 && Number(balance) < cost;
+                const short = cost > 0 && balanceKnown && Number(balance) < cost;
                 return (
                   <tr key={l.id}>
                     <td style={{ minWidth: '200px' }}>

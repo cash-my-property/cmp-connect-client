@@ -1,4 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+
+// Ek page mein kitni entries (backend max 100)
+const ENTRIES_PAGE = 50;
 import usePersistentState from '../../hooks/usePersistentState';
 import { confirmDialog } from '../../components/common/Feedback';
 import { SkeletonCards } from '../../components/common/Skeleton';
@@ -10,6 +13,7 @@ import CardCarousel from '../../components/common/CardCarousel';
 import { imageUrls } from '../../utils/imageUrl';
 import { placementInfo, fmtDate as fmtPlacementDate } from '../../utils/billing';
 import { RT_RESYNC, useRealtime } from '../../services/realtime';
+import { formatDubaiDate } from '../../utils/dubaiTime';
 import {
   Plus,
   Search,
@@ -101,25 +105,53 @@ export default function EntriesPage() {
   const token = authToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('cmp_connect_auth_token') : null);
 
   // Load entries
+  // Pages: pehle 50, "Load more" se agle; chupke refresh loaded pages dobara laata hai
+  const pagesRef = useRef(1);
+  const [totalEntries, setTotalEntries] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState('');
   const fetchEntries = useCallback(
-    async (silent = false) => {
-      if (!silent) setIsLoading(true);
+    async (silent = false, { more = false } = {}) => {
+      if (more) { setLoadingMore(true); setLoadMoreError(''); }
+      else if (!silent) setIsLoading(true);
       else setIsRefreshing(true);
-      setError(null);
+      if (!more) setError(null);
 
       try {
-        const params = {};
+        const params = { limit: ENTRIES_PAGE };
         if (activeFilter !== 'all') params.status = activeFilter;
         if (searchQuery.trim()) params.search = searchQuery.trim();
 
-        const res = await cmpConnectApi.listRtoProperties(params, token);
+        if (more) {
+          const page = pagesRef.current + 1;
+          const res = await cmpConnectApi.listRtoProperties({ ...params, page }, token);
+          const rows = Array.isArray(res?.data) ? res.data : [];
+          pagesRef.current = page;
+          setEntries((prev) => {
+            const seen = new Set(prev.map((e) => String(e.id || e._id)));
+            return [...prev, ...rows.filter((e) => !seen.has(String(e.id || e._id)))];
+          });
+          if (res?.pagination?.total != null) setTotalEntries(res.pagination.total);
+          if (res?.counts) setCounts((prev) => ({ ...prev, ...res.counts }));
+          return;
+        }
+
+        if (!silent) pagesRef.current = 1;
+        const pageNums = Array.from({ length: pagesRef.current }, (_, i) => i + 1);
+        const results = await Promise.all(pageNums.map((page) => cmpConnectApi.listRtoProperties({ ...params, page }, token)));
+        const res = results[0];
         if (res && res.data) {
-          setEntries(Array.isArray(res.data) ? res.data : []);
+          setEntries(results.flatMap((r) => (Array.isArray(r?.data) ? r.data : [])));
+          setTotalEntries(res.pagination?.total ?? (Array.isArray(res.data) ? res.data.length : 0));
           if (res.counts) {
             setCounts((prev) => ({ ...prev, ...res.counts }));
           }
         }
       } catch (err) {
+        if (more) {
+          setLoadMoreError(err.message || 'Could not load more entries.');
+          return;
+        }
         console.error('Failed to load RTO entries:', err);
         // Error dikhao (401 pe apiRequest refresh / login khud sambhalta hai)
         setEntries([]);
@@ -131,6 +163,7 @@ export default function EntriesPage() {
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
+        setLoadingMore(false);
       }
     },
     [activeFilter, searchQuery, token]
@@ -262,7 +295,7 @@ export default function EntriesPage() {
       case 'SCHEDULED':
         return (
           <span className="row" style={{ gap: '6px', fontSize: '12.5px', color: 'var(--cmp-brand)', fontWeight: 600 }}>
-            <Calendar size={14} /> Starts {(item?.auction?.startTime || item?.schedule?.startAt) ? new Date(item.auction?.startTime || item.schedule?.startAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Soon'}
+            <Calendar size={14} /> Starts {(item?.auction?.startTime || item?.schedule?.startAt) ? formatDubaiDate(item.auction?.startTime || item.schedule?.startAt, { year: undefined }) : 'Soon'}
           </span>
         );
       case 'REJECTED':
@@ -640,7 +673,11 @@ export default function EntriesPage() {
                         {item.status === 'SOLD' ? 'Sold Price' : isLive ? 'Highest Offer' : 'Starting Price'}
                       </span>
                       <p style={{ margin: '2px 0 0', fontWeight: 800, fontSize: '15px', color: isLive ? 'var(--cmp-brand)' : 'inherit' }}>
-                        {formatAed(item.soldPrice || item.auction?.currentHighestBid || startingPrice)}
+                        {item.soldPrice
+                          ? formatAed(item.soldPrice)
+                          : isLive
+                            ? (Number(item.auction?.offers) > 0 ? formatAed(item.auction?.currentHighestBid) : 'No offers yet')
+                            : formatAed(startingPrice)}
                       </p>
                     </div>
 
@@ -813,7 +850,9 @@ export default function EntriesPage() {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>{formatAed(startingPrice)}</td>
                     <td style={{ whiteSpace: 'nowrap', fontWeight: 700, color: isLive ? 'var(--cmp-brand)' : 'inherit' }}>
-                      {formatAed(item.soldPrice || item.auction?.currentHighestBid)}
+                      {item.soldPrice
+                        ? formatAed(item.soldPrice)
+                        : Number(item.auction?.offers) > 0 ? formatAed(item.auction?.currentHighestBid) : '—'}
                     </td>
                     <td>{item.auction?.offers ?? 0}</td>
                     <td className="muted" style={{ whiteSpace: 'nowrap' }}>
@@ -822,7 +861,7 @@ export default function EntriesPage() {
                           {formatCountdown(item.auction.endTime)}
                         </span>
                       ) : item.status === 'SCHEDULED' && item.auction?.startTime ? (
-                        `Starts ${new Date(item.auction.startTime).toLocaleDateString()}`
+                        `Starts ${formatDubaiDate(item.auction.startTime, { year: undefined })}`
                       ) : item.status === 'SOLD' ? (
                         'Completed'
                       ) : (
@@ -915,6 +954,16 @@ export default function EntriesPage() {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!isLoading && !error && entries.length < totalEntries && (
+        <div className="row" style={{ justifyContent: 'center', marginTop: '16px', gap: '10px' }}>
+          <span className="faint" style={{ fontSize: '12.5px' }}>Showing {entries.length} of {totalEntries}</span>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => fetchEntries(true, { more: true })} disabled={loadingMore}>
+            {loadingMore ? 'Loading…' : 'Load more'}
+          </button>
+          {loadMoreError && <span style={{ color: 'var(--cmp-danger)', fontSize: '12.5px' }}>{loadMoreError}</span>}
         </div>
       )}
 

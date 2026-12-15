@@ -9,6 +9,7 @@ import cmpConnectApi from '../../services/cmpConnectApi';
 import LocationPicker from '../../components/common/LocationPicker';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { CreditCostNote } from '../../components/common/CreditCost';
+import { toDubaiParts, dubaiIso, dubaiToday } from '../../utils/dubaiTime';
 import {
   MapPin,
   FileText,
@@ -178,10 +179,7 @@ export default function EnterPropertyPage() {
   const [stepError, setStepError] = useState(null);
   const [successBanner, setSuccessBanner] = useState(null);
 
-  const defaultOpenDate = useMemo(() => {
-    const d = new Date(Date.now() + 86400000 * 2);
-    return d.toISOString().slice(0, 10);
-  }, []);
+  const defaultOpenDate = useMemo(() => dubaiToday(2), []);
 
   const [formData, setFormData] = useState({
     propertyCategory: 'RESIDENTIAL',
@@ -223,10 +221,11 @@ export default function EnterPropertyPage() {
     let openDate = defaultOpenDate;
     let openTime = '10:00';
     if (rawStart) {
-      const dt = new Date(rawStart);
-      if (!isNaN(dt.getTime())) {
-        openDate = dt.toISOString().slice(0, 10);
-        openTime = dt.toTimeString().slice(0, 5);
+      // Dubai time mein parho (browser ka time zone nahi) — warna har save par waqt khisakta tha
+      const parts = toDubaiParts(rawStart);
+      if (parts) {
+        openDate = parts.date;
+        openTime = parts.time;
       }
     }
 
@@ -476,7 +475,7 @@ export default function EnterPropertyPage() {
     if (!formData.auctionOpenDate || !formData.auctionOpenTime) {
       issues.push({ step: 5, field: 'auctionStartAt', message: 'Choose when offers open (date and time).' });
     } else {
-      const startIso = `${formData.auctionOpenDate}T${formData.auctionOpenTime}:00+04:00`;
+      const startIso = dubaiIso(formData.auctionOpenDate, formData.auctionOpenTime);
       if (new Date(startIso).getTime() <= Date.now()) {
         issues.push({ step: 5, field: 'auctionStartAt', message: '"Offers open on" must be in the future.' });
       }
@@ -567,7 +566,7 @@ export default function EnterPropertyPage() {
       const p = {};
       if (formData.propertyPrice) p.propertyPrice = Number(formData.propertyPrice);
       if (formData.auctionOpenDate && formData.auctionOpenTime) {
-        p.auctionStartAt = `${formData.auctionOpenDate}T${formData.auctionOpenTime}:00+04:00`;
+        p.auctionStartAt = dubaiIso(formData.auctionOpenDate, formData.auctionOpenTime);
       }
       if (formData.auctionDurationDays) {
         p.auctionDurationDays = Number(formData.auctionDurationDays);
@@ -802,7 +801,7 @@ export default function EnterPropertyPage() {
     try {
       if (propertyId) {
         // Save all latest fields first, then call POST /rto/properties/:id/submit
-        const auctionStartAt = `${formData.auctionOpenDate}T${formData.auctionOpenTime || '10:00'}:00+04:00`;
+        const auctionStartAt = dubaiIso(formData.auctionOpenDate, formData.auctionOpenTime);
         await cmpConnectApi.updateRtoProperty(
           propertyId,
           {
@@ -829,13 +828,20 @@ export default function EnterPropertyPage() {
           token
         );
 
+        // Sirf DRAFT / wapas aayi property submit hoti hai; AGENCY_REVIEW mein bas save karo
+        const submittable = ['DRAFT', 'AGENCY_REJECTED', 'REJECTED'].includes(propertyStatus) && serverCan?.submit !== false;
+        if (!submittable) {
+          alert('Changes saved.');
+          navigate(`/rto/${propertyId}`);
+          return;
+        }
         const res = await cmpConnectApi.submitRtoProperty(propertyId, token);
         const serverMsg = res?.message || (can('listings.approve') ? 'Sent to CMP for review.' : 'Sent to your agency for approval.');
         alert(serverMsg);
         navigate(`/rto/${propertyId}`);
       } else {
         // Fallback when backend has not yet created a draft ID in Step 1
-        const auctionStartAt = `${formData.auctionOpenDate}T${formData.auctionOpenTime || '10:00'}:00+04:00`;
+        const auctionStartAt = dubaiIso(formData.auctionOpenDate, formData.auctionOpenTime);
         const payload = {
           propertyCategory: formData.propertyCategory,
           propertyPlan: formData.propertyPlan,
@@ -1574,7 +1580,7 @@ export default function EnterPropertyPage() {
                     </label>
                     <input
                       type="date"
-                      min={new Date().toISOString().slice(0, 10)}
+                      min={dubaiToday()}
                       value={formData.auctionOpenDate}
                       onChange={(e) => setFormData((prev) => ({ ...prev, auctionOpenDate: e.target.value }))}
                       style={{ width: '100%', fontSize: '13.5px' }}
@@ -2024,7 +2030,7 @@ export default function EnterPropertyPage() {
                   disabled={isSubmitting || activeSubmitIssues.length > 0}
                 >
                   {isSubmitting ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
-                  <span>{isSubmitting ? 'Submitting…' : 'Submit Property'}</span>
+                  <span>{isSubmitting ? 'Saving…' : (propertyId && !['DRAFT', 'AGENCY_REJECTED', 'REJECTED'].includes(propertyStatus) ? 'Save changes' : 'Submit Property')}</span>
                 </button>
               )}
             </div>

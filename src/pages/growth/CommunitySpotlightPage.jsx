@@ -83,7 +83,8 @@ export default function CommunitySpotlightPage() {
   ], [data]);
   const current = Array.isArray(data?.current) ? data.current : [];
   const minQuality = data?.minQuality || 80;
-  const balance = walletBalance ?? agency?.credits ?? 0;
+  // null = abhi pata nahi — tab offer band mat karo, backend 402 batayega
+  const balance = walletBalance ?? agency?.credits ?? null;
 
   const listingsFor = useCallback((a) => eligible.filter((l) => keyOf(l.location) === keyOf(a.community) && String(l.purpose).toUpperCase() === String(a.offering).toUpperCase()), [eligible]);
   const visible = auctions
@@ -119,7 +120,7 @@ export default function CommunitySpotlightPage() {
   const raising = Boolean(lot?.leading && lot?.myBid);
   const chargeNow = raising ? Math.max(0, value - Number(lot.myBid.credits || 0)) : value;
   const tooLow = value < minNext;
-  const short = chargeNow > (Number(balance) || 0);
+  const short = balance != null && chargeNow > Number(balance);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -193,7 +194,7 @@ export default function CommunitySpotlightPage() {
         <div className="stat-grid" style={{ marginBottom: '20px' }}>
           <div className="card" style={{ padding: '18px' }}>
             <p className="row muted" style={{ margin: 0, gap: '8px', fontSize: '13px', fontWeight: 600 }}><Coins size={16} /> Available credits</p>
-            <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 800 }}>{n(balance)}</p>
+            <p style={{ margin: '8px 0 0', fontSize: '26px', fontWeight: 800 }}>{balance != null ? n(balance) : '—'}</p>
             <NavLink to="/wallet" className="faint" style={{ fontSize: 12 }}>Add credits</NavLink>
           </div>
           <div className="card" style={{ padding: '18px' }}>

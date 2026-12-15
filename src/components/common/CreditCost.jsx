@@ -47,10 +47,15 @@ export function useCreditQuote({ location, offering, listingId, enabled = true }
   return state;
 }
 
-// Plan hai aur ye pehli dafa live / submit ho raha hai → credits lagenge
+// Credits katte hain? Backend (subscriptionOf) ACTIVE / TRIALING ke saath PAST_DUE / UNPAID (grace) par bhi kaatta hai.
+// app = useApp() ka object (ya { hasActivePlan, isPaymentOverdue })
+export function planChargesCredits(app) {
+  return Boolean(app?.hasActivePlan || app?.isPaymentOverdue);
+}
+
+// Plan hai (grace samet) aur ye pehli dafa live / submit ho raha hai → credits lagenge
 export function useChargesCredits() {
-  const { hasActivePlan } = useApp();
-  return Boolean(hasActivePlan);
+  return planChargesCredits(useApp());
 }
 
 /**
@@ -133,8 +138,8 @@ export function CreditCostNote({ kind = 'LISTING', location, offering, listingId
 }
 
 // Publish button se pehle confirm text (Portfolio) — null = poochhne ki zaroorat nahi
-export async function publishCostConfirm(listing, { hasActivePlan, walletBalance }) {
-  if (!hasActivePlan || !listing?.id || listingWasLive(listing)) return null;
+export async function publishCostConfirm(listing, { hasActivePlan, isPaymentOverdue, walletBalance }) {
+  if (!planChargesCredits({ hasActivePlan, isPaymentOverdue }) || !listing?.id || listingWasLive(listing)) return null;
   try {
     const res = await cmpConnectApi.getListingPrice(listing.id);
     const credits = quoteCredits(res?.data);

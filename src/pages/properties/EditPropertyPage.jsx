@@ -238,7 +238,8 @@ export default function EditPropertyPage() {
     const ruleBranch = options?.rules?.[listingPurpose]?.[propertyCategory]?.[propertyPlan] || {};
     let keys = Object.keys(ruleBranch);
 
-    if (propertyCategory === 'COMMERCIAL' && (!keys.length || keys.length <= 1)) {
+    // Backend rules hi sach hain (off-plan mein sirf kuch types) — fallback sirf jab rules aaye hi na hon
+    if (propertyCategory === 'COMMERCIAL' && !keys.length) {
       const isRent = listingPurpose === 'RENT';
       keys = [
         'OFFICES', 'RETAIL', 'SHOP', 'SHOWROOM', 'WAREHOUSE',
@@ -247,7 +248,7 @@ export default function EditPropertyPage() {
         'FACTORY', 'LABOR_CAMP', 'STAFF_ACCOMMODATION',
         'BUSINESS_CENTRE', 'CO_WORKING_SPACE', 'FARM', 'HOTEL_APARTMENT'
       ];
-    } else if (propertyCategory === 'RESIDENTIAL' && (!keys.length || (propertyPlan === 'OFF_PLAN' && keys.length <= 3))) {
+    } else if (propertyCategory === 'RESIDENTIAL' && !keys.length) {
       const isRent = listingPurpose === 'RENT';
       keys = [
         'APARTMENT', 'VILLA', 'TOWNHOUSE', 'PENTHOUSE', 'COMPOUND',
@@ -397,6 +398,8 @@ export default function EditPropertyPage() {
 
   const onHold = Boolean(listingData?.onHold || listingData?.adminHold?.active);
   const canActions = listingData?.can || {};
+  // Archived / closed / kisi aur ki listing: dekh sakte hain, save nahi (backend 400/403 deta) — steps bina save ke khulen
+  const viewOnly = onHold || Boolean(listingData && canActions.edit === false);
   const submitIssues = listingData?.submitIssues || [];
   const qualityTips = listingData?.qualityTips || [];
   // Server score only — no made-up default
@@ -514,8 +517,8 @@ export default function EditPropertyPage() {
 
   // Save current changes to backend
   const handleSaveChanges = async () => {
-    if (onHold) {
-      alert('This listing is on hold by CMP and cannot be edited.');
+    if (viewOnly) {
+      setErrorBanner(onHold ? 'This listing is on hold by CMP and cannot be edited.' : 'This listing cannot be edited in its current status.');
       return;
     }
 
@@ -550,7 +553,7 @@ export default function EditPropertyPage() {
         propertyBedrooms: formData.propertyBedrooms,
         propertyBathrooms: formData.propertyBathrooms,
         unitNumber: formData.unitNumber || null,
-        parkingSpaces: formData.parkingSpaces ? Number(formData.parkingSpaces) : null,
+        parkingSpaces: formData.parkingSpaces === '' || formData.parkingSpaces == null ? null : Number(formData.parkingSpaces),
         furnishingStatus: formData.furnishingStatus,
         availability: formData.availability,
         referenceNumber: formData.referenceNumber || listingData?.listingRef || null,
@@ -649,7 +652,7 @@ export default function EditPropertyPage() {
 
   // Save current step to backend and advance to next step
   const handleSaveAndContinue = async () => {
-    if (onHold) {
+    if (viewOnly) {
       setCurrentStep((prev) => Math.min(7, prev + 1));
       return;
     }
@@ -701,7 +704,7 @@ export default function EditPropertyPage() {
     if (targetStep === currentStep) return;
     setErrorBanner(null);
 
-    if (!onHold && authToken && listingData?.id && currentStep < 7) {
+    if (!viewOnly && authToken && listingData?.id && currentStep < 7) {
       setIsSaving(true);
       try {
         const stepPayload = getStepPayload(currentStep);
@@ -745,7 +748,7 @@ export default function EditPropertyPage() {
   const handleSubmit = () => {
     handleAction(
       () => cmpConnectApi.submitListing(listingData.id, authToken),
-      can('listings.approve') ? 'Listing approved and is now live!' : 'Listing submitted for approval.'
+      'Listing submitted for approval.'
     );
   };
 
@@ -1128,6 +1131,12 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
       {/* Plan wale: pehli dafa live hone par credits (GET /listings/:id/price) */}
       {listingData?.id && !listingWasLive(listingData) && (canActions.publish || canActions.submit || canActions.approve) && (
         <CreditCostNote kind="LISTING" listingId={listingData.id} location={listingData.propertyLocation || listingData.location} style={{ marginBottom: '16px' }} />
+      )}
+
+      {viewOnly && !onHold && (
+        <div className="card" role="status" style={{ padding: '12px 16px', marginBottom: '16px', fontSize: '14px' }}>
+          View only: a listing that is {String(listingData?.status || '').toLowerCase().replace('_', ' ')} cannot be edited. You can still look through every step.
+        </div>
       )}
 
       {/* Error / Success Toast Alerts */}

@@ -25,7 +25,7 @@ export default function RefundsPage() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ loading: canRequest, error: '', rows: [], counts: {}, pages: 1 });
-  const [form, setForm] = useState(() => (location.state?.ledgerEntryId ? { ledgerEntryId: location.state.ledgerEntryId } : null));
+  const [form, setForm] = useState(() => (location.state?.ledgerEntryId ? { ledgerEntryId: location.state.ledgerEntryId, ledgerEntry: location.state.ledgerEntry || null } : null));
   const [notice, setNotice] = useState(null);
   const [cancelling, setCancelling] = useState('');
   const [calcOpen, setCalcOpen] = useState(false);
@@ -202,6 +202,7 @@ export default function RefundsPage() {
       {form && (
         <ReturnRequestModal
           initialEntryId={form.ledgerEntryId || ''}
+          initialEntry={form.ledgerEntry || null}
           onClose={() => setForm(null)}
           onDone={() => {
             setForm(null);
@@ -236,14 +237,21 @@ function EmptyState({ title, text, action }) {
 }
 
 // Naya request: kis kharch par (wallet ki DEDUCT entry), kitne credits, kyun
-function ReturnRequestModal({ initialEntryId, onClose, onDone }) {
+function ReturnRequestModal({ initialEntryId, initialEntry = null, onClose, onDone }) {
   const wallet = useWallet({ page: 1, limit: 100 });
   const charges = useMemo(
-    () => (wallet.data?.history || []).filter((e) => e.type === 'DEDUCT'),
-    [wallet.data]
+    () => {
+      const list = (wallet.data?.history || []).filter((e) => e.type === 'DEDUCT');
+      // Purani charge (pichli 100 se bahar) se aaye → wahi entry list mein daal do, link na toote
+      if (initialEntry?.id && initialEntry.type === 'DEDUCT' && !list.some((e) => String(e.id) === String(initialEntry.id))) return [...list, initialEntry];
+      return list;
+    },
+    [wallet.data, initialEntry]
   );
   const [entryId, setEntryId] = useState(initialEntryId);
   const entry = charges.find((e) => String(e.id) === String(entryId)) || null;
+  // Entry list mein na mile (purani, details bhi nahi) — phir bhi id bhejo; backend khud cap check karta hai
+  const linkedId = entry?.id || (entryId && !wallet.loading ? entryId : '');
   const max = entry ? Math.abs(Number(entry.credits) || 0) : null;
   const [credits, setCredits] = useState('');
   const [reason, setReason] = useState('');
@@ -261,7 +269,7 @@ function ReturnRequestModal({ initialEntryId, onClose, onDone }) {
     setBusy(true);
     setError('');
     try {
-      await cmpConnectApi.createCreditReturn({ credits: n, reason: reason.trim(), ...(entry ? { ledgerEntryId: entry.id } : {}) });
+      await cmpConnectApi.createCreditReturn({ credits: n, reason: reason.trim(), ...(linkedId ? { ledgerEntryId: linkedId } : {}) });
       onDone();
     } catch (err) {
       setError(billingErrorText(err, 'Could not send the request.'));
@@ -293,6 +301,7 @@ function ReturnRequestModal({ initialEntryId, onClose, onDone }) {
           <label htmlFor="ret-entry">Which charge?</label>
           <select id="ret-entry" value={entryId} onChange={(e) => { setEntryId(e.target.value); setCredits(''); }} disabled={wallet.loading}>
             <option value="">{wallet.loading ? 'Loading your charges…' : 'Not linked to one charge'}</option>
+            {linkedId && !entry && <option value={linkedId}>The charge you picked in Activity</option>}
             {charges.map((c) => (
               <option key={c.id} value={c.id}>
                 {fmtDateTime(c.at)} · {ledgerTitle(c)} · {Math.abs(c.credits).toLocaleString('en-US')} credits{ledgerDetail(c) ? ` · ${ledgerDetail(c)}` : ''}

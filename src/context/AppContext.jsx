@@ -253,24 +253,39 @@ export function AppProvider({ children }) {
   // ── Subscription (Stripe) — GET /billing/subscription ──
   // undefined = abhi load ho raha, null = koi plan nahi, object = plan
   const [liveSubscription, setLiveSubscription] = useState(undefined);
+  // Plan na ho (cancel / kabhi liya hi nahi) to bhi top-up credits ho sakte hain — /billing/subscription
+  // tab data:null deta hai, is liye balance /billing/wallet se lo
+  const [noPlanBalance, setNoPlanBalance] = useState(null);
   const subscriptionSeq = useRef(0);
   const refreshSubscription = useCallback(async () => {
     if (!canLoadAllowance) return null;
     const seq = ++subscriptionSeq.current;
+    let sub = null;
     try {
       const res = await cmpConnectApi.getSubscription({ _silent: true });
-      const sub = res?.data || null;
-      if (seq === subscriptionSeq.current) setLiveSubscription(sub);
-      return sub;
+      sub = res?.data || null;
     } catch {
-      if (seq === subscriptionSeq.current) setLiveSubscription(null);
-      return null;
+      sub = null;
     }
+    if (seq !== subscriptionSeq.current) return sub;
+    setLiveSubscription(sub);
+    if (sub) {
+      setNoPlanBalance(null);
+    } else {
+      try {
+        const w = await cmpConnectApi.getWallet({ page: 1, limit: 1 }, { _silent: true });
+        if (seq === subscriptionSeq.current) setNoPlanBalance(w?.data?.balance != null ? Number(w.data.balance) : null);
+      } catch {
+        if (seq === subscriptionSeq.current) setNoPlanBalance(null);
+      }
+    }
+    return sub;
   }, [canLoadAllowance]);
 
   useEffect(() => {
     if (!canLoadAllowance) {
       setLiveSubscription(undefined);
+      setNoPlanBalance(null);
       return;
     }
     refreshSubscription();
@@ -317,8 +332,8 @@ export function AppProvider({ children }) {
   // Asal credits (wallet) — subscription ya free-allowance se; plan na ho to null
   // Real-time: wallet:changed ka taaza balance (subscription dobara aaye to wahi maano)
   const [rtBalance, setRtBalance] = useState(null);
-  useEffect(() => { setRtBalance(null); }, [liveSubscription, liveAllowanceMeta]);
-  const walletBalance = rtBalance ?? subscription?.wallet?.balance ?? liveAllowanceMeta.wallet?.balance ?? null;
+  useEffect(() => { setRtBalance(null); }, [liveSubscription, liveAllowanceMeta, noPlanBalance]);
+  const walletBalance = rtBalance ?? subscription?.wallet?.balance ?? liveAllowanceMeta.wallet?.balance ?? noPlanBalance ?? null;
 
   // ── Real-time socket (/cmp-connect) — login par chalu, logout par band ──
   const realtimeOn = isAuthenticated && Boolean(account?.id);

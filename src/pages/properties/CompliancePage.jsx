@@ -39,6 +39,9 @@ const REQUIRED_DOC_LABELS = {
   statementOfAccount: 'Statement of account'
 };
 
+// Backend EDITABLE_STATUSES (cmpConnectListingRules.js) jaisa
+const EDITABLE_LISTING_STATUSES = ['DRAFT', 'REJECTED', 'UNPUBLISHED', 'EXPIRED', 'LIVE', 'PENDING_APPROVAL'];
+
 export default function CompliancePage() {
   const { authToken } = useApp();
   const navigate = useNavigate();
@@ -663,6 +666,10 @@ export default function CompliancePage() {
                       <span style={{ fontSize: '13px' }}>{p.agent}</span>
                     </td>
                     <td style={{ textAlign: 'right' }}>
+                      {/* Archived / closed listings backend par edit nahi hoti — upload karke 400 aur bekaar file */}
+                      {!EDITABLE_LISTING_STATUSES.includes(p.status) ? (
+                        <span className="muted" style={{ fontSize: '12px' }}>Not editable</span>
+                      ) : (
                       <button
                         type="button"
                         onClick={() => {
@@ -675,6 +682,7 @@ export default function CompliancePage() {
                         <span>Update</span>
                         <ArrowRight size={13} />
                       </button>
+                      )}
                     </td>
                   </tr>
                 ))}

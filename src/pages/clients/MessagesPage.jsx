@@ -184,7 +184,8 @@ export default function MessagesPage() {
       const res = await cmpConnectApi.replyConversation(routeId, clean, { _silent: true });
       const m = res?.data?.message;
       stickBottom.current = true;
-      if (m) setThread((s) => ({ ...s, messages: [...s.messages, m] }));
+      // Socket 'message:new' pehle aa chuka ho to dobara mat jodo
+      if (m) setThread((s) => (m.id && s.messages.some((x) => x.id === m.id) ? s : { ...s, messages: [...s.messages, m] }));
       setText('');
       setList((s) => ({ ...s, rows: s.rows.map((r) => (r.id === routeId ? { ...r, lastMessage: { text: clean, by: 'AGENT', at: m?.at || new Date().toISOString() } } : r)) }));
     } catch (err) {
