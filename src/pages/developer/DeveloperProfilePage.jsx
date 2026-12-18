@@ -39,6 +39,12 @@ function ProfileForm({ company }) {
   const dirty = JSON.stringify(form) !== JSON.stringify(company);
 
   const save = async () => {
+    // Founded: khaali ya 1900–2100 ka 4 hindson wala saal (backend Joi)
+    const fy = String(form.founded || '').trim();
+    if (fy && (!/^\d{4}$/.test(fy) || Number(fy) < 1900 || Number(fy) > 2100)) {
+      setNotice({ tone: 'danger', text: 'Founded has to be a year, e.g. 2016.' });
+      return;
+    }
     if (registrationChanged && !await confirmDialog('Changing registration details sends your account back to Cash My Property for a check. Continue?')) return;
     setSaving(true);
     setNotice({ tone: 'danger', text: '' });
@@ -200,7 +206,7 @@ function ProfileForm({ company }) {
                 )}
             </Field>
             <Field label="Emirate"><input style={fieldStyle} value={form.emirate} onChange={set('emirate')} readOnly={isLive} /></Field>
-            <Field label="Founded"><input style={fieldStyle} value={form.founded} onChange={set('founded')} inputMode="numeric" placeholder="e.g. 2016" /></Field>
+            <Field label="Founded"><input style={fieldStyle} value={form.founded} onChange={(e) => set('founded')({ target: { value: e.target.value.replace(/\D/g, '').slice(0, 4) } })} inputMode="numeric" maxLength={4} placeholder="e.g. 2016" /></Field>
             <Field label="Website"><input type="url" style={fieldStyle} value={form.website} onChange={set('website')} placeholder="https://" /></Field>
           </div>
           <Field label="About" hint="Buyers read this on your developer page. What you build, where, and what you have delivered." style={{ marginTop: 14 }}>

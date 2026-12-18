@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, memo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, memo } from 'react';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import {
   Avatar,
@@ -327,6 +327,8 @@ const TransactionRow = memo(function TransactionRow({
   );
 });
 
+const TX_PAGE_SIZE = 50;
+
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState([]);
   const [counts, setCounts] = useState({ all: 0, CLAIMED: 0, SUBMITTED: 0, SENT_BACK: 0, PENDING_CONTRACT: 0 });
@@ -374,10 +376,16 @@ export default function TransactionsPage() {
       .catch(() => {});
   }, []);
 
-  // Fetch transactions from API
-  const fetchTransactions = useCallback(async () => {
+  // Fetch transactions from API — append = "Load more" (agla page)
+  const txPageRef = useRef(1);
+  const txReqRef = useRef(0);
+  const [txTotal, setTxTotal] = useState(0);
+  const fetchTransactions = useCallback(async (opts = {}) => {
+    const append = Boolean(opts?.append);
+    const reqId = ++txReqRef.current;
+    const page = append ? txPageRef.current + 1 : 1;
     setLoading(true);
-    setError(null);
+    if (!append) setError(null);
     try {
       const res = await cmpConnectApi.listTransactions({
         status: statusFilter !== 'all' ? statusFilter : undefined,
@@ -386,8 +394,10 @@ export default function TransactionsPage() {
         agentId: selectedAgent || undefined,
         offering: offeringType || undefined,
         propertyType: propertyType || undefined,
-        limit: 50
+        page,
+        limit: TX_PAGE_SIZE
       });
+      if (reqId !== txReqRef.current) return; // purana jawab (filter badal gaya)
 
       // Live: sirf server (mark-sold pe backend khud PENDING_CONTRACT banata hai). Purana local cache saaf.
       try { localStorage.removeItem('cmp_unclaimed_transactions'); } catch {}
@@ -397,7 +407,16 @@ export default function TransactionsPage() {
         ? combined
         : combined.filter((d) => normalizeStatus(d.status) === statusFilter);
 
-      setTransactions(visible);
+      if (append) {
+        setTransactions((prev) => {
+          const seen = new Set(prev.map((t) => t.id || t._id));
+          return [...prev, ...visible.filter((t) => !seen.has(t.id || t._id))];
+        });
+      } else {
+        setTransactions(visible);
+      }
+      txPageRef.current = page;
+      setTxTotal(Number(res?.pagination?.total ?? combined.length) || 0);
 
       if (res?.counts) {
         setCounts({
@@ -411,9 +430,10 @@ export default function TransactionsPage() {
         setCounts(countByStatus(combined));
       }
     } catch (err) {
+      if (reqId !== txReqRef.current) return;
       setError(err.message || 'Failed to load closed deals.');
     } finally {
-      setLoading(false);
+      if (reqId === txReqRef.current) setLoading(false);
     }
   }, [
     statusFilter,
@@ -635,7 +655,7 @@ export default function TransactionsPage() {
           <AlertTriangle size={24} style={{ margin: '0 auto 8px' }} />
           <p style={{ fontWeight: 700, margin: '0 0 4px' }}>Unable to load transactions</p>
           <p style={{ fontSize: '13px', margin: '0 0 12px' }}>{error}</p>
-          <button type="button" className="btn btn-outline btn-sm" onClick={fetchTransactions}>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => fetchTransactions()}>
             Try again
           </button>
         </div>
@@ -666,6 +686,16 @@ export default function TransactionsPage() {
               ))}
             </tbody>
           </table>
+          {txTotal > txPageRef.current * TX_PAGE_SIZE && (
+            <div className="row" style={{ justifyContent: 'center', gap: 12, padding: '14px', flexWrap: 'wrap' }}>
+              <span className="muted" style={{ fontSize: 13 }}>
+                Showing {transactions.length.toLocaleString('en-US')} of {txTotal.toLocaleString('en-US')} deals
+              </span>
+              <button type="button" className="btn btn-outline btn-sm" disabled={loading} onClick={() => fetchTransactions({ append: true })}>
+                {loading ? 'Loading…' : 'Load more'}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <EmptyState

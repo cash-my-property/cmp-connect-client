@@ -110,8 +110,12 @@ export default function EntriesPage() {
   const [totalEntries, setTotalEntries] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState('');
+  // Har fetch ka id — sirf taaza jawab lagta hai (filter badla / refresh aur Load more takraye to purana chhod do)
+  const entriesReqRef = useRef(0);
   const fetchEntries = useCallback(
     async (silent = false, { more = false } = {}) => {
+      const reqId = ++entriesReqRef.current;
+      const isLatest = () => reqId === entriesReqRef.current;
       if (more) { setLoadingMore(true); setLoadMoreError(''); }
       else if (!silent) setIsLoading(true);
       else setIsRefreshing(true);
@@ -125,6 +129,7 @@ export default function EntriesPage() {
         if (more) {
           const page = pagesRef.current + 1;
           const res = await cmpConnectApi.listRtoProperties({ ...params, page }, token);
+          if (!isLatest()) return;
           const rows = Array.isArray(res?.data) ? res.data : [];
           pagesRef.current = page;
           setEntries((prev) => {
@@ -136,9 +141,11 @@ export default function EntriesPage() {
           return;
         }
 
-        if (!silent) pagesRef.current = 1;
-        const pageNums = Array.from({ length: pagesRef.current }, (_, i) => i + 1);
+        const pageCount = silent ? pagesRef.current : 1;
+        const pageNums = Array.from({ length: pageCount }, (_, i) => i + 1);
         const results = await Promise.all(pageNums.map((page) => cmpConnectApi.listRtoProperties({ ...params, page }, token)));
+        if (!isLatest()) return;
+        pagesRef.current = pageCount;
         const res = results[0];
         if (res && res.data) {
           setEntries(results.flatMap((r) => (Array.isArray(r?.data) ? r.data : [])));
@@ -148,6 +155,7 @@ export default function EntriesPage() {
           }
         }
       } catch (err) {
+        if (!isLatest()) return;
         if (more) {
           setLoadMoreError(err.message || 'Could not load more entries.');
           return;
@@ -161,9 +169,11 @@ export default function EntriesPage() {
             : err.message || 'Failed to load entries from server.'
         );
       } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
-        setLoadingMore(false);
+        if (isLatest()) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+          setLoadingMore(false);
+        }
       }
     },
     [activeFilter, searchQuery, token]
@@ -173,7 +183,13 @@ export default function EntriesPage() {
     fetchEntries();
   }, [fetchEntries]);
   // Real-time: nayi offer / status badla → list chupke se taaza
-  useRealtime(['rto:offer', 'rto:status', RT_RESYNC], () => fetchEntries(true));
+  // Live auction mein offers ki barish: 1.5s mein ek hi refresh (har offer par saare pages nahi)
+  const rtTimerRef = useRef(null);
+  useRealtime(['rto:offer', 'rto:status', RT_RESYNC], () => {
+    clearTimeout(rtTimerRef.current);
+    rtTimerRef.current = setTimeout(() => fetchEntries(true), 1500);
+  });
+  useEffect(() => () => clearTimeout(rtTimerRef.current), []);
 
   // Periodic ticker for live countdowns
   const [, setTick] = useState(0);

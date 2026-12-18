@@ -164,6 +164,31 @@ export default function AgencyProfilePage() {
     setErrorMessage(null);
 
     try {
+      // Pehle sab jaanch lo — company save ho jaye aur user wala hissa fail ho (adha save) aisa na ho
+      const memberId = account?.id || account?._id;
+      let memberPayload = null;
+      if (memberId) {
+        const nameParts = (userForm.fullName || '').trim().split(/\s+/).filter(Boolean);
+        const firstName = nameParts[0] || '';
+        const lastName = nameParts.slice(1).join(' ');
+        if (firstName.length < 2) {
+          throw new Error('Please enter your first name in full (at least 2 letters).');
+        }
+        const email = String(userForm.email || '').trim();
+        if (!email) throw new Error('Login email is required.');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Please enter a valid login email.');
+        const mobile = String(userForm.mobile || '').trim();
+        // Backend phoneRule jaisa (UAE number); khali = bhejo hi nahi (null backend nahi leta)
+        if (mobile && !/^(?:\+971|00971|971|0)?(?:50|52|54|55|56|58|2|3|4|6|7|9)\d{7}$/.test(mobile.replace(/[\s-]/g, ''))) {
+          throw new Error('Please enter a valid UAE mobile number, e.g. +971 50 123 4567.');
+        }
+        memberPayload = { firstName, lastName, email, ...(mobile ? { mobile } : {}) };
+      }
+      if (companyLive && !contactLocked && !String(companyForm.adminContact ?? '').trim()
+        && String(companyFormFromProfile(companyProfile).adminContact ?? '').trim()) {
+        throw new Error('The admin contact number cannot be left empty.');
+      }
+
       // 0. Live company contact → PATCH /company/profile (sirf badli hui keys, '' = clear)
       if (companyLive && !contactLocked) {
         const original = companyFormFromProfile(companyProfile);
@@ -206,22 +231,8 @@ export default function AgencyProfilePage() {
       }));
 
       // 2. Persist Owner Account details to backend if live
-      if (account?.id || account?._id) {
-        const memberId = account.id || account._id;
-        const nameParts = (userForm.fullName || '').trim().split(/\s+/);
-        const firstName = nameParts[0] || 'User';
-        const lastName = nameParts.slice(1).join(' ') || '';
-
-        await cmpConnectApi.updateMemberAccount(
-          memberId,
-          {
-            firstName,
-            lastName,
-            mobile: userForm.mobile || null,
-            email: userForm.email || null
-          },
-          authToken
-        );
+      if (memberId && memberPayload) {
+        await cmpConnectApi.updateMemberAccount(memberId, memberPayload, authToken);
 
         setAccount((prev) => ({
           ...prev,

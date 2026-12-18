@@ -14,7 +14,12 @@ import DescriptionCounter from '../../components/common/DescriptionCounter';
 import LocationPicker from '../../components/common/LocationPicker';
 import ProjectDocumentsEditor, { DocumentsSummaryBar } from './ProjectDocuments';
 import { emptyDocuments, normalizeDocuments, documentsSummary } from '../../utils/projectDocuments';
+import { useApp } from '../../context/AppContext';
 import './projectForm.css';
+
+// Backend Joi limits (cmpConnectDeveloperValidations.js) — pehle hi saaf message
+const MAX_MILESTONES = 30;
+const MAX_SERVICE_CHARGE = 10000;
 
 const blankProject = () => ({
   id: newId('p'),
@@ -174,6 +179,18 @@ export default function ProjectFormPage() {
   const { isLive, getProject, loadProject } = useDeveloper();
   const { loading, error, reload } = useLoad(() => (id ? loadProject(id) : Promise.resolve()), [id]);
   const existing = id ? getProject(id) : null;
+  // Naya = listings.create, edit = listings.update (backend projectRoutes jaisa)
+  const { can } = useApp();
+  const allowed = typeof can === 'function' ? can(id ? 'listings.update' : 'listings.create') : true;
+  if (!allowed) {
+    return (
+      <section className="card" style={{ padding: 32, textAlign: 'center' }}>
+        <h2 style={{ fontSize: 17, margin: '0 0 8px' }}>Your role cannot {id ? 'edit projects' : 'add projects'}</h2>
+        <p className="muted" style={{ margin: '0 0 12px' }}>Ask the account owner if you need access.</p>
+        <NavLink to={id ? `/developer/projects/${id}` : '/developer/projects'} className="btn btn-outline btn-sm">Back</NavLink>
+      </section>
+    );
+  }
   if (id && (!existing || (isLive && !existing._detail))) {
     return (
       <LoadState loading={loading} error={error} onRetry={reload}>
@@ -292,7 +309,12 @@ function ProjectForm({ existing }) {
       else if (u.sizeFrom && u.sizeTo && Number(u.sizeTo) < Number(u.sizeFrom)) errs[`unit-${u.id}`] = '“Size to” cannot be smaller than “Size from”.';
       else if (t < (Number(u.reserved) || 0) + (Number(u.sold) || 0)) errs[`unit-${u.id}`] = `${(Number(u.reserved) || 0) + (Number(u.sold) || 0)} are already reserved or sold, so the total cannot be lower.`;
     });
-    if (form.paymentPlan.length && total !== 100) errs.plan = `The milestones add up to ${total}%. They need to make exactly 100%.`;
+    const sc = form.serviceCharge === '' || form.serviceCharge == null ? null : Number(form.serviceCharge);
+    if (sc != null && (Number.isNaN(sc) || sc < 0 || sc > MAX_SERVICE_CHARGE)) errs.serviceCharge = `Between 0 and ${MAX_SERVICE_CHARGE.toLocaleString('en-US')} AED per sqft.`;
+    const badShare = form.paymentPlan.find((m) => m.share !== '' && (Number(m.share) < 0 || Number(m.share) > 100 || Number.isNaN(Number(m.share))));
+    if (badShare) errs.plan = `Each milestone share has to be between 0% and 100%${badShare.milestone ? ` (check “${badShare.milestone}”)` : ''}.`;
+    else if (form.paymentPlan.length > MAX_MILESTONES) errs.plan = `A payment plan can have up to ${MAX_MILESTONES} milestones.`;
+    else if (form.paymentPlan.length && total !== 100) errs.plan = `The milestones add up to ${total}%. They need to make exactly 100%.`;
     if (form.paymentPlan.some((m) => !m.milestone.trim())) errs.plan = errs.plan || 'Every milestone needs a name.';
     return errs;
   };
@@ -302,7 +324,7 @@ function ProjectForm({ existing }) {
     setErrors(errs);
     const firstKey = Object.keys(errs)[0];
     if (firstKey) {
-      const section = firstKey.startsWith('unit-') ? 'pf-units' : firstKey === 'plan' ? 'pf-plan' : firstKey === 'governmentFeePct' ? 'pf-costs' : 'pf-basics';
+      const section = firstKey.startsWith('unit-') ? 'pf-units' : firstKey === 'plan' ? 'pf-plan' : (firstKey === 'governmentFeePct' || firstKey === 'serviceCharge') ? 'pf-costs' : 'pf-basics';
       scrollTo(section);
       return;
     }
@@ -491,8 +513,8 @@ function ProjectForm({ existing }) {
               <FormField id="pf-bank" label="Escrow bank" hint="The bank holding the project escrow account.">
                 <input id="pf-bank" value={form.escrowBank} onChange={set('escrowBank')} placeholder="e.g. Emirates NBD" />
               </FormField>
-              <FormField id="pf-service" label="Service charge" hint="Leave empty if it is not set yet.">
-                <Affix id="pf-service" type="number" min="0" step="0.01" prefix="AED" suffix="/ sqft" value={form.serviceCharge} onChange={set('serviceCharge')} />
+              <FormField id="pf-service" label="Service charge" hint="Leave empty if it is not set yet." error={errors.serviceCharge}>
+                <Affix id="pf-service" type="number" min="0" max={MAX_SERVICE_CHARGE} step="0.01" prefix="AED" suffix="/ sqft" value={form.serviceCharge} onChange={set('serviceCharge')} />
               </FormField>
               <FormField id="pf-dld" label="DLD fee waiver" hint="As a percentage, if you are offering one.">
                 <Affix id="pf-dld" type="number" min="0" max="100" suffix="%" value={form.dldWaiver} onChange={set('dldWaiver')} />
@@ -610,7 +632,7 @@ function ProjectForm({ existing }) {
               title="Payment plan"
               subtitle="The milestones buyers pay against. They have to add up to exactly 100%."
               action={form.paymentPlan.length > 0 && (
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setForm((f) => ({ ...f, paymentPlan: [...f.paymentPlan, blankMilestone()] }))}>
+                <button type="button" className="btn btn-outline btn-sm" disabled={form.paymentPlan.length >= MAX_MILESTONES} title={form.paymentPlan.length >= MAX_MILESTONES ? `Up to ${MAX_MILESTONES} milestones` : undefined} onClick={() => setForm((f) => (f.paymentPlan.length >= MAX_MILESTONES ? f : { ...f, paymentPlan: [...f.paymentPlan, blankMilestone()] }))}>
                   <Plus size={15} /> Add
                 </button>
               )}

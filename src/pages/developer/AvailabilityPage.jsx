@@ -3,12 +3,16 @@ import { NavLink } from 'react-router-dom';
 import { useDeveloper, useLoad, unitTotals, formatAed } from '../../context/DeveloperContext';
 import { ProjectStatusBadge, PageHead, LoadState, Notice } from './DeveloperUi';
 import { errorMessage } from '../../utils/developerMappers';
+import { useApp } from '../../context/AppContext';
 
 const ACTION_DONE = { reserve: 'reserved', sell: 'marked sold', release: 'released' };
 
 export default function AvailabilityPage() {
   const { availability, loadAvailability, moveUnit } = useDeveloper();
   const { loading, error, reload } = useLoad(loadAvailability);
+  // Unit moves ko backend listings.update chahiye — bina uske buttons nahi
+  const { can } = useApp();
+  const canMove = typeof can === 'function' ? can('listings.update') : true;
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState({ tone: 'danger', text: '' });
   const list = availability?.projects || [];
@@ -63,7 +67,10 @@ export default function AvailabilityPage() {
                     </div>
                     <ProjectStatusBadge status={p.status} />
                   </div>
-                  {locked && (
+                  {!canMove && (
+                    <p className="faint" style={{ margin: 0, padding: '0 20px 10px', fontSize: 12.5 }}>View only: your role cannot move units.</p>
+                  )}
+                  {locked && canMove && (
                     <p className="faint" style={{ margin: 0, padding: '0 20px 10px', fontSize: 12.5 }}>Units can be moved once the project is out of draft.</p>
                   )}
                   <div className="table-scroll">
@@ -87,11 +94,13 @@ export default function AvailabilityPage() {
                               <td style={{ fontVariantNumeric: 'tabular-nums' }}>{u.reserved}</td>
                               <td style={{ fontVariantNumeric: 'tabular-nums' }}>{u.sold}</td>
                               <td>
+                                {canMove && (
                                 <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                                   <button type="button" className="btn btn-outline btn-sm" disabled={locked || anyBusy || u.available < 1} onClick={() => onMove(p, u, 'reserve')}>{b('reserve') ? '…' : 'Reserve'}</button>
                                   <button type="button" className="btn btn-outline btn-sm" disabled={locked || anyBusy || (u.reserved < 1 && u.available < 1)} onClick={() => onMove(p, u, 'sell')}>{b('sell') ? '…' : 'Mark sold'}</button>
                                   <button type="button" className="btn btn-ghost btn-sm" disabled={locked || anyBusy || u.reserved < 1} onClick={() => onMove(p, u, 'release')}>{b('release') ? '…' : 'Release'}</button>
                                 </div>
+                                )}
                               </td>
                             </tr>
                           );

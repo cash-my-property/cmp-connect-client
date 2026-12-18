@@ -16,6 +16,7 @@ import cmpConnectApi from '../../services/cmpConnectApi';
 import { publicListingUrl } from '../../utils/publicLinks';
 import CardCarousel from '../../components/common/CardCarousel';
 import { publishCostConfirm, listingWasLive, planChargesCredits } from '../../components/common/CreditCost';
+import { dubaiToday } from '../../utils/dubaiTime';
 
 import {
   Grid,
@@ -147,7 +148,7 @@ export default function PortfolioPage() {
   const [markSoldModal, setMarkSoldModal] = useState({
     isOpen: false,
     listing: null,
-    closedAt: new Date().toISOString().split('T')[0]
+    closedAt: dubaiToday()
   });
   const [activeTeamMembers, setActiveTeamMembers] = useState([]);
 
@@ -229,47 +230,45 @@ export default function PortfolioPage() {
   const listReqRef = React.useRef(0);
   const fetchLiveListings = useCallback(async (opts = {}) => {
     if (!authToken) return;
+    // append = Load more; keep = action ke baad refresh (jitne pages khule the utne dobara); warna page 1 se
     const append = Boolean(opts.append);
+    const keepPages = opts.keep ? Math.max(1, listPageRef.current) : 1;
     const reqId = ++listReqRef.current;
     setIsLoading(true);
     setApiError(null);
 
     try {
-      const nextPage = append ? listPageRef.current + 1 : 1;
-      const limit = PORTFOLIO_PAGE_SIZE;
-      const res = await cmpConnectApi.listListings(
-        {
-          status: currentApiStatus,
-          search: debouncedSearch.trim() || undefined,
-          sort: sortBy,
-          page: nextPage,
-          limit
-        },
-        authToken
-      );
-      if (reqId !== listReqRef.current) return; // purana jawab
+      const params = { status: currentApiStatus, search: debouncedSearch.trim() || undefined, sort: sortBy, limit: PORTFOLIO_PAGE_SIZE };
+      const pages = append ? [listPageRef.current + 1] : Array.from({ length: keepPages }, (_, i) => i + 1);
+      const responses = await Promise.all(pages.map((page) => cmpConnectApi.listListings({ ...params, page }, authToken)));
+      if (reqId !== listReqRef.current) return; // purana jawab (tab/search badal gaya ya naya refresh)
 
-      const rows = Array.isArray(res?.data) ? res.data : [];
+      const first = responses[0];
+      const rows = responses.flatMap((r) => (Array.isArray(r?.data) ? r.data : []));
       if (append) {
         setLiveListings((prev) => {
           const seen = new Set(prev.map((l) => l.id));
           return [...prev, ...rows.filter((l) => !seen.has(l.id))];
         });
-        listPageRef.current = nextPage;
+        listPageRef.current = pages[0];
       } else {
-        setLiveListings(rows);
-        listPageRef.current = 1;
+        const seen = new Set();
+        setLiveListings(rows.filter((l) => (seen.has(l.id) ? false : seen.add(l.id))));
+        listPageRef.current = keepPages;
       }
-      setListTotal(Number(res?.pagination?.total ?? rows.length) || 0);
+      const last = responses[responses.length - 1];
+      setListTotal(Number(last?.pagination?.total ?? first?.pagination?.total ?? rows.length) || 0);
 
-      if (res?.counts) {
-        setLiveCounts((prev) => ({ ...prev, ...res.counts }));
+      if (last?.counts) {
+        setLiveCounts((prev) => ({ ...prev, ...last.counts }));
       }
     } catch (err) {
+      if (reqId !== listReqRef.current) return;
       console.error('[Portfolio] Failed to load listings:', err);
       setApiError(err.message || 'Failed to load properties.');
     } finally {
-      setIsLoading(false);
+      // Sirf taaza request loading band kare (warna Load more purane tab ke liye khul jata)
+      if (reqId === listReqRef.current) setIsLoading(false);
     }
   }, [authToken, currentApiStatus, debouncedSearch, sortBy]);
 
@@ -353,7 +352,7 @@ export default function PortfolioPage() {
     try {
       await actionFn();
       setFeedbackMessage({ type: 'success', text: successText, link });
-      await fetchLiveListings();
+      await fetchLiveListings({ keep: true });
     } catch (err) {
       console.error('[Action error]', err);
       setFeedbackMessage({ type: 'error', text: err.message || 'Action failed.' });
@@ -512,14 +511,16 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
     setMarkSoldModal({
       isOpen: true,
       listing,
-      closedAt: new Date().toISOString().split('T')[0]
+      closedAt: dubaiToday()
     });
   };
 
   const handleConfirmMarkSold = () => {
     const listing = markSoldModal.listing;
     if (!listing) return;
-    const closedDate = markSoldModal.closedAt || new Date().toISOString().split('T')[0];
+    // Aaj (Dubai) chuna ho to abhi ka waqt bhejo — sirf date UTC midnight banti hai jo raat 12-4 baje 'future' lagti
+    const pickedDate = markSoldModal.closedAt || dubaiToday();
+    const closedDate = pickedDate === dubaiToday() ? new Date().toISOString() : pickedDate;
     setMarkSoldModal({ isOpen: false, listing: null, closedAt: '' });
 
     const isRent = String(listing.purpose || '').toUpperCase() === 'RENT';
@@ -625,7 +626,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
         setSelectedListingIds(new Set());
         setIsBulkMode(false);
       }
-      await fetchLiveListings();
+      await fetchLiveListings({ keep: true });
     } catch (err) {
       setFeedbackMessage({ type: 'error', text: err.message || `Bulk ${action} failed.` });
     } finally {
@@ -2741,7 +2742,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               </label>
               <input
                 type="date"
-                max={new Date().toISOString().split('T')[0]}
+                max={dubaiToday()}
                 value={markSoldModal.closedAt}
                 onChange={(e) => setMarkSoldModal({ ...markSoldModal, closedAt: e.target.value })}
                 style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--cmp-border)' }}

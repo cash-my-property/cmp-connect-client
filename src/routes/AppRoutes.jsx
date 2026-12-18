@@ -329,10 +329,10 @@ export default function AppRoutes() {
             </Route>
             <Route path="/rto/team" element={<TeamPage />} />
             <Route path="/rto/team/leaderboard" element={<TeamPage />} />
-            {/* AgentSummaryPage listMembers chalata hai (team.view) — /team/agents/:id jaisa guard */}
-            <Route element={<PermissionGuard required="team.view" redirectTo="/rto/team" />}>
-              <Route path="/rto/team/agents/:id" element={<AgentSummaryPage />} />
+            {/* Backend getMemberSummary: apni summary = insights.agent_dashboard_view, doosron ki = insights.agents_view (team.view nahi) */}
+            <Route element={<PermissionGuard requiredAny={['insights.agent_dashboard_view', 'insights.agents_view']} redirectTo="/rto/team" />}>
               <Route path="/rto/team/summary" element={<AgentSummaryPage />} />
+              <Route path="/rto/team/agents/:id" element={<AgentSummaryPage />} />
             </Route>
             <Route element={<PermissionGuard required="roles.view" redirectTo="/rto/team" />}>
               <Route path="/rto/team/roles" element={<RolesPage />} />

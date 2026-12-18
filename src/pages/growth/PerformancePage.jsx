@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import StaySafeBanner from '../../components/common/StaySafeBanner';
 import { Skel, SkeletonChart, SkeletonStats, SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink, Navigate } from 'react-router-dom';
@@ -136,7 +136,10 @@ function PerformanceContent() {
   const [perfLoaded, setPerfLoaded] = useState(false);
 
   // Fetch Section 1: Performance figures from GET /api/cmpConnect/insights/performance
+  const perfReqRef = useRef(0);
+  const overviewReqRef = useRef(0);
   const fetchPerformance = useCallback(async () => {
+    const reqId = ++perfReqRef.current;
     setIsLoadingPerformance(true);
     try {
       const params = {
@@ -147,29 +150,34 @@ function PerformanceContent() {
         range: periodFilter || '30'
       };
       const res = await cmpConnectApi.getInsightsPerformance(params, authToken);
-      if (res?.data) {
-        setPerformanceData(res.data);
-      }
+      if (reqId !== perfReqRef.current) return; // filter badal gaya — purana jawab
+      setPerformanceData(res?.data || null);
     } catch (err) {
+      if (reqId !== perfReqRef.current) return;
       console.warn('[PerformancePage] Failed to fetch insights performance:', err);
+      setPerformanceData(null); // pichhle filter ke number naye filter ke neeche na rahein
     } finally {
-      setPerfLoaded(true);
-      setIsLoadingPerformance(false);
+      if (reqId === perfReqRef.current) {
+        setPerfLoaded(true);
+        setIsLoadingPerformance(false);
+      }
     }
   }, [authToken, agentFilter, propertyTypeFilter, offeringFilter, locationFilter, periodFilter]);
 
   // Fetch Section 2: Overview numbers from GET /api/cmpConnect/insights/overview
   const fetchOverview = useCallback(async () => {
+    const reqId = ++overviewReqRef.current;
     try {
       const rangeNum = dateRangeChip.includes('7') ? '7' : dateRangeChip.includes('14') ? '14' : '30';
       const res = await cmpConnectApi.getInsightsOverview({ range: rangeNum }, authToken);
-      if (res?.data) {
-        setOverviewData(res.data);
-      }
+      if (reqId !== overviewReqRef.current) return;
+      setOverviewData(res?.data || null);
     } catch (err) {
+      if (reqId !== overviewReqRef.current) return;
       console.warn('[PerformancePage] Failed to fetch insights overview:', err);
+      setOverviewData(null);
     } finally {
-      setOverviewLoaded(true);
+      if (reqId === overviewReqRef.current) setOverviewLoaded(true);
     }
   }, [authToken, dateRangeChip]);
 

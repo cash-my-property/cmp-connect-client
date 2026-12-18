@@ -31,6 +31,14 @@ export const budgetLabel = (b) => {
 };
 
 // ── Project ─────────────────────────────────────────────────
+// Backend status (PENDING / APPROVED / REJECTED) → UI (SENT / CHECKED / REJECTED)
+const DOC_STATUS_FROM_API = { PENDING: 'SENT', APPROVED: 'CHECKED', REJECTED: 'REJECTED', SENT: 'SENT', CHECKED: 'CHECKED' };
+const docStatusOf = (d, hasFile) => (hasFile ? DOC_STATUS_FROM_API[String(d.status || '').toUpperCase()] || 'SENT' : 'NOT_SENT');
+
+// Document ka "signature" — save par sirf badle hue documents bhejne ke liye (backend har bheje
+// document ko PENDING kar deta hai, to bina badle bhejna approval mita deta tha)
+const docSig = (d) => [d?.url || '', String(d?.number || '').trim(), String(d?.expiresOn ?? d?.expiry ?? '').slice(0, 10)].join('|');
+
 export function mapDocuments(docs) {
   const src = docs || {};
   return Object.fromEntries(
@@ -44,7 +52,7 @@ export function mapDocuments(docs) {
         fileName: str(d.fileName || (d.url ? lastSegment(d.url) : '')),
         number: str(d.number),
         expiresOn: dateOnly(d.expiry ?? d.expiresOn),
-        status: d.status || (hasFile ? 'SENT' : 'NOT_SENT'),
+        status: docStatusOf(d, hasFile),
         rejectionReason: str(d.rejectionReason),
         sentAt: str(d.sentAt || d.uploadedAt)
       }];
@@ -135,7 +143,13 @@ export function mapProject(p) {
     saves: Number(stats.saves ?? p.saves) || 0,
     enquiries30d: Number(stats.enquiries30d ?? p.enquiries30d) || 0,
     sellers: Array.isArray(p.sellers) ? p.sellers.map(mapSeller) : undefined,
-    _detail: Array.isArray(p.unitTypes) || Boolean(p.documents)
+    _detail: Array.isArray(p.unitTypes) || Boolean(p.documents),
+    // Server par jo tha (save par sirf badla hua bhejna — documents / video / brochure ke public_id na mitein)
+    _loaded: {
+      docs: p.documents ? Object.fromEntries(Object.entries(mapDocuments(p.documents)).map(([k, d]) => [k, docSig(d)])) : null,
+      videoUrl: p.video?.url || null,
+      brochureUrl: p.brochure?.url || null
+    }
   };
 }
 
@@ -150,19 +164,31 @@ const mapSeller = (s) => ({
 // UI form → API payload (POST / PATCH)
 export function toProjectPayload(f) {
   const docs = f.documents || {};
+  const loaded = f._loaded || null;
+  // Sirf naye / badle hue documents (loaded snapshot na ho = naya project → sab)
   const documents = Object.fromEntries(
-    PROJECT_DOCUMENTS.map(({ key }) => {
-      const d = docs[key] || {};
-      return [key, {
-        url: d.url && !String(d.url).startsWith('blob:') ? d.url : null,
-        public_id: d.public_id || null,
-        fileName: d.fileName || null,
-        number: str(d.number).trim() || null,
-        expiry: d.expiresOn || null
-      }];
-    })
+    PROJECT_DOCUMENTS
+      .filter(({ key }) => !loaded?.docs || docSig(docs[key]) !== (loaded.docs[key] ?? docSig(null)))
+      .map(({ key }) => {
+        const d = docs[key] || {};
+        return [key, {
+          url: d.url && !String(d.url).startsWith('blob:') ? d.url : null,
+          ...(d.public_id ? { public_id: d.public_id } : {}),
+          fileName: d.fileName || null,
+          number: str(d.number).trim() || null,
+          expiry: d.expiresOn || null
+        }];
+      })
   );
-  const brochure = f.brochure && typeof f.brochure === 'object' && f.brochure.url ? f.brochure : null;
+  const brochureObj = f.brochure && typeof f.brochure === 'object' && f.brochure.url
+    ? { url: f.brochure.url, ...(f.brochure.public_id ? { public_id: f.brochure.public_id } : {}), ...(f.brochure.fileName ? { fileName: f.brochure.fileName } : {}) }
+    : null;
+  const videoObj = f.video?.url && !String(f.video.url).startsWith('blob:')
+    ? { url: f.video.url, ...(f.video.public_id ? { public_id: f.video.public_id } : {}) }
+    : null;
+  // Video / brochure wahi hain jo server par the → mat bhejo (server ka public_id bacha rahe)
+  const sameVideo = loaded && (videoObj?.url || null) === loaded.videoUrl;
+  const sameBrochure = loaded && (brochureObj?.url || null) === loaded.brochureUrl;
   return {
     name: str(f.name).trim(),
     community: str(f.community).trim(),
@@ -173,7 +199,7 @@ export function toProjectPayload(f) {
     ownershipType: f.ownershipType || 'Freehold',
     ...(f.governmentFeePct === '' || f.governmentFeePct == null ? {} : { governmentFeePct: Math.max(0, Math.min(10, Number(f.governmentFeePct) || 0)) }),
     buildingsCount: f.buildingsCount === '' || f.buildingsCount == null ? null : Math.max(0, Math.round(Number(f.buildingsCount) || 0)),
-    video: f.video?.url && !String(f.video.url).startsWith('blob:') ? { url: f.video.url, public_id: f.video.public_id || null } : null,
+    ...(sameVideo ? {} : { video: videoObj }),
     geo: f.geo && f.geo.lat != null && f.geo.lng != null ? { lat: Number(f.geo.lat), lng: Number(f.geo.lng) } : null,
     locationId: f.locationId || null,
     rera: str(docs.dldRegistration?.number || f.rera).trim() || null,
@@ -197,8 +223,8 @@ export function toProjectPayload(f) {
     photos: (f.photos || [])
       .filter((p) => p.url && !String(p.url).startsWith('blob:'))
       .map((p, i) => ({ url: p.url, public_id: p.public_id || null, caption: str(p.caption), cover: Boolean(p.cover), order: i })),
-    brochure,
-    documents
+    ...(sameBrochure ? {} : { brochure: brochureObj }),
+    ...(Object.keys(documents).length ? { documents } : {})
   };
 }
 
@@ -344,7 +370,13 @@ export function toProfilePayload(form, original) {
     if (str(form[ui]) === str(original?.[ui])) return;
     const v = str(form[ui]).trim();
     // founded number hai — khaali ho to null
-    out[api] = ui === 'founded' ? (v ? Number(v) : null) : v;
+    if (ui === 'founded') {
+      // Sirf 4 hindson ka saal; ghalat ho to bhejo hi mat (page pehle hi rok deta hai) — NaN → null se saal mit jata tha
+      if (!v) out[api] = null;
+      else if (/^\d{4}$/.test(v)) out[api] = Number(v);
+      return;
+    }
+    out[api] = v;
   });
   if (form.logo?.url && form.logo.url !== original?.logo?.url) out.logo = { url: form.logo.url, public_id: form.logo.public_id || null };
   if (form.cover?.url && form.cover.url !== original?.cover?.url) out.cover = { url: form.cover.url, public_id: form.cover.public_id || null };
@@ -358,7 +390,8 @@ export function mapHome(d) {
   return {
     stats: {
       liveProjects: Number(s.liveProjects) || 0,
-      totalProjects: s.totalProjects ?? (Array.isArray(x.projects) ? x.projects.length : null),
+      // Home sirf 6 projects bhejta hai — length se total nahi banta; server total na de to null
+      totalProjects: s.totalProjects ?? x.totalProjects ?? null,
       unitsAvailable: Number(s.unitsAvailable) || 0,
       unitsReserved: Number(s.unitsReserved) || 0,
       unitsSold: Number(s.unitsSold) || 0,

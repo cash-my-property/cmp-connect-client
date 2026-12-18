@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { SkeletonChart } from '../../components/common/Skeleton';
 import { NavLink } from 'react-router-dom';
 import { Info, RefreshCw, AlertCircle } from 'lucide-react';
@@ -118,16 +118,22 @@ export default function LeadInsightsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // Jaldi period badla to purana (der se aaya) jawab naye label ke neeche na dikhe
+  const reqRef = useRef(0);
   const fetchEnquiriesData = useCallback(async () => {
+    const reqId = ++reqRef.current;
     try {
       setLoading(true);
       setError(null);
       const res = await cmpConnectApi.getInsightsEnquiries({ range: period.replace('d', '') });
-      if (res && res.data) setApiData(res.data);
+      if (reqId !== reqRef.current) return;
+      setApiData(res?.data || null);
     } catch (err) {
+      if (reqId !== reqRef.current) return;
+      setApiData(null); // pichhle period ke number naye label ke saath na rahein
       setError(err.message || 'Failed to fetch enquiry insights.');
     } finally {
-      setLoading(false);
+      if (reqId === reqRef.current) setLoading(false);
     }
   }, [period]);
 

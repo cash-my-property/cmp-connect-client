@@ -69,18 +69,33 @@ export default function PipelinePage() {
   const [members, setMembers] = useState([]);
   const [membersFailed, setMembersFailed] = useState(false);
   const requestIdRef = useRef(0);
+  const pageRef = useRef(1);
+  const [leadTotal, setLeadTotal] = useState(0);
 
-  const loadLeads = useCallback(async () => {
+  // append = "Load more" (agla page jorna); warna page 1 se dobara
+  const loadLeads = useCallback(async (opts = {}) => {
+    const append = Boolean(opts?.append);
     const reqId = ++requestIdRef.current;
+    const page = append ? pageRef.current + 1 : 1;
     setLoading(true);
     setLoadError('');
     try {
       const res = await cmpConnectApi.listLeads(
-        { tab: 'PIPELINE', limit: 100, search: debouncedSearch.trim(), agentId: selectedAgentId },
+        { tab: 'PIPELINE', page, limit: 100, search: debouncedSearch.trim(), agentId: selectedAgentId },
         authToken
       );
       if (reqId !== requestIdRef.current) return; // purana response ignore
-      setLiveLeads((res?.data || []).map(mapLeadToCard));
+      const cards = (res?.data || []).map(mapLeadToCard);
+      if (append) {
+        setLiveLeads((prev) => {
+          const seen = new Set(prev.map((l) => l.id));
+          return [...prev, ...cards.filter((c) => !seen.has(c.id))];
+        });
+      } else {
+        setLiveLeads(cards);
+      }
+      pageRef.current = page;
+      setLeadTotal(Number(res?.pagination?.total ?? cards.length) || 0);
       setStageCounts({ NEW: 0, CONTACTED: 0, QUALIFIED: 0, UNQUALIFIED: 0, ...(res?.counts?.stages || {}) });
     } catch (err) {
       if (reqId !== requestIdRef.current) return;
@@ -150,11 +165,25 @@ export default function PipelinePage() {
   // Search/agent filter backend pe already lag chuka
   const filteredClients = liveLeads;
 
-  // Conversion Metric Calculation (live: counts.stages company-wide hain)
+  // Backend ke counts.stages company-wide hain (filter ke baghair). Agent / search laga ho to
+  // ginti dikhai gayi cards se — warna column header aur cards alag kahani batate hain.
+  const filterActive = Boolean(debouncedSearch.trim() || selectedAgentId);
+  const shownCounts = useMemo(() => {
+    if (!filterActive) return stageCounts;
+    const c = { NEW: 0, CONTACTED: 0, QUALIFIED: 0, UNQUALIFIED: 0 };
+    liveLeads.forEach((l) => {
+      const k = UI_TO_STAGE[l.stage];
+      if (k) c[k] += 1;
+    });
+    return c;
+  }, [filterActive, stageCounts, liveLeads]);
+  const hasMoreLeads = leadTotal > liveLeads.length;
+
+  // Conversion Metric Calculation
   const liveTotal =
-    (stageCounts.NEW || 0) + (stageCounts.CONTACTED || 0) + (stageCounts.QUALIFIED || 0) + (stageCounts.UNQUALIFIED || 0);
+    (shownCounts.NEW || 0) + (shownCounts.CONTACTED || 0) + (shownCounts.QUALIFIED || 0) + (shownCounts.UNQUALIFIED || 0);
   const totalClientsCount = liveTotal;
-  const qualifiedCount = stageCounts.QUALIFIED || 0;
+  const qualifiedCount = shownCounts.QUALIFIED || 0;
 
   const conversionPercentage = useMemo(() => {
     if (totalClientsCount === 0) return 0;
@@ -386,7 +415,7 @@ export default function PipelinePage() {
           const colClients = filteredClients.filter((c) => c.stage === stage.key);
           const isOver = dragOverColumn === stage.key;
           // Live: column count backend counts.stages se
-          const colCount = stageCounts[UI_TO_STAGE[stage.key]] || 0;
+          const colCount = shownCounts[UI_TO_STAGE[stage.key]] || 0;
           const canDrag = canManage;
 
           return (
@@ -642,6 +671,17 @@ export default function PipelinePage() {
           );
         })}
       </div>
+      )}
+      {!loadError && hasMoreLeads && (
+        <div className="row" style={{ justifyContent: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
+          <span className="muted" style={{ fontSize: 13 }}>
+            Showing {liveLeads.length.toLocaleString('en-US')} of {leadTotal.toLocaleString('en-US')} leads
+            {filterActive ? ' · column counts are for the leads shown' : ''}
+          </span>
+          <button type="button" className="btn btn-outline btn-sm" disabled={loading} onClick={() => loadLeads({ append: true })}>
+            {loading ? 'Loading…' : 'Load more'}
+          </button>
+        </div>
       )}
     </div>
   );

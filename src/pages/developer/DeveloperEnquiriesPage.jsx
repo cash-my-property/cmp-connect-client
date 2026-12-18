@@ -12,7 +12,10 @@ const FILTERS = ['ALL', ...Object.keys(ENQUIRY_STATUS)];
 const small = { ...fieldStyle, padding: '6px 8px', fontSize: 13, minWidth: 120, height: 36 };
 
 export default function DeveloperEnquiriesPage() {
-  const { account } = useApp();
+  const { account, can } = useApp();
+  // Backend: list/export = leads.view, pick up / stage / owner = leads.manage
+  const canSee = typeof can === 'function' ? can('leads.view') : true;
+  const canManage = typeof can === 'function' ? can('leads.manage') : true;
   const {
     isLive, enquiries, enquiryCounts, notPickedUp, loadEnquiries, pickUpEnquiry, updateEnquiry,
     team, loadTeam, projectName, exportCsv
@@ -24,8 +27,8 @@ export default function DeveloperEnquiriesPage() {
   const debounced = useDebounce(query, 350);
 
   const { loading, error, reload } = useLoad(
-    () => loadEnquiries({ stage: filter === 'ALL' ? undefined : filter, q: debounced.trim() || undefined }),
-    [filter, debounced]
+    () => (canSee ? loadEnquiries({ stage: filter === 'ALL' ? undefined : filter, q: debounced.trim() || undefined }) : Promise.resolve()),
+    [filter, debounced, canSee]
   );
   // "Picked up by" dropdown ke liye team (live)
   useLoad(loadTeam);
@@ -69,6 +72,17 @@ export default function DeveloperEnquiriesPage() {
   }));
 
   const total = enquiryCounts.ALL ?? enquiries.length;
+
+  if (!canSee) {
+    return (
+      <div>
+        <PageHead title="Enquiries" blurb="Every buyer who asked about one of your projects, in one inbox." />
+        <section className="card" style={{ padding: 24 }}>
+          <p className="muted" style={{ margin: 0 }}>Your role cannot see enquiries. Ask the account owner if you need access.</p>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -139,7 +153,7 @@ export default function DeveloperEnquiriesPage() {
                         aria-label={`Stage for ${e.buyer}`}
                         style={small}
                         value={e.status}
-                        disabled={busy === `s-${e.id}`}
+                        disabled={!canManage || busy === `s-${e.id}`}
                         onChange={(ev) => act(`s-${e.id}`, () => updateEnquiry(e.id, { status: ev.target.value }))}
                       >
                         {Object.entries(ENQUIRY_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -150,7 +164,7 @@ export default function DeveloperEnquiriesPage() {
                         aria-label={`Picked up by, for ${e.buyer}`}
                         style={small}
                         value={e.pickedUpBy}
-                        disabled={busy === `p-${e.id}`}
+                        disabled={!canManage || busy === `p-${e.id}`}
                         onChange={(ev) => act(`p-${e.id}`, () => updateEnquiry(e.id, {
                           pickedUpBy: ev.target.value,
                           ...(!isLive ? { status: ev.target.value && e.status === 'NEW' ? 'CONTACTED' : e.status } : {})
@@ -163,7 +177,7 @@ export default function DeveloperEnquiriesPage() {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>{timeAgo(e.createdAt)}</td>
                     <td>
-                      {!e.pickedUpBy && (
+                      {!e.pickedUpBy && canManage && (
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"

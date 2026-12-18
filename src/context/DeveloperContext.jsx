@@ -78,8 +78,21 @@ export const fromPrice = (project) => {
   return prices.length ? Math.min(...prices) : null;
 };
 
+// 2 decimal tak round (backend planSum jaisa) — warna 0.1 + 64.1 + 35.8 = 99.99999999999999
 export const planTotal = (project) =>
-  (project?.paymentPlan || []).reduce((s, m) => s + (Number(m.share) || 0), 0);
+  Math.round((project?.paymentPlan || []).reduce((s, m) => s + (Number(m.share) || 0), 0) * 100) / 100;
+
+// Saare pages (limit 100 har dafa) — backend max 100 deta hai; 20 pages (2000) par ruk jao
+async function fetchAllPages(fetchPage, params) {
+  const first = await fetchPage({ ...params, page: 1, limit: 100 });
+  let rows = Array.isArray(first?.data) ? first.data : [];
+  const pages = Math.min(20, Number(first?.pagination?.pages) || 1);
+  for (let page = 2; page <= pages; page += 1) {
+    const res = await fetchPage({ ...params, page, limit: 100 });
+    rows = rows.concat(Array.isArray(res?.data) ? res.data : []);
+  }
+  return { ...first, data: rows };
+}
 
 // Go-live checklist. Server bheje to wahi (source of truth); warna wahi rule client pe
 // (RERA number, escrow letter, ≥1 unit type, plan = 100%, handover date, ≥6 photos).
@@ -201,8 +214,11 @@ export function DeveloperProvider({ children }) {
   const companyName = account?.organization?.companyName || account?.organization?.name || liveProfile?.name || '';
 
   // ── Projects ──────────────────────────────────────────────
+  const projectsReq = useRef(0);
   const loadProjects = useCallback(async (params = {}) => {
-    const res = await developerApi.listProjects({ limit: 100, ...params });
+    const reqId = ++projectsReq.current;
+    const res = await fetchAllPages((p) => developerApi.listProjects(p), params);
+    if (reqId !== projectsReq.current) return; // purana jawab
     setLiveProjects((res?.data || []).map(mapProject));
     setLiveProjectMeta({ counts: res?.counts || null, totals: res?.totals || null });
   }, []);
@@ -225,6 +241,20 @@ export function DeveloperProvider({ children }) {
     if (!options) loadOptions();
   }, [options, loadOptions]);
 
+  // Save ka jawab (toDetail) sellers [] aur stats 0 bhejta hai — pehle wale rakho
+  const keepDetailExtras = (p, prev) => {
+    if (!prev) return p;
+    const out = { ...p };
+    if ((!p.sellers || !p.sellers.length) && prev.sellers?.length) out.sellers = prev.sellers;
+    if (!p.views30d && !p.saves && !p.enquiries30d) {
+      out.views30d = prev.views30d || 0;
+      out.saves = prev.saves || 0;
+      out.enquiries30d = prev.enquiries30d || 0;
+    }
+    return out;
+  };
+  const storeSaved = (p) => storeDetail(keepDetailExtras(p, liveDetailsRef.current[p.id]));
+
   const storeDetail = (p) => {
     setLiveDetails((prev) => ({ ...prev, [p.id]: p }));
     setLiveProjects((prev) => {
@@ -238,7 +268,7 @@ export function DeveloperProvider({ children }) {
     const payload = toProjectPayload(form);
     const res = isNew ? await developerApi.createProject(payload) : await developerApi.updateProject(form.id, payload);
     const p = mapProject(res?.data);
-    storeDetail(p);
+    storeSaved(p);
     return p;
   }, []);
 
@@ -249,7 +279,7 @@ export function DeveloperProvider({ children }) {
     const merged = { ...current, ...patch };
     const res = await developerApi.updateProject(id, toPartialPayload(merged, Object.keys(patch)));
     const p = mapProject(res?.data);
-    storeDetail(p);
+    storeSaved(p);
     return p;
   }, []);
 
@@ -300,8 +330,11 @@ export function DeveloperProvider({ children }) {
   }, []);
 
   // ── Enquiries ────────────────────────────────────────────
+  const enquiriesReq = useRef(0);
   const loadEnquiries = useCallback(async (params = {}) => {
-    const res = await developerApi.listEnquiries({ limit: 100, ...params });
+    const reqId = ++enquiriesReq.current;
+    const res = await fetchAllPages((p) => developerApi.listEnquiries(p), params);
+    if (reqId !== enquiriesReq.current) return;
     setLiveEnquiries((res?.data || []).map(mapEnquiry));
     setLiveEnquiryMeta({ counts: res?.counts || null, notPickedUp: Number(res?.notPickedUp) || 0 });
   }, []);

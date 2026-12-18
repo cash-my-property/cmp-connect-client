@@ -42,6 +42,7 @@ const TABS = [
   { key: 'enquiries', label: 'Enquiries' }
 ];
 
+const MAX_PHOTOS = 60;
 const brochureName = (b) => (typeof b === 'string' ? b : b?.fileName || '');
 
 export default function ProjectDetailPage() {
@@ -55,6 +56,10 @@ export default function ProjectDetailPage() {
   const { creditRates, can } = useApp();
   // Featured / Premium route ko listings.update chahiye (ACCOUNTS ke paas nahi) — button bhi wahi dekhe
   const canPlace = typeof can === 'function' ? can('listings.update') : true;
+  // Backend projectRoutes: PATCH / sold-out / unit moves = listings.update, DELETE = listings.archive, enquiries = leads.view
+  const canEdit = canPlace;
+  const canArchive = typeof can === 'function' ? can('listings.archive') : true;
+  const canSeeLeads = typeof can === 'function' ? can('leads.view') : true;
   const featureRate = rateOf(creditRates, 'projectFeatured');
   const premiumRate = rateOf(creditRates, 'projectPremium');
   const { loading, error, reload } = useLoad(() => loadProject(id), [id]);
@@ -68,9 +73,9 @@ export default function ProjectDetailPage() {
   // Enquiries tab: live mein is project ke enquiries
   const [enqLoaded, setEnqLoaded] = useState(false);
   useEffect(() => {
-    if (tab !== 'enquiries' || !isLive) return;
+    if (tab !== 'enquiries' || !isLive || !canSeeLeads) return;
     loadEnquiries({ projectId: id }).then(() => setEnqLoaded(true)).catch(() => setEnqLoaded(true));
-  }, [tab, isLive, id, loadEnquiries]);
+  }, [tab, isLive, id, loadEnquiries, canSeeLeads]);
   const projectEnquiries = useMemo(() => enquiries.filter((e) => e.projectId === id), [enquiries, id]);
 
   if (!project || (isLive && !project._detail)) {
@@ -86,12 +91,12 @@ export default function ProjectDetailPage() {
 
   const t = unitTotals(project);
   const issues = ['HANDED_OVER', 'SOLD_OUT'].includes(project.status) ? [] : projectIssues(project);
-  const sellers = project.sellers || team.filter((m) => m.projectIds.includes(project.id));
+  const sellers = project.sellers?.length ? project.sellers : team.filter((m) => m.projectIds.includes(project.id));
   const docSummary = documentsSummary(project.documents);
   const counts = {
     units: project.unitTypes.length,
     photos: project.photos.length,
-    enquiries: isLive && !enqLoaded ? undefined : projectEnquiries.length,
+    enquiries: !canSeeLeads || (isLive && !enqLoaded) ? undefined : projectEnquiries.length,
     documents: `${docSummary.inHand}/${docSummary.total}`
   };
 
@@ -164,9 +169,11 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
           </p>
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <NavLink to={`/developer/projects/${project.id}/edit`} className="btn btn-primary btn-sm">
-            <Pencil size={15} /> Edit project
-          </NavLink>
+          {canEdit && (
+            <NavLink to={`/developer/projects/${project.id}/edit`} className="btn btn-primary btn-sm">
+              <Pencil size={15} /> Edit project
+            </NavLink>
+          )}
           {project.status === 'LIVE' && canPlace && project.can?.feature !== false && (
             <button type="button" className="btn btn-outline btn-sm" onClick={() => onPlacement('FEATURED')} disabled={!!busy}
               title={featureRate ? `${featureRate.credits} credits for ${featureRate.durationDays || 14} days` : undefined}>
@@ -179,12 +186,12 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               <Star size={15} /> {busy === 'PREMIUM' ? 'Saving…' : `${project.premiumUntil ? 'Extend Premium' : 'Make Premium'}${premiumRate ? ` · ${premiumRate.credits} cr / ${premiumRate.durationDays || 14}d` : ''}`}
             </button>
           )}
-          {project.status === 'LIVE' && (
+          {project.status === 'LIVE' && canEdit && (
             <button type="button" className="btn btn-outline btn-sm" onClick={onSoldOut} disabled={busy === 'soldout'}>
               {busy === 'soldout' ? 'Saving…' : 'Mark sold out'}
             </button>
           )}
-          {project.status === 'DRAFT' && (
+          {project.status === 'DRAFT' && canArchive && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={onDelete} disabled={busy === 'delete'} style={{ color: 'var(--cmp-danger)' }}>
               <Trash2 size={15} /> {busy === 'delete' ? 'Deleting…' : 'Delete draft'}
             </button>
@@ -323,10 +330,12 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
 
       {tab === 'units' && <UnitsTab project={project} />}
       {tab === 'plan' && <PlanTab project={project} />}
-      {tab === 'photos' && <PhotosTab project={project} updateProject={updateProject} uploadFile={uploadFile} />}
-      {tab === 'documents' && <DocumentsTab project={project} updateProject={updateProject} uploadFile={uploadFile} />}
+      {tab === 'photos' && <PhotosTab project={project} updateProject={updateProject} uploadFile={uploadFile} canEdit={canEdit} />}
+      {tab === 'documents' && <DocumentsTab project={project} updateProject={updateProject} uploadFile={uploadFile} canEdit={canEdit} />}
       {tab === 'enquiries' && (
-        isLive && !enqLoaded
+        !canSeeLeads
+          ? <section className="card" style={{ padding: 24 }}><p className="muted" style={{ margin: 0 }}>Your role cannot see enquiries. Ask the account owner if you need access.</p></section>
+          : isLive && !enqLoaded
           ? <LoadState loading />
           : <EnquiriesTab rows={projectEnquiries} team={team} />
       )}
@@ -447,6 +456,13 @@ export function PhotoManager({ photos, onChange, brochure, onBrochure, upload })
     const accepted = all.filter((f) => /image\/(jpeg|png|webp)/.test(f.type) && f.size <= 12 * 1024 * 1024);
     setErr(accepted.length < all.length ? 'Some files were skipped: only JPG, PNG or WebP up to 12 MB.' : '');
     if (!accepted.length) return;
+    // Backend max 60 photos
+    const room = MAX_PHOTOS - photosRef.current.length;
+    if (room <= 0) { setErr(`A project can have up to ${MAX_PHOTOS} photos. Remove some to add more.`); return; }
+    if (accepted.length > room) {
+      setErr(`Only ${room} more ${room === 1 ? 'photo fits' : 'photos fit'} (up to ${MAX_PHOTOS}). The rest were skipped.`);
+      accepted.splice(room);
+    }
     setUploading((n) => n + accepted.length);
     const added = [];
     for (const f of accepted) {
@@ -597,7 +613,12 @@ function SaveRow({ dirty, saving, onSave, onReset, message }) {
   );
 }
 
-function PhotosTab({ project, updateProject, uploadFile }) {
+// Bina listings.update: dekh sakte hain, badal nahi sakte (fieldset disabled saare inputs/buttons band karta hai)
+function ViewOnlyNote() {
+  return <p className="muted" style={{ margin: '0 0 12px', fontSize: 13 }}>View only: your role cannot change this project.</p>;
+}
+
+function PhotosTab({ project, updateProject, uploadFile, canEdit = true }) {
   const [media, setMedia, dirty, reset] = useDraft({ photos: project.photos, brochure: project.brochure });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
@@ -617,19 +638,22 @@ function PhotosTab({ project, updateProject, uploadFile }) {
     <section className="card" style={{ padding: 20 }}>
       <h2 style={{ fontSize: 16, margin: '0 0 4px' }}>Photos, renders and plans</h2>
       <p className="muted" style={{ margin: '0 0 16px', fontSize: 13.5 }}>Six pictures is the minimum before a project can go live.</p>
-      <PhotoManager
-        photos={media.photos}
-        onChange={(photos) => { setMessage(null); setMedia({ ...media, photos }); }}
-        brochure={media.brochure}
-        onBrochure={(brochure) => { setMessage(null); setMedia({ ...media, brochure }); }}
-        upload={uploadFile}
-      />
-      <SaveRow dirty={dirty} saving={saving} onSave={save} onReset={reset} message={message} />
+      {!canEdit && <ViewOnlyNote />}
+      <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <PhotoManager
+          photos={media.photos}
+          onChange={(photos) => { setMessage(null); setMedia({ ...media, photos }); }}
+          brochure={media.brochure}
+          onBrochure={(brochure) => { setMessage(null); setMedia({ ...media, brochure }); }}
+          upload={uploadFile}
+        />
+      </fieldset>
+      {canEdit && <SaveRow dirty={dirty} saving={saving} onSave={save} onReset={reset} message={message} />}
     </section>
   );
 }
 
-function DocumentsTab({ project, updateProject, uploadFile }) {
+function DocumentsTab({ project, updateProject, uploadFile, canEdit = true }) {
   const [docs, setDocs, dirty, reset] = useDraft(project.documents);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
@@ -652,12 +676,15 @@ function DocumentsTab({ project, updateProject, uploadFile }) {
         What has to sit behind the project before it can be advertised. Cash My Property checks each file and the number on it.
       </p>
       <DocumentsSummaryBar documents={docs} />
-      <ProjectDocumentsEditor
-        documents={docs}
-        upload={uploadFile}
-        onChange={(key, patch) => { setMessage(null); setDocs({ ...docs, [key]: { ...docs[key], ...patch } }); }}
-      />
-      <SaveRow dirty={dirty} saving={saving} onSave={save} onReset={reset} message={message} />
+      {!canEdit && <ViewOnlyNote />}
+      <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <ProjectDocumentsEditor
+          documents={docs}
+          upload={uploadFile}
+          onChange={(key, patch) => { setMessage(null); setDocs({ ...docs, [key]: { ...docs[key], ...patch } }); }}
+        />
+      </fieldset>
+      {canEdit && <SaveRow dirty={dirty} saving={saving} onSave={save} onReset={reset} message={message} />}
     </section>
   );
 }

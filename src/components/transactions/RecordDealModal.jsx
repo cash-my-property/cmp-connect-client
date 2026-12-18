@@ -14,6 +14,18 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
+import { dubaiToday, toDubaiParts } from '../../utils/dubaiTime';
+
+// Form ki date (Dubai) → API value. Date-only ko backend UTC midnight samajhta hai aur "> now" check karta hai,
+// is liye aaj = abhi ka waqt; purani date = us din Dubai dopahar (din nahi badalta)
+function dealDateIso(date) {
+  if (!date) return date;
+  if (date === dubaiToday()) return new Date().toISOString();
+  return new Date(`${date}T12:00:00+04:00`).toISOString();
+}
+
+// Backend markSold sirf yahi statuses band karta hai
+const CLOSABLE_STATUSES = ['LIVE', 'UNPUBLISHED', 'EXPIRED'];
 
 function formatListingOptionLabel(l) {
   const ref = l.listingRef ? `[${l.listingRef}] ` : '';
@@ -39,9 +51,9 @@ export default function RecordDealModal({
 
   // Form fields
   const [selectedListingId, setSelectedListingId] = useState('');
-  const [transactionDate, setTransactionDate] = useState(
-    new Date().toISOString().split('T')[0]
-  );
+  const [transactionDate, setTransactionDate] = useState(() => dubaiToday());
+  // Pehli koshish mein listing band ho chuki ho to deal id yahin — dobara mark-sold nahi (409)
+  const [createdTxId, setCreatedTxId] = useState(null);
   const [finalPrice, setFinalPrice] = useState('');
   const [counterpartyName, setCounterpartyName] = useState('');
   const [notes, setNotes] = useState('');
@@ -57,6 +69,8 @@ export default function RecordDealModal({
     if (!isOpen) return;
 
     setError(null);
+    setCreatedTxId(null);
+    setTransactionDate(dubaiToday());
     if (initialData) {
       const initListing = initialData.listing || initialData;
       setSelectedListingId(initListing.id || initListing._id || initialData.listingId || '');
@@ -64,9 +78,9 @@ export default function RecordDealModal({
       setCounterpartyName(initialData.counterpartyName || '');
       setNotes(initialData.notes || '');
       if (initialData.transactionDate) {
-        setTransactionDate(new Date(initialData.transactionDate).toISOString().split('T')[0]);
+        setTransactionDate(toDubaiParts(initialData.transactionDate)?.date || dubaiToday());
       } else if (initialData.closedAt) {
-        setTransactionDate(new Date(initialData.closedAt).toISOString().split('T')[0]);
+        setTransactionDate(toDubaiParts(initialData.closedAt)?.date || dubaiToday());
       }
       if (initialData.document?.url) {
         setProofDoc(initialData.document);
@@ -92,18 +106,22 @@ export default function RecordDealModal({
 
     // Load listings if not opened from a specific deal/listing
     if (!listing && !initialData) {
-      cmpConnectApi.listListings({ limit: 50 })
+      // Sirf woh listings jo backend band karne dega: live / unpublished / expired, aur jinka agent khud user hai
+      const myId = String(account?.id || account?._id || '');
+      const isMine = (l) => {
+        const by = l.listedBy;
+        const byId = String((by && typeof by === 'object' ? by.id || by._id : by) || l.agentId || '');
+        return !myId || !byId || byId === myId;
+      };
+      cmpConnectApi.listListings({ limit: 100 })
         .then((res) => {
-          if (res?.data) {
-            const eligible = res.data.filter((l) =>
-              ['LIVE', 'UNPUBLISHED', 'EXPIRED', 'CLOSED'].includes(l.status)
-            );
-            setAvailableListings(eligible);
+          if (Array.isArray(res?.data)) {
+            setAvailableListings(res.data.filter((l) => CLOSABLE_STATUSES.includes(l.status) && isMine(l)));
           }
         })
         .catch(() => {});
     }
-  }, [isOpen, listing, initialData]);
+  }, [isOpen, listing, initialData, account]);
 
   if (!isOpen) return null;
 
@@ -196,7 +214,7 @@ export default function RecordDealModal({
     setLoading(true);
     try {
       const payload = {
-        transactionDate,
+        transactionDate: dealDateIso(transactionDate),
         finalPrice: Number(finalPrice),
         counterpartyName: counterpartyName.trim() || undefined,
         notes: notes.trim() || undefined,
@@ -204,15 +222,22 @@ export default function RecordDealModal({
         declared: true
       };
 
-      const txId = initialData?.id || initialData?._id;
+      const txId = initialData?.id || initialData?._id || createdTxId;
       if (txId) {
         await cmpConnectApi.submitTransactionContract(txId, payload);
       } else {
-        // If initiated as a brand new deal, mark listing sold first then submit contract
-        const markRes = await cmpConnectApi.markListingSold(lid, transactionDate);
-        const newTxId = markRes?.data?.transaction?.id;
-        if (newTxId) {
+        // Naya deal: pehle listing band (deal PENDING_CONTRACT), phir contract
+        const markRes = await cmpConnectApi.markListingSold(lid, dealDateIso(transactionDate));
+        const newTxId = markRes?.data?.transaction?.id || markRes?.data?.transaction?._id;
+        if (!newTxId) {
+          throw new Error('The listing was closed, but the deal could not be opened here. Open it from Transactions to submit the contract.');
+        }
+        setCreatedTxId(newTxId);
+        try {
           await cmpConnectApi.submitTransactionContract(newTxId, payload);
+        } catch (err) {
+          // Listing band ho chuki — agla Submit isi deal par sirf contract bhejega
+          throw new Error(`The listing is now closed, but the contract was not sent: ${err.message || 'please try again'}. Fix it and press Submit again.`);
         }
       }
 
@@ -451,7 +476,7 @@ export default function RecordDealModal({
                 <input
                   id="deal-date"
                   type="date"
-                  max={new Date().toISOString().split('T')[0]}
+                  max={dubaiToday()}
                   value={transactionDate}
                   onChange={(e) => setTransactionDate(e.target.value)}
                   required

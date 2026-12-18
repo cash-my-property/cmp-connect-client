@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ComingSoonNote from '../../components/common/ComingSoonNote';
 import { NavLink } from 'react-router-dom';
 import {
@@ -39,7 +39,9 @@ export default function MarketStandingPage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
+  const reqRef = useRef(0);
   const fetchMarketData = useCallback(async () => {
+    const reqId = ++reqRef.current;
     try {
       setLoading(true);
       setError(null);
@@ -47,13 +49,16 @@ export default function MarketStandingPage() {
         { offering: offeringFilter, search: debouncedSearch },
         authToken
       );
+      if (reqId !== reqRef.current) return; // filter / search badal gaya
       const payload = res?.data?.stats ? res.data : (res?.data?.data || res?.data || res);
       setData(payload && (payload.stats || payload.communities) ? payload : null);
     } catch (err) {
+      if (reqId !== reqRef.current) return;
       console.error('Error fetching market standing data:', err);
+      setData(null);
       setError(err.message || 'Failed to load market standing data.');
     } finally {
-      setLoading(false);
+      if (reqId === reqRef.current) setLoading(false);
     }
   }, [authToken, offeringFilter, debouncedSearch]);
 
@@ -349,7 +354,7 @@ export default function MarketStandingPage() {
                                 fontWeight: 600
                               }}
                             >
-                              Top {row.topPercent}%
+                              {Number(row.companies) <= 1 ? 'Only agency in this area' : `Top ${row.topPercent}%`}
                             </span>
                           )}
                         </div>

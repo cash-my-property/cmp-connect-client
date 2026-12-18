@@ -12,7 +12,8 @@ const SOURCE_TO_MANUAL = {
   'Walk-in': 'WALK_IN',
   Referral: 'REFERRAL',
   'Office call': 'OFFICE_CALL',
-  'Website inquiry': 'OTHER'
+  // Backend mein WEBSITE source nahi (LEAD_MANUAL_SOURCES) — "Other" hi kehte hain taake wapas wahi dikhe
+  Other: 'OTHER'
 };
 const MANUAL_TO_LABEL = { WALK_IN: 'Walk-in', REFERRAL: 'Referral', OFFICE_CALL: 'Office call', OTHER: 'Other' };
 
@@ -50,10 +51,14 @@ export default function ContactsPage() {
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState('');
   const requestIdRef = useRef(0);
+  const pageRef = useRef(1);
+  const [contactTotal, setContactTotal] = useState(0);
 
-  // Live mode: backend se manual leads (walk-in / referral / office call)
-  const loadContacts = useCallback(async () => {
+  // Live mode: backend se manual leads (walk-in / referral / office call). append = "Load more"
+  const loadContacts = useCallback(async (opts = {}) => {
+    const append = Boolean(opts?.append);
     const reqId = ++requestIdRef.current;
+    const page = append ? pageRef.current + 1 : 1;
     setLoading(true);
     setLoadError('');
     try {
@@ -62,12 +67,23 @@ export default function ContactsPage() {
           kind: 'MANUAL',
           search: debouncedSearch.trim(),
           agentId: selectedAgent === 'All' ? '' : selectedAgent,
+          page,
           limit: 100
         },
         authToken
       );
       if (reqId !== requestIdRef.current) return; // purana response ignore
-      setLiveContacts((res?.data || []).map(mapLeadToContact));
+      const rows = (res?.data || []).map(mapLeadToContact);
+      if (append) {
+        setLiveContacts((prev) => {
+          const seen = new Set(prev.map((c) => c.id));
+          return [...prev, ...rows.filter((c) => !seen.has(c.id))];
+        });
+      } else {
+        setLiveContacts(rows);
+      }
+      pageRef.current = page;
+      setContactTotal(Number(res?.pagination?.total ?? rows.length) || 0);
     } catch (err) {
       if (reqId !== requestIdRef.current) return;
       setLoadError(err?.message || 'Failed to load contacts.');
@@ -159,6 +175,7 @@ export default function ContactsPage() {
         );
         const created = mapLeadToContact(res?.data || {});
         setLiveContacts((cs) => [created, ...cs]);
+        setContactTotal((t) => t + 1);
         setIsModalOpen(false);
         resetForm();
         showNotice(`Contact ${created.name} added successfully.`);
@@ -355,6 +372,16 @@ export default function ContactsPage() {
               ))}
             </tbody>
           </table>
+          {contactTotal > liveContacts.length && (
+            <div className="row" style={{ justifyContent: 'center', gap: 12, padding: '14px', flexWrap: 'wrap' }}>
+              <span className="muted" style={{ fontSize: 13 }}>
+                Showing {liveContacts.length.toLocaleString('en-US')} of {contactTotal.toLocaleString('en-US')} contacts
+              </span>
+              <button type="button" className="btn btn-outline btn-sm" disabled={loading} onClick={() => loadContacts({ append: true })}>
+                {loading ? 'Loading…' : 'Load more'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -439,7 +466,7 @@ export default function ContactsPage() {
                     <option value="Walk-in">Walk-in</option>
                     <option value="Referral">Referral</option>
                     <option value="Office call">Office call</option>
-                    <option value="Website inquiry">Website inquiry</option>
+                    <option value="Other">Other (website, social…)</option>
                   </select>
                 </div>
                 <div>
