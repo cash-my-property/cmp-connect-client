@@ -27,7 +27,8 @@ export default function CommandPalette() {
     authToken,
     account,
     can,
-    hasAny
+    hasAny,
+    isDeveloper
   } = useApp();
   const [query, setQuery] = useState('');
   const [liveResults, setLiveResults] = useState(EMPTY);
@@ -76,7 +77,20 @@ export default function CommandPalette() {
 
   if (!isSearchOpen) return null;
 
-  const quickPages = [
+  // Developer workspace: agency pages par bhejne se seedha /developer redirect hota tha
+  const developerPages = [
+    { title: 'Developer home', path: '/developer', icon: Home, category: 'Pages' },
+    { title: 'Projects', path: '/developer/projects', icon: Building, category: 'Pages' },
+    { title: 'Add new project', path: '/developer/projects/new', icon: Building, category: 'Pages', perm: () => !account || can('listings.create') },
+    { title: 'Unit availability', path: '/developer/availability', icon: Building, category: 'Pages' },
+    { title: 'Buyer enquiries', path: '/developer/enquiries', icon: Users, category: 'Pages', perm: () => !account || can('leads.view') },
+    { title: 'Team', path: '/developer/team', icon: Users, category: 'Pages', perm: () => !account || can('team.view') },
+    { title: 'Wallet & Credits', path: '/wallet', icon: CreditCard, category: 'Pages', perm: () => !account || hasAny('contracts.view', 'credits.calculator', 'credits.history_view') },
+    { title: 'Developer profile', path: '/developer/profile', icon: Settings, category: 'Pages' },
+    { title: 'Help & Knowledge Guides', path: '/help', icon: HelpCircle, category: 'Pages' }
+  ].filter((p) => (!p.perm ? true : p.perm()));
+
+  const quickPages = isDeveloper ? developerPages : [
     { title: 'Dashboard (Today)', path: '/', icon: Home, category: 'Pages' },
     { title: 'Properties Portfolio', path: '/properties', icon: Building, category: 'Pages', perm: () => !account || can('listings.view') },
     { title: 'Add New Property', path: '/properties/new', icon: Building, category: 'Pages', perm: () => !account || can('listings.create') },
@@ -155,7 +169,7 @@ export default function CommandPalette() {
           )}
 
           {/* Live Data Mode: Live Properties */}
-          {liveResults.listings.length > 0 && (
+          {!isDeveloper && liveResults.listings.length > 0 && (
             <div>
               <p className="palette-group">Properties ({liveResults.listings.length})</p>
               {liveResults.listings.map((l) => (
@@ -197,7 +211,7 @@ export default function CommandPalette() {
                   key={c.id}
                   type="button"
                   className="palette-item"
-                  onClick={() => handleSelect(`${c.kind === 'CTA' ? '/clients/enquiries' : '/clients'}?q=${encodeURIComponent(c.name || c.phone || c.email || '')}`)}
+                  onClick={() => handleSelect(isDeveloper ? '/developer/enquiries' : `${c.kind === 'CTA' ? '/clients/enquiries' : '/clients'}?q=${encodeURIComponent(c.name || c.phone || c.email || '')}`)}
                 >
                   <Users size={16} style={{ color: 'var(--cmp-success)' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -223,7 +237,7 @@ export default function CommandPalette() {
                     key={m.id}
                     type="button"
                     className="palette-item"
-                    onClick={() => handleSelect('/team/members')}
+                    onClick={() => handleSelect(isDeveloper ? '/developer/team' : '/team/members')}
                   >
                     <Users size={16} style={{ color: 'var(--cmp-info)' }} />
                     <div style={{ flex: 1, minWidth: 0 }}>

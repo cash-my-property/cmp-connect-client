@@ -360,6 +360,14 @@ export function AppProvider({ children }) {
   // Overdue par bhi: wahan sab kuch payment ki wajah se rukta hai, muft ginti se nahi.
   const freeAllowance = (hasActivePlan || isPaymentOverdue) ? null : liveAllowance;
 
+  // Real Time Offer ka haq nahi (developer / agency nahi / listings.view nahi) → platform wapas listings
+  // (warna /rto se redirect ke baad bhi rail Real Time menu dikhata rehta)
+  useEffect(() => {
+    if (platform !== 'auctions' || !account) return;
+    const rtoAllowed = !isDeveloper && account.accountType === 'AGENCY' && checkPermission(account, 'listings.view');
+    if (!rtoAllowed) setPlatform('listings');
+  }, [platform, account, isDeveloper]);
+
   // Sync data attributes to HTML root element & persist to localStorage
   useEffect(() => {
     const root = document.documentElement;

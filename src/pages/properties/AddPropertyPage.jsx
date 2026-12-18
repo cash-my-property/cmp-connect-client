@@ -144,8 +144,13 @@ export default function AddPropertyPage() {
     otherDocuments: []
   });
   // Bina save badlav → chhodne se pehle poochho (save API kamyab hone par khud saved)
-  const { markFieldsSaved, withoutMarkingSaved } = useUnsavedChanges(formData, { saveEndpoint: /\/listings/ });
+  const { markClean, markFieldsSaved, withoutMarkingSaved } = useUnsavedChanges(formData, { saveEndpoint: /\/listings/ });
   const isUploading = uploadingImage || uploadingDocKeys.size > 0;
+  // Step save / submit chal raha → photo / document badalna band (dono PATCH takra kar purani photos wapas la sakte)
+  const filesLocked = isStepSaving || isSubmitting;
+  // Aakhri asli (picked) location — sirf doosri asli jagah chunne par unit number saaf
+  const lastRealLocationIdRef = useRef(null);
+  useEffect(() => { if (formData.locationId) lastRealLocationIdRef.current = formData.locationId; }, [formData.locationId]);
 
   // Fetch listing options on mount
   useEffect(() => {
@@ -457,6 +462,7 @@ export default function AddPropertyPage() {
     const files = Array.from(e.target.files || []);
     const input = e.target;
     if (!files.length) return;
+    if (filesLocked) { input.value = ''; return; }
     if (!listingId) {
       setStepError('Please complete Step 1 first to initialize the property.');
       return;
@@ -500,7 +506,7 @@ export default function AddPropertyPage() {
   };
 
   const handleRemoveImage = async (indexToRemove) => {
-    if (uploadingImage) return;
+    if (uploadingImage || filesLocked) return;
     const updatedPhotos = imagesRef.current.filter((_, i) => i !== indexToRemove);
     setImages(updatedPhotos);
     if (listingId && authToken) {
@@ -519,6 +525,7 @@ export default function AddPropertyPage() {
     const file = e.target.files?.[0];
     const input = e.target;
     if (!file) return;
+    if (filesLocked) { input.value = ''; return; }
     if (!listingId) {
       setStepError('Please complete Step 1 first to initialize the property.');
       return;
@@ -553,7 +560,7 @@ export default function AddPropertyPage() {
   };
 
   const handleRemoveDoc = async (docKey) => {
-    if (uploadingDocKeys.has(docKey)) return;
+    if (uploadingDocKeys.has(docKey) || filesLocked) return;
     const dropKey = (docs) => { const next = { ...(docs || {}) }; delete next[docKey]; return next; };
     setFormData((prev) => ({ ...prev, documents: dropKey(prev.documents) }));
 
@@ -717,6 +724,7 @@ export default function AddPropertyPage() {
       }
 
       // Step saved successfully, go to next step
+      markClean();
       setCurrentStep((prev) => goTo ?? Math.min(7, prev + 1));
     } catch (err) {
       console.error('[Step save error]', err);
@@ -1160,9 +1168,10 @@ export default function AddPropertyPage() {
                   locationId={formData.locationId}
                   onChange={({ locationId, propertyLocation }) =>
                     // Doosri jagah chuni → purana unit number us building ka nahi raha
+                    // (Change / search / manual par locationId null aata hai — us se unit saaf nahi)
                     setFormData((prev) => ({
                       ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '',
-                      ...(prev.locationId && prev.locationId !== locationId ? { unitNumber: '' } : {})
+                      ...(locationId && lastRealLocationIdRef.current && locationId !== lastRealLocationIdRef.current ? { unitNumber: '' } : {})
                     }))}
                 />
               </div>
@@ -1452,7 +1461,7 @@ export default function AddPropertyPage() {
                     multiple
                     accept="image/png,image/jpeg,image/webp"
                     style={{ display: 'none' }}
-                    disabled={uploadingImage}
+                    disabled={uploadingImage || filesLocked}
                     onChange={handleImageUpload}
                   />
                   {uploadingImage ? (
@@ -1516,7 +1525,7 @@ export default function AddPropertyPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveImage(idx)}
-                          disabled={uploadingImage}
+                          disabled={uploadingImage || filesLocked}
                           style={{
                             position: 'absolute',
                             top: '4px',
@@ -1590,6 +1599,7 @@ export default function AddPropertyPage() {
                               className="btn btn-ghost btn-sm"
                               style={{ color: 'var(--cmp-danger)', padding: '4px 8px' }}
                               onClick={() => handleRemoveDoc(doc.key)}
+                              disabled={isDocUploading || filesLocked}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -1599,7 +1609,7 @@ export default function AddPropertyPage() {
                                 type="file"
                                 accept=".pdf,image/jpeg,image/png"
                                 style={{ display: 'none' }}
-                                disabled={isDocUploading}
+                                disabled={isDocUploading || filesLocked}
                                 onChange={(e) => handleDocUpload(doc.key, e)}
                               />
                               {isDocUploading ? (

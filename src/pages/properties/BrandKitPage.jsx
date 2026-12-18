@@ -380,7 +380,7 @@ export default function BrandKitPage() {
               <span className="muted" style={{ fontSize: '13px' }}>{opacity}%</span>
             </div>
             <RangeSlider
-              min={0}
+              min={10}
               max={100}
               step={1}
               disabled={!canEdit}

@@ -316,13 +316,16 @@ export default function AppRoutes() {
         <Route element={<WorkspaceGuard workspace="agency" />}>
         <Route element={<AgencyOnlyGuard redirectTo="/" />}>
           <Route element={<PermissionGuard requiredAny={['listings.view', 'listings.create', 'team.view', 'insights.agents_view', 'roles.view']} redirectTo="/" />}>
-            <Route path="/rto" element={<EntriesPage />} />
-            <Route path="/rto/entries" element={<EntriesPage />} />
-            <Route path="/rto/desk" element={<LiveDeskPage />} />
-            <Route path="/rto/offers" element={<BiddersPage />} />
-            <Route path="/rto/bidders" element={<BiddersPage />} />
-            <Route path="/rto/cheques" element={<BiddersPage />} />
-            <Route path="/rto/results" element={<ResultsPage />} />
+            {/* Backend rtoRoutes: properties / desk / results / registrations / cheques sab listings.view maangte hain */}
+            <Route element={<PermissionGuard required="listings.view" redirectTo="/rto/team" />}>
+              <Route path="/rto" element={<EntriesPage />} />
+              <Route path="/rto/entries" element={<EntriesPage />} />
+              <Route path="/rto/desk" element={<LiveDeskPage />} />
+              <Route path="/rto/offers" element={<BiddersPage />} />
+              <Route path="/rto/bidders" element={<BiddersPage />} />
+              <Route path="/rto/cheques" element={<BiddersPage />} />
+              <Route path="/rto/results" element={<ResultsPage />} />
+            </Route>
             <Route element={<PermissionGuard required="team.view" redirectTo="/rto" />}>
               <Route path="/rto/members" element={<MembersPage />} />
               <Route path="/rto/members/:id" element={<MemberProfilePage />} />
@@ -340,8 +343,10 @@ export default function AppRoutes() {
             <Route element={<PermissionGuard required="listings.create" redirectTo="/rto" />}>
               <Route path="/rto/new" element={<EnterPropertyPage />} />
             </Route>
-            <Route path="/rto/:id/edit" element={<EnterPropertyPage />} />
-            <Route path="/rto/:id" element={<RtoDetailPage />} />
+            <Route element={<PermissionGuard required="listings.view" redirectTo="/rto/team" />}>
+              <Route path="/rto/:id/edit" element={<EnterPropertyPage />} />
+              <Route path="/rto/:id" element={<RtoDetailPage />} />
+            </Route>
           </Route>
         </Route>
         </Route>

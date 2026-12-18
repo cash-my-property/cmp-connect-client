@@ -79,6 +79,10 @@ export default function EditPropertyPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingDocKeys, setUploadingDocKeys] = useState(() => new Set());
   const isUploading = uploadingImage || uploadingDocKeys.size > 0;
+  // Save / step save / action chal raha → photo / document badalna band (dono PATCH takra kar purani photos wapas la sakte)
+  const filesLocked = isSaving;
+  // Aakhri asli (picked) location — sirf doosri asli jagah chunne par unit number saaf
+  const lastRealLocationIdRef = useRef(null);
   const [errorBanner, setErrorBanner] = useState(null);
   // 409 PERMIT_IN_USE_SAME_COMPANY → link to the listing already using this permit (cleared with the banner)
   const [permitConflict, setPermitConflict] = useState(null);
@@ -432,6 +436,7 @@ export default function EditPropertyPage() {
     const files = Array.from(e.target.files || []);
     const input = e.target;
     if (!files.length || onHold) return;
+    if (filesLocked) { input.value = ''; return; }
 
     setErrorBanner(null);
     const pre = validateUploadFiles(files, { ...rulesFrom(null, 'images'), maxCount: MAX_LISTING_PHOTOS, current: (imagesRef.current || []).length, noun: 'photo' });
@@ -473,7 +478,7 @@ export default function EditPropertyPage() {
   };
 
   const handleRemoveImage = async (indexToRemove) => {
-    if (onHold || uploadingImage) return;
+    if (onHold || uploadingImage || filesLocked) return;
     const updatedPhotos = (imagesRef.current || []).filter((_, i) => i !== indexToRemove);
     setImages(updatedPhotos);
     try {
@@ -491,6 +496,7 @@ export default function EditPropertyPage() {
     const file = e.target.files?.[0];
     const input = e.target;
     if (!file || onHold) return;
+    if (filesLocked) { input.value = ''; return; }
 
     setErrorBanner(null);
     const pre = validateUploadFiles([file], { ...rulesFrom(null, 'documents'), noun: 'document' });
@@ -522,7 +528,7 @@ export default function EditPropertyPage() {
   };
 
   const handleRemoveDoc = async (docKey) => {
-    if (onHold || uploadingDocKeys.has(docKey)) return;
+    if (onHold || uploadingDocKeys.has(docKey) || filesLocked) return;
     const dropKey = (docs) => { const next = { ...(docs || {}) }; delete next[docKey]; return next; };
     setFormData((prev) => ({ ...prev, documents: dropKey(prev.documents) }));
 
@@ -592,6 +598,7 @@ export default function EditPropertyPage() {
       if (res?.data) {
         setListingData(res.data);
       }
+      markClean();
       setSuccessBanner('Listing changes saved successfully.');
     } catch (err) {
       console.error('[Save error]', err);
@@ -707,6 +714,7 @@ export default function EditPropertyPage() {
       if (res?.data) {
         setListingData(res.data);
       }
+      markClean();
 
       setCurrentStep((prev) => Math.min(7, prev + 1));
     } catch (err) {
@@ -732,6 +740,7 @@ export default function EditPropertyPage() {
         if (res?.data) {
           setListingData(res.data);
         }
+        markClean();
       } catch (err) {
         // The step did not save (e.g. 409 permit already used): say so and stay here, like "Next step" does —
         // moving on silently would lose the change without the agent knowing.
@@ -859,7 +868,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
   };
 
   // Bina save badlav → chhodne se pehle poochho (save API kamyab hone par khud saved)
-  const { markFieldsSaved, withoutMarkingSaved } = useUnsavedChanges(formData, { ready: Boolean(listingData), saveEndpoint: /\/listings\// });
+  const { markClean, markFieldsSaved, withoutMarkingSaved } = useUnsavedChanges(formData, { ready: Boolean(listingData), saveEndpoint: /\/listings\// });
+  useEffect(() => { if (formData.locationId) lastRealLocationIdRef.current = formData.locationId; }, [formData.locationId]);
 
   if (isLoading && !listingData) {
     return (
@@ -1453,9 +1463,10 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   locationId={formData.locationId}
                   onChange={({ locationId, propertyLocation }) =>
                     // Doosri jagah chuni → purana unit number us building ka nahi raha
+                    // (Change / search / manual par locationId null aata hai — us se unit saaf nahi)
                     setFormData((prev) => ({
                       ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '',
-                      ...(prev.locationId && prev.locationId !== locationId ? { unitNumber: '' } : {})
+                      ...(locationId && lastRealLocationIdRef.current && locationId !== lastRealLocationIdRef.current ? { unitNumber: '' } : {})
                     }))}
                 />
               </div>
@@ -1743,7 +1754,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                       multiple
                       accept="image/png,image/jpeg,image/webp"
                       style={{ display: 'none' }}
-                      disabled={uploadingImage}
+                      disabled={uploadingImage || filesLocked}
                       onChange={handleImageUpload}
                     />
                     {uploadingImage ? (
@@ -1803,7 +1814,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                           <button
                             type="button"
                             onClick={() => handleRemoveImage(idx)}
-                            disabled={uploadingImage}
+                            disabled={uploadingImage || filesLocked}
                             style={{
                               position: 'absolute',
                               top: '4px',
@@ -1879,6 +1890,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                 className="btn btn-ghost btn-sm"
                                 style={{ color: 'var(--cmp-danger)' }}
                                 onClick={() => handleRemoveDoc(doc.key)}
+                                disabled={isUploading || filesLocked}
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -1888,7 +1900,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                                   type="file"
                                   accept=".pdf,image/jpeg,image/png"
                                   style={{ display: 'none' }}
-                                  disabled={isUploading}
+                                  disabled={isUploading || filesLocked}
                                   onChange={(e) => handleDocUpload(doc.key, e)}
                                 />
                                 {isUploading ? <Loader2 size={12} className="spin" /> : <Upload size={12} />}

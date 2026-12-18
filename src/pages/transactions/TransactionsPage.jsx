@@ -387,7 +387,7 @@ export default function TransactionsPage() {
     const reqId = ++txReqRef.current;
     const page = append ? txPageRef.current + 1 : 1;
     // Load more: table rehne do, sirf button 'Loading…' (poora skeleton nahi)
-    if (append) { setLoadingMore(true); setMoreError(''); } else { setLoading(true); setError(null); }
+    if (append) { setLoadingMore(true); setMoreError(''); } else { setLoading(true); setError(null); setMoreError(''); }
     try {
       const res = await cmpConnectApi.listTransactions({
         status: statusFilter !== 'all' ? statusFilter : undefined,

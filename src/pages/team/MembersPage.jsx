@@ -1090,6 +1090,24 @@ export default function MembersPage() {
 
                     {/* Actions ⋮ Column */}
                     <td style={{ textAlign: 'end', position: 'relative' }}>
+                      {/* Apni BRN verification: backend khud ke liye sirf team.verification_request maangta hai */}
+                      {m.isSelf && isAgency && m.verificationStatus !== 'VERIFIED' && m.verificationStatus !== 'PENDING' && can('team.verification_request') && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          title="Request BRN verification"
+                          onClick={() => setVerifyModal({
+                            isOpen: true,
+                            member: m,
+                            brn: m.compliance?.brn || '',
+                            brnExpiry: m.compliance?.brnExpiry ? m.compliance.brnExpiry.split('T')[0] : '',
+                            loading: false
+                          })}
+                        >
+                          <ShieldCheck size={15} />
+                          <span>Verify my BRN</span>
+                        </button>
+                      )}
                       {/* Hide action menu for Owner and self */}
                       {!m.isOwner && !m.isSelf && (
                         <div>
@@ -1212,7 +1230,7 @@ export default function MembersPage() {
                               <div style={{ height: '1px', background: 'var(--cmp-border)', margin: '4px 2px' }} />
 
                               <NavLink
-                                to={`/team/members/${m.id || m._id}`}
+                                to={`${membersBasePath}/${m.id || m._id}`}
                                 className="menu-item"
                                 style={{ textDecoration: 'none' }}
                               >

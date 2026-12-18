@@ -180,15 +180,19 @@ export default function OnboardingWizardPage() {
   const handleSwitchType = (type) => {
     if (type === accountType) return;
     setAccountType(type);
-    if (type === 'DEVELOPER') {
-      setDetails(developerInitial);
-    } else {
-      setDetails(agencyInitial);
-    }
+    // Khali form (pehle demo log 'Layla Haddad' waghera bhar jate the aur Continue par asli record mein save hote)
+    setDetails(blankOf(type === 'DEVELOPER' ? developerInitial : agencyInitial));
   };
 
   // API #5: Save Details step to backend
   const handleDetailsContinue = async () => {
+    // Units: khali = bhejo hi nahi; diya ho to 1 se kam nahi (backend min 1)
+    const unitsRaw = String(details.projectUnits ?? '').trim();
+    const units = unitsRaw === '' ? null : Number(unitsRaw);
+    if (accountType === 'DEVELOPER' && units !== null && (!Number.isInteger(units) || units < 1)) {
+      setApiFeedback('Number of units must be a whole number of at least 1, or leave it empty for now.');
+      return;
+    }
     if (token) {
       try {
         setIsApiLoading(true);
@@ -201,7 +205,7 @@ export default function OnboardingWizardPage() {
           website: details.website,
           signatoryFullName: details.signatoryName,
           signatoryDesignation: details.signatoryDesignation,
-          signatoryIsOwner: details.signatoryIsOwner === 'Yes',
+          // signatoryIsOwner: backend details mein save nahi karta (registration ka jawab chalta hai) — bhejna bekaar
           ...(accountType === 'AGENCY' && {
             numberOfAgents: details.numberOfAgents
           }),
@@ -209,7 +213,7 @@ export default function OnboardingWizardPage() {
             'firstProject.name': details.projectName,
             'firstProject.community': details.projectCommunity,
             'firstProject.reraProjectNumber': details.projectRegistrationNumber,
-            'firstProject.units': Number(details.projectUnits),
+            ...(units !== null ? { 'firstProject.units': units } : {}),
             'firstProject.expectedHandover': details.projectHandover,
             'firstProject.escrowBank': details.escrowBank,
             'firstProject.escrowAccountNumber': details.escrowNumber

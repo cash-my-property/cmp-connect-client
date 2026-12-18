@@ -54,7 +54,7 @@ export default function AppRail({ isExpanded = false, onToggleExpand }) {
   ] : [
     show(can('listings.view')) && { to: '/rto/desk', icon: Radio, label: 'Live desk' },
     show(can('listings.view')) && { to: '/rto', end: true, icon: Building, label: 'Entries' },
-    show(hasAny('leads.view', 'contracts.view', 'transactions.view', 'listings.view')) && {
+    show(can('listings.view')) && {
       to: '/rto/offers', icon: DollarSign, label: 'Offers',
       active: (a) => a || p.startsWith('/rto/bidders') || p.startsWith('/rto/cheques')
     },

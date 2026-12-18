@@ -314,7 +314,7 @@ export default function DashboardPage() {
           </span>
         </NavLink>
 
-        <NavLink to="/growth/lead-insights" className="card kpi-tile">
+        <NavLink to="/growth/insights" className="card kpi-tile">
           <span className="kpi-icon">
             <Phone size={18} />
           </span>

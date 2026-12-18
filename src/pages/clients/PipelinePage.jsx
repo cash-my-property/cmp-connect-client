@@ -54,6 +54,9 @@ export default function PipelinePage() {
   // Ctrl K (client search) yahan ?q= ke saath bhejta hai
   const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
+  // Ctrl K se dobara chuna (page pehle se khula) → naya ?q= search mein
+  const urlQ = searchParams.get('q');
+  React.useEffect(() => { if (urlQ != null) setSearchQuery(urlQ); }, [urlQ]);
   const debouncedSearch = useDebounce(searchQuery, 200);
 
   const [selectedAgent, setSelectedAgent] = usePersistentState('pipeline.agent', 'All agents');

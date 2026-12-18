@@ -264,9 +264,8 @@ async function apiRequest(endpoint, options = {}) {
     }
 
     // Kuch save hua (form / listing / RTO / project) → "unsaved changes" wale page apni baseline taaza karen
-    // body bhi detail mein: page dekh sake ke kya save hua (sirf photo upload ≠ poora form)
     if (method !== 'GET' && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('cmp:saved', { detail: { endpoint: endpoint.split('?')[0], method, body: typeof options.body === 'string' ? options.body : null } }));
+      window.dispatchEvent(new CustomEvent('cmp:saved', { detail: { endpoint: endpoint.split('?')[0], method } }));
     }
 
     return data;

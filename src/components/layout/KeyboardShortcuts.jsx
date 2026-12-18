@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Keyboard, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -17,6 +17,14 @@ const GO = {
   t: { to: '/team/members', label: 'Team' },
   r: { to: '/rto/entries', label: 'Real Time Offer' }
 };
+// Developer workspace ke apne pages (agency pages wahan redirect ho jate)
+const GO_DEV = {
+  h: { to: '/developer', label: 'Home' },
+  p: { to: '/developer/projects', label: 'Projects' },
+  c: { to: '/developer/enquiries', label: 'Buyer enquiries' },
+  w: { to: '/wallet', label: 'Wallet' },
+  t: { to: '/developer/team', label: 'Team' }
+};
 
 const typing = (el) => {
   if (!el) return false;
@@ -25,7 +33,12 @@ const typing = (el) => {
 };
 
 export default function KeyboardShortcuts() {
-  const { account, setIsSearchOpen } = useApp();
+  const { account, setIsSearchOpen, isDeveloper, can } = useApp();
+  // Real Time Offer sirf agency + listings.view
+  const GO_MAP = useMemo(
+    () => (isDeveloper ? GO_DEV : Object.fromEntries(Object.entries(GO).filter(([key]) => key !== 'r' || (account?.accountType === 'AGENCY' && can?.('listings.view'))))),
+    [isDeveloper, account, can]
+  );
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const pendingG = useRef(0);
@@ -40,18 +53,18 @@ export default function KeyboardShortcuts() {
       if (e.key === '/') { e.preventDefault(); setIsSearchOpen?.(true); return; }
       const k = e.key.toLowerCase();
       if (k === 'g') { pendingG.current = Date.now(); return; }
-      if (pendingG.current && Date.now() - pendingG.current < 1200 && GO[k]) {
+      if (pendingG.current && Date.now() - pendingG.current < 1200 && GO_MAP[k]) {
         e.preventDefault();
         pendingG.current = 0;
         setOpen(false);
-        navigate(GO[k].to);
+        navigate(GO_MAP[k].to);
         return;
       }
       pendingG.current = 0;
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [account, open, navigate, setIsSearchOpen]);
+  }, [account, open, navigate, setIsSearchOpen, GO_MAP]);
 
   useEffect(() => { if (open) closeRef.current?.focus(); }, [open]);
 
@@ -72,7 +85,7 @@ export default function KeyboardShortcuts() {
         <ul className="kbd-list">
           <Row keys={['Ctrl', 'K']}>Search properties, clients and pages</Row>
           <Row keys={['/']}>Search</Row>
-          {Object.entries(GO).map(([k, v]) => <Row key={k} keys={['g', k]}>Go to {v.label}</Row>)}
+          {Object.entries(GO_MAP).map(([k, v]) => <Row key={k} keys={['g', k]}>Go to {v.label}</Row>)}
           <Row keys={['Esc']}>Close a menu, drawer or dialog</Row>
           <Row keys={['?']}>Show or hide this list</Row>
         </ul>

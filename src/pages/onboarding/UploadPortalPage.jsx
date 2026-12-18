@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 import '../../styles/uploadPortal.css';
 
-// Filter docs by `when` based on registration answers
+// Filter docs by `when` based on registration answers.
+// Returns true / false, or 'maybe' when the answer isn't in the portal data (show the doc, don't block submit)
 function docApplies(doc, portalData) {
   if (!doc.when) return true;
   if (doc.when === 'EMIRATE_ABU_DHABI') {
@@ -20,6 +21,8 @@ function docApplies(doc, portalData) {
   if (doc.when === 'SIGNATORY_NOT_OWNER') {
     const sigField = portalData?.fields?.find((f) => f.path === 'signatoryIsOwner');
     const isOwner = sigField !== undefined ? sigField.value : portalData?.signatoryIsOwner;
+    // Backend portal yeh jawab nahi bhejta — chhupane se POA wale applicant submit hi nahi kar pate the
+    if (isOwner === undefined || isOwner === null) return 'maybe';
     return isOwner === false;
   }
   return false;
@@ -157,7 +160,18 @@ export default function UploadPortalPage() {
   // -------------------------------------------------------------
   const visibleDocs = useMemo(() => {
     if (!portalData?.docs) return [];
-    return portalData.docs.filter((doc) => docApplies(doc, portalData));
+    return portalData.docs
+      .map((doc) => {
+        const applies = docApplies(doc, portalData);
+        if (applies !== 'maybe') return applies ? doc : null;
+        // Pata nahi → dikhao magar submit na roko; backend zaroorat ho to batayega
+        return {
+          ...doc,
+          optional: true,
+          hint: `Only if the signatory is not the owner or a listed manager. ${doc.hint || ''}`.trim()
+        };
+      })
+      .filter(Boolean);
   }, [portalData]);
 
   const docGroups = useMemo(() => {

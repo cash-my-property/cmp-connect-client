@@ -233,7 +233,7 @@ export default function HubBar() {
         tabs.push({ label: 'Live desk', path: '/rto/desk' });
         tabs.push({ label: 'Entries', path: '/rto' });
       }
-      if (!account || hasAny('leads.view', 'contracts.view', 'transactions.view', 'listings.view')) {
+      if (!account || can('listings.view')) {
         tabs.push({ label: 'Offers', path: '/rto/offers' });
       }
       if (!account || can('listings.view')) {
@@ -393,7 +393,10 @@ export default function HubBar() {
 
   const hub = getHubInfo();
 
+  // Real Time Offer: sirf agency + listings.view (backend rtoRoutes) — warna switch ke baad 403 / redirect
+  const canUseRto = !account || (account.accountType === 'AGENCY' && can('listings.view'));
   const handlePlatformChange = (targetPlatform) => {
+    if (targetPlatform === 'auctions' && !canUseRto) return;
     setPlatform(targetPlatform);
     if (targetPlatform === 'auctions') {
       navigate('/rto');
@@ -415,7 +418,7 @@ export default function HubBar() {
             <Building size={16} />
             <span>Listings</span>
           </button>
-          {(!account || account?.accountType === 'AGENCY') && (
+          {canUseRto && (
             <button
               type="button"
               className={pathname.startsWith('/rto') || platform === 'auctions' ? 'active' : ''}

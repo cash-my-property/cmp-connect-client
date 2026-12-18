@@ -75,6 +75,9 @@ export default function EnquiriesPage() {
   // Ctrl K (client search) yahan ?q= ke saath bhejta hai
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
+  // Ctrl K se dobara chuna (page pehle se khula) → naya ?q= search mein
+  const urlQ = searchParams.get('q');
+  React.useEffect(() => { if (urlQ != null) setSearch(urlQ); }, [urlQ]);
   // Kaun poochh raha hai: '' sab · DIRECT buyer/owner khud · AGENT doosri agency ka agent
   const [source, setSource] = usePersistentState('enquiries.source', '');
   const [copiedId, setCopiedId] = useState(null);
