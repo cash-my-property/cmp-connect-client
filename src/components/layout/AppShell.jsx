@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import ErrorBoundary from '../common/ErrorBoundary';
 import { useApp } from '../../context/AppContext';
 import AppRail from './AppRail';
 import HubBar from './HubBar';
@@ -58,7 +59,7 @@ export default function AppShell({ children }) {
   if (isPublicAuthOrOnboarding) {
     return (
       <>
-        {children}
+        <ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary>
         <CommandPalette />
       </>
     );
@@ -76,7 +77,7 @@ export default function AppShell({ children }) {
         <BrnComplianceBanner />
         <HubBar />
         <main className="portal-main" id="main-content" tabIndex={-1}>
-          {children}
+          <ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary>
         </main>
       </div>
       <CommandPalette />

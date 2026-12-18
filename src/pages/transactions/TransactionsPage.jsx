@@ -380,12 +380,14 @@ export default function TransactionsPage() {
   const txPageRef = useRef(1);
   const txReqRef = useRef(0);
   const [txTotal, setTxTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
   const fetchTransactions = useCallback(async (opts = {}) => {
     const append = Boolean(opts?.append);
     const reqId = ++txReqRef.current;
     const page = append ? txPageRef.current + 1 : 1;
-    setLoading(true);
-    if (!append) setError(null);
+    // Load more: table rehne do, sirf button 'Loading…' (poora skeleton nahi)
+    if (append) { setLoadingMore(true); setMoreError(''); } else { setLoading(true); setError(null); }
     try {
       const res = await cmpConnectApi.listTransactions({
         status: statusFilter !== 'all' ? statusFilter : undefined,
@@ -431,9 +433,10 @@ export default function TransactionsPage() {
       }
     } catch (err) {
       if (reqId !== txReqRef.current) return;
-      setError(err.message || 'Failed to load closed deals.');
+      if (append) setMoreError(err.message || 'Could not load more deals.');
+      else setError(err.message || 'Failed to load closed deals.');
     } finally {
-      if (reqId === txReqRef.current) setLoading(false);
+      if (reqId === txReqRef.current) { setLoading(false); setLoadingMore(false); }
     }
   }, [
     statusFilter,
@@ -691,9 +694,10 @@ export default function TransactionsPage() {
               <span className="muted" style={{ fontSize: 13 }}>
                 Showing {transactions.length.toLocaleString('en-US')} of {txTotal.toLocaleString('en-US')} deals
               </span>
-              <button type="button" className="btn btn-outline btn-sm" disabled={loading} onClick={() => fetchTransactions({ append: true })}>
-                {loading ? 'Loading…' : 'Load more'}
+              <button type="button" className="btn btn-outline btn-sm" disabled={loading || loadingMore} onClick={() => fetchTransactions({ append: true })}>
+                {loadingMore ? 'Loading…' : 'Load more'}
               </button>
+              {moreError && <span role="alert" style={{ fontSize: 13, color: 'var(--cmp-danger)' }}>{moreError}</span>}
             </div>
           )}
         </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import useUnsavedChanges from '../../hooks/useUnsavedChanges';
 import useActiveStepInView from '../../hooks/useActiveStepInView';
 import { confirmDialog } from '../../components/common/Feedback';
@@ -10,6 +10,7 @@ import { useApp } from '../../context/AppContext';
 import { rateOf, fmtDate, placementInfo, hasPlacement } from '../../utils/billing';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
+import { validateUploadFiles, rulesFrom, settledSummary, MAX_LISTING_PHOTOS } from '../../utils/uploadLimits';
 import LocationPicker from '../../components/common/LocationPicker';
 import UnitNumberInput from '../../components/common/UnitNumberInput';
 import PermitConflictLink, { permitConflictOf } from '../../components/common/PermitConflictLink';
@@ -76,7 +77,8 @@ export default function EditPropertyPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [uploadingDocKey, setUploadingDocKey] = useState(null);
+  const [uploadingDocKeys, setUploadingDocKeys] = useState(() => new Set());
+  const isUploading = uploadingImage || uploadingDocKeys.size > 0;
   const [errorBanner, setErrorBanner] = useState(null);
   // 409 PERMIT_IN_USE_SAME_COMPANY → link to the listing already using this permit (cleared with the banner)
   const [permitConflict, setPermitConflict] = useState(null);
@@ -418,97 +420,115 @@ export default function EditPropertyPage() {
   };
 
   // Cloudinary Direct Upload for Photos
+  // Photos ki taaza list (functional update + usi list ka PATCH — purani closure se hata hua photo wapas na aaye)
+  const imagesRef = useRef(formData.propertyImages);
+  imagesRef.current = formData.propertyImages;
+  const setImages = (next) => {
+    imagesRef.current = next;
+    setFormData((prev) => ({ ...prev, propertyImages: next }));
+  };
+
   const handleImageUpload = async (e) => {
     const files = Array.from(e.target.files || []);
+    const input = e.target;
     if (!files.length || onHold) return;
 
-    setUploadingImage(true);
     setErrorBanner(null);
+    const pre = validateUploadFiles(files, { ...rulesFrom(null, 'images'), maxCount: MAX_LISTING_PHOTOS, current: (imagesRef.current || []).length, noun: 'photo' });
+    if (!pre.ok) { setErrorBanner(pre.error); input.value = ''; return; }
 
+    setUploadingImage(true);
     try {
       const sigRes = await cmpConnectApi.getListingUploadSignature(listingData.id, authToken);
       const sig = sigRes?.data?.images;
       if (!sig) throw new Error('Could not get upload signature.');
+      const check = validateUploadFiles(files, { ...rulesFrom(sigRes?.data, 'images'), noun: 'photo' });
+      if (!check.ok) throw new Error(check.error);
 
-      const uploads = files.map((file) => cmpConnectApi.uploadListingFileToCloudinary(file, sig));
-      const results = await Promise.all(uploads);
+      // Jo upload ho gayi wo rakho, fail hone wali batao
+      const results = await Promise.allSettled(files.map((file) => cmpConnectApi.uploadListingFileToCloudinary(file, sig)));
+      const { ok, failed, reason } = settledSummary(results);
+      const newPhotos = ok.map((r) => ({ url: r.url, public_id: r.public_id }));
 
-      const newPhotos = results.map((r) => ({ url: r.url, public_id: r.public_id }));
-      const updatedPhotos = [...formData.propertyImages, ...newPhotos];
-
-      setFormData((prev) => ({ ...prev, propertyImages: updatedPhotos }));
-      const res = await cmpConnectApi.updateListing(listingData.id, { propertyImages: updatedPhotos }, authToken);
-      if (res?.data) setListingData(res.data);
-      setSuccessBanner('Photos uploaded successfully.');
+      if (newPhotos.length) {
+        const updatedPhotos = [...(imagesRef.current || []), ...newPhotos];
+        setImages(updatedPhotos);
+        // Sirf photos save — baqi likhe fields "unsaved" hi rahen
+        const res = await withoutMarkingSaved(() => cmpConnectApi.updateListing(listingData.id, { propertyImages: updatedPhotos }, authToken));
+        markFieldsSaved({ propertyImages: updatedPhotos });
+        if (res?.data) setListingData(res.data);
+      }
+      if (failed) {
+        setErrorBanner(`${failed} of ${files.length} photo${files.length === 1 ? '' : 's'} failed to upload${reason ? `: ${reason}` : '.'}`);
+      } else {
+        setSuccessBanner('Photos uploaded successfully.');
+      }
     } catch (err) {
       console.error('[Upload image error]', err);
       setErrorBanner(err.message || 'Image upload failed.');
     } finally {
       setUploadingImage(false);
-      e.target.value = '';
+      input.value = '';
     }
   };
 
   const handleRemoveImage = async (indexToRemove) => {
-    if (onHold) return;
-    const updatedPhotos = formData.propertyImages.filter((_, i) => i !== indexToRemove);
-    setFormData((prev) => ({ ...prev, propertyImages: updatedPhotos }));
+    if (onHold || uploadingImage) return;
+    const updatedPhotos = (imagesRef.current || []).filter((_, i) => i !== indexToRemove);
+    setImages(updatedPhotos);
     try {
-      const res = await cmpConnectApi.updateListing(listingData.id, { propertyImages: updatedPhotos }, authToken);
+      const res = await withoutMarkingSaved(() => cmpConnectApi.updateListing(listingData.id, { propertyImages: updatedPhotos }, authToken));
+      markFieldsSaved({ propertyImages: updatedPhotos });
       if (res?.data) setListingData(res.data);
     } catch (err) {
       console.error('[Remove photo error]', err);
+      setErrorBanner(err.message || 'Could not remove the photo.');
     }
   };
 
-  // Cloudinary Direct Upload for Documents
+  // Cloudinary Direct Upload for Documents (har document apni jagah — ek saath kai upload ho sakte hain)
   const handleDocUpload = async (docKey, e) => {
     const file = e.target.files?.[0];
+    const input = e.target;
     if (!file || onHold) return;
 
-    setUploadingDocKey(docKey);
     setErrorBanner(null);
+    const pre = validateUploadFiles([file], { ...rulesFrom(null, 'documents'), noun: 'document' });
+    if (!pre.ok) { setErrorBanner(pre.error); input.value = ''; return; }
 
+    setUploadingDocKeys((prev) => new Set(prev).add(docKey));
     try {
       const sigRes = await cmpConnectApi.getListingUploadSignature(listingData.id, authToken);
       const sig = sigRes?.data?.docs;
       if (!sig) throw new Error('Could not get doc upload signature.');
+      const check = validateUploadFiles([file], { ...rulesFrom(sigRes?.data, 'documents'), noun: 'document' });
+      if (!check.ok) throw new Error(check.error);
 
       const uploaded = await cmpConnectApi.uploadListingFileToCloudinary(file, sig);
-      const updatedDocs = {
-        ...formData.documents,
-        [docKey]: { url: uploaded.url, public_id: uploaded.public_id, fileName: file.name }
-      };
+      const entry = { url: uploaded.url, public_id: uploaded.public_id, fileName: file.name };
 
-      setFormData((prev) => ({ ...prev, documents: updatedDocs }));
-      const res = await cmpConnectApi.updateListing(
-        listingData.id,
-        {
-          documents: {
-            [docKey]: { url: uploaded.url, public_id: uploaded.public_id, fileName: file.name }
-          }
-        },
-        authToken
-      );
+      setFormData((prev) => ({ ...prev, documents: { ...prev.documents, [docKey]: entry } }));
+      const res = await withoutMarkingSaved(() => cmpConnectApi.updateListing(listingData.id, { documents: { [docKey]: entry } }, authToken));
+      markFieldsSaved((b) => ({ documents: { ...(b.documents || {}), [docKey]: entry } }));
       if (res?.data) setListingData(res.data);
       setSuccessBanner('Document uploaded successfully.');
     } catch (err) {
       console.error('[Doc upload error]', err);
       setErrorBanner(err.message || 'Document upload failed.');
     } finally {
-      setUploadingDocKey(null);
-      e.target.value = '';
+      setUploadingDocKeys((prev) => { const next = new Set(prev); next.delete(docKey); return next; });
+      input.value = '';
     }
   };
 
   const handleRemoveDoc = async (docKey) => {
-    if (onHold) return;
-    const updatedDocs = { ...formData.documents };
-    delete updatedDocs[docKey];
-    setFormData((prev) => ({ ...prev, documents: updatedDocs }));
+    if (onHold || uploadingDocKeys.has(docKey)) return;
+    const dropKey = (docs) => { const next = { ...(docs || {}) }; delete next[docKey]; return next; };
+    setFormData((prev) => ({ ...prev, documents: dropKey(prev.documents) }));
 
     try {
-      const res = await cmpConnectApi.updateListing(listingData.id, { documents: { [docKey]: null } }, authToken);
+      const res = await withoutMarkingSaved(() => cmpConnectApi.updateListing(listingData.id, { documents: { [docKey]: null } }, authToken));
+      markFieldsSaved((b) => ({ documents: dropKey(b.documents) }));
       if (res?.data) setListingData(res.data);
     } catch (err) {
       console.error('[Remove doc error]', err);
@@ -701,7 +721,7 @@ export default function EditPropertyPage() {
 
   // Step navigator tab click handler (auto-saves current step)
   const handleNavigateToStep = async (targetStep) => {
-    if (targetStep === currentStep) return;
+    if (targetStep === currentStep || isUploading) return;
     setErrorBanner(null);
 
     if (!viewOnly && authToken && listingData?.id && currentStep < 7) {
@@ -839,7 +859,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
   };
 
   // Bina save badlav → chhodne se pehle poochho (save API kamyab hone par khud saved)
-  useUnsavedChanges(formData, { ready: Boolean(listingData), saveEndpoint: /\/listings\// });
+  const { markFieldsSaved, withoutMarkingSaved } = useUnsavedChanges(formData, { ready: Boolean(listingData), saveEndpoint: /\/listings\// });
 
   if (isLoading && !listingData) {
     return (
@@ -910,7 +930,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             <button
               type="button"
               className="btn btn-accent btn-sm"
-              disabled={isSaving || submitIssues.length > 0}
+              disabled={isSaving || isUploading || submitIssues.length > 0}
               title={submitIssues.length > 0 ? `Fix ${submitIssues.length} issue${submitIssues.length === 1 ? '' : 's'} in Review before submitting` : undefined}
               onClick={handleSubmit}
             >
@@ -925,7 +945,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               type="button"
               className="btn btn-sm"
               style={{ background: 'var(--cmp-success)', color: '#FFF' }}
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               onClick={handleApprove}
             >
               <CheckCircle2 size={14} />
@@ -938,7 +958,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               type="button"
               className="btn btn-sm"
               style={{ background: 'var(--cmp-danger)', color: '#FFF' }}
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               onClick={() => setRejectModal({ isOpen: true, reason: '' })}
             >
               <XCircle size={14} />
@@ -951,7 +971,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               onClick={handlePublish}
             >
               <CheckCircle2 size={14} />
@@ -963,7 +983,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               onClick={handleUnpublish}
             >
               <XCircle size={14} />
@@ -978,17 +998,17 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             </span>
           )}
           {canActions.feature && !onHold && (
-            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('FEATURED')}>
+            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving || isUploading} onClick={() => handlePlacement('FEATURED')}>
               <span>{hasPlacement(listingData, 'FEATURED') ? 'Extend Featured' : 'Make Featured'}{featureRate ? ` · ${featureRate.credits} credits` : ''}</span>
             </button>
           )}
           {canActions.premium && !onHold && (
-            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('PREMIUM')}>
+            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving || isUploading} onClick={() => handlePlacement('PREMIUM')}>
               <span>{hasPlacement(listingData, 'PREMIUM') ? 'Extend Premium' : 'Make Premium'}{premiumRate ? ` · ${premiumRate.credits} credits` : ''}</span>
             </button>
           )}
           {canActions.boost && !onHold && (
-            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving} onClick={() => handlePlacement('BOOST')}>
+            <button type="button" className="btn btn-outline btn-sm" disabled={isSaving || isUploading} onClick={() => handlePlacement('BOOST')}>
               <span>{hasPlacement(listingData, 'BOOST') ? 'Extend Smart Boost' : 'Smart Boost'}{boostRate ? ` · ${boostRate.credits} credits` : ''}</span>
             </button>
           )}
@@ -998,7 +1018,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               onClick={handleSaveChanges}
             >
               {isSaving ? <Loader2 size={14} className="spin" /> : <Save size={14} />}
@@ -1011,7 +1031,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               onClick={handleArchive}
               title="Archive listing"
             >
@@ -1023,7 +1043,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               onClick={handleRestore}
               title="Restore to Draft"
             >
@@ -1036,7 +1056,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
               onClick={handleDelete}
               style={{ color: 'var(--cmp-danger)' }}
               title="Delete listing"
@@ -1432,7 +1452,11 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   value={formData.propertyLocation}
                   locationId={formData.locationId}
                   onChange={({ locationId, propertyLocation }) =>
-                    setFormData((prev) => ({ ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '' }))}
+                    // Doosri jagah chuni → purana unit number us building ka nahi raha
+                    setFormData((prev) => ({
+                      ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '',
+                      ...(prev.locationId && prev.locationId !== locationId ? { unitNumber: '' } : {})
+                    }))}
                 />
               </div>
 
@@ -1779,6 +1803,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                           <button
                             type="button"
                             onClick={() => handleRemoveImage(idx)}
+                            disabled={uploadingImage}
                             style={{
                               position: 'absolute',
                               top: '4px',
@@ -1809,7 +1834,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                 <div style={{ display: 'grid', gap: '8px', marginTop: '6px' }}>
                   {documentList.map((doc) => {
                     const uploaded = formData.documents[doc.key];
-                    const isUploading = uploadingDocKey === doc.key;
+                    const isUploading = uploadingDocKeys.has(doc.key);
 
                     return (
                       <div
@@ -1980,7 +2005,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={isSaving}
+                disabled={isSaving || isUploading}
                 onClick={handleSaveAndContinue}
               >
                 {isSaving ? <Loader2 size={15} className="spin" /> : null}
@@ -1993,7 +2018,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   <button
                     type="button"
                     className="btn btn-accent"
-                    disabled={isSaving || submitIssues.length > 0}
+                    disabled={isSaving || isUploading || submitIssues.length > 0}
                     onClick={handleSubmit}
                   >
                     <Check size={16} />
@@ -2004,7 +2029,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={isSaving}
+                    disabled={isSaving || isUploading}
                     onClick={handleSaveChanges}
                   >
                     {isSaving ? <Loader2 size={15} className="spin" /> : <Save size={15} />}

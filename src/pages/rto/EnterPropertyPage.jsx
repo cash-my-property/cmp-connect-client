@@ -10,6 +10,7 @@ import LocationPicker from '../../components/common/LocationPicker';
 import { FreeAllowanceNote } from '../../components/common/FreeAllowance';
 import { CreditCostNote } from '../../components/common/CreditCost';
 import { toDubaiParts, dubaiIso, dubaiToday } from '../../utils/dubaiTime';
+import { validateUploadFiles, rulesFrom, settledSummary, MAX_LISTING_PHOTOS } from '../../utils/uploadLimits';
 import {
   MapPin,
   FileText,
@@ -174,7 +175,8 @@ export default function EnterPropertyPage() {
   const [isSavingStep, setIsSavingStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [uploadingDocKey, setUploadingDocKey] = useState(null);
+  const [uploadingDocKeys, setUploadingDocKeys] = useState(() => new Set());
+  const isUploading = uploadingImage || uploadingDocKeys.size > 0;
 
   const [stepError, setStepError] = useState(null);
   const [successBanner, setSuccessBanner] = useState(null);
@@ -630,35 +632,48 @@ export default function EnterPropertyPage() {
   // Cloudinary Direct Upload for Photos
   const handleImageUpload = async (e) => {
     const files = Array.from(e.target.files || []);
+    const input = e.target;
     if (!files.length) return;
 
-    setUploadingImage(true);
     setStepError(null);
+    // Backend: max 25 photos, 5 MB, jpg/png/webp — upload se pehle hi batao (save par nahi)
+    const pre = validateUploadFiles(files, { ...rulesFrom(null, 'images'), maxCount: MAX_LISTING_PHOTOS, current: (formData.propertyImages || []).length, noun: 'photo' });
+    if (!pre.ok) { setStepError(pre.error); input.value = ''; return; }
 
+    setUploadingImage(true);
     try {
       const sigRes = await cmpConnectApi.getRtoUploadSignature(propertyId || '', token);
       const sig = sigRes?.data?.images || sigRes?.data;
       if (!sig || !sig.signature) throw new Error('Could not obtain upload signature.');
+      const check = validateUploadFiles(files, { ...rulesFrom(sigRes?.data, 'images'), noun: 'photo' });
+      if (!check.ok) throw new Error(check.error);
 
-      const uploads = files.map((file) => cmpConnectApi.uploadRtoFileToCloudinary(file, sig));
-      const results = await Promise.all(uploads);
-
-      const newPhotos = results.map((r) => ({ url: r.url, public_id: r.public_id }));
-      setFormData((prev) => ({
-        ...prev,
-        propertyImages: [...prev.propertyImages, ...newPhotos]
-      }));
-      setSuccessBanner(`${results.length} photo(s) uploaded.`);
-      setTimeout(() => setSuccessBanner(null), 3000);
+      // Jo upload ho gayi wo rakho, fail hone wali batao
+      const results = await Promise.allSettled(files.map((file) => cmpConnectApi.uploadRtoFileToCloudinary(file, sig)));
+      const { ok, failed, reason } = settledSummary(results);
+      const newPhotos = ok.map((r) => ({ url: r.url, public_id: r.public_id }));
+      if (newPhotos.length) {
+        setFormData((prev) => ({
+          ...prev,
+          propertyImages: [...prev.propertyImages, ...newPhotos]
+        }));
+      }
+      if (failed) {
+        setStepError(`${failed} of ${files.length} photo${files.length === 1 ? '' : 's'} failed to upload${reason ? `: ${reason}` : '.'}`);
+      } else {
+        setSuccessBanner(`${newPhotos.length} photo(s) uploaded.`);
+        setTimeout(() => setSuccessBanner(null), 3000);
+      }
     } catch (err) {
       setStepError(err.message || 'Image upload failed.');
     } finally {
       setUploadingImage(false);
-      e.target.value = '';
+      input.value = '';
     }
   };
 
   const handleRemoveImage = (index) => {
+    if (uploadingImage) return;
     setFormData((prev) => ({
       ...prev,
       propertyImages: prev.propertyImages.filter((_, i) => i !== index)
@@ -668,15 +683,20 @@ export default function EnterPropertyPage() {
   // Cloudinary Direct Upload for Legal Documents
   const handleDocUpload = async (e, docKey) => {
     const file = e.target.files?.[0];
+    const input = e.target;
     if (!file) return;
 
-    setUploadingDocKey(docKey);
     setStepError(null);
+    const pre = validateUploadFiles([file], { ...rulesFrom(null, 'documents'), noun: 'document' });
+    if (!pre.ok) { setStepError(pre.error); input.value = ''; return; }
 
+    setUploadingDocKeys((prev) => new Set(prev).add(docKey));
     try {
       const sigRes = await cmpConnectApi.getRtoUploadSignature(propertyId || '', token);
       const sig = sigRes?.data?.docs || sigRes?.data;
       if (!sig || !sig.signature) throw new Error('Could not obtain document upload signature.');
+      const check = validateUploadFiles([file], { ...rulesFrom(sigRes?.data, 'documents'), noun: 'document' });
+      if (!check.ok) throw new Error(check.error);
 
       const result = await cmpConnectApi.uploadRtoFileToCloudinary(file, sig);
       setFormData((prev) => ({
@@ -695,8 +715,8 @@ export default function EnterPropertyPage() {
     } catch (err) {
       setStepError(err.message || 'Document upload failed.');
     } finally {
-      setUploadingDocKey(null);
-      e.target.value = '';
+      setUploadingDocKeys((prev) => { const next = new Set(prev); next.delete(docKey); return next; });
+      input.value = '';
     }
   };
 
@@ -1693,6 +1713,7 @@ export default function EnterPropertyPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveImage(idx)}
+                          disabled={uploadingImage}
                           style={{
                             position: 'absolute',
                             top: '4px',
@@ -1726,7 +1747,7 @@ export default function EnterPropertyPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {activeDocumentsList.map((doc) => {
                     const uploaded = formData.documents[doc.key];
-                    const isUploadingThis = uploadingDocKey === doc.key;
+                    const isUploadingThis = uploadingDocKeys.has(doc.key);
 
                     return (
                       <div
@@ -2016,7 +2037,8 @@ export default function EnterPropertyPage() {
                   type="button"
                   className="btn btn-primary"
                   onClick={handleNextStep}
-                  disabled={isSavingStep}
+                  disabled={isSavingStep || isUploading}
+                  title={isUploading ? 'Wait for the upload to finish' : undefined}
                 >
                   {isSavingStep ? <Loader2 size={16} className="spin" /> : null}
                   <span>{isSavingStep ? 'Saving…' : 'Save & Continue'}</span>
@@ -2027,7 +2049,7 @@ export default function EnterPropertyPage() {
                   type="button"
                   className="btn btn-accent"
                   onClick={handleSubmitProperty}
-                  disabled={isSubmitting || activeSubmitIssues.length > 0}
+                  disabled={isSubmitting || isUploading || activeSubmitIssues.length > 0}
                 >
                   {isSubmitting ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
                   <span>{isSubmitting ? 'Saving…' : (propertyId && !['DRAFT', 'AGENCY_REJECTED', 'REJECTED'].includes(propertyStatus) ? 'Save changes' : 'Submit Property')}</span>

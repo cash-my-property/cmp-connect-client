@@ -5,6 +5,7 @@ import { useNavigate, NavLink, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { buildListingDocuments } from '../../utils/listingDocuments';
+import { validateUploadFiles, rulesFrom, settledSummary, MAX_LISTING_PHOTOS } from '../../utils/uploadLimits';
 import LocationPicker from '../../components/common/LocationPicker';
 import UnitNumberInput from '../../components/common/UnitNumberInput';
 import DescriptionCounter from '../../components/common/DescriptionCounter';
@@ -84,7 +85,7 @@ export default function AddPropertyPage() {
   const [isOptionsLoading, setIsOptionsLoading] = useState(false);
   const [isStepSaving, setIsStepSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [uploadingDocKey, setUploadingDocKey] = useState(null);
+  const [uploadingDocKeys, setUploadingDocKeys] = useState(() => new Set());
   const [stepError, setStepError] = useState(null);
   // 409 PERMIT_IN_USE_SAME_COMPANY → link to the listing already using this permit (cleared with the banner)
   const [permitConflict, setPermitConflict] = useState(null);
@@ -143,7 +144,8 @@ export default function AddPropertyPage() {
     otherDocuments: []
   });
   // Bina save badlav → chhodne se pehle poochho (save API kamyab hone par khud saved)
-  useUnsavedChanges(formData, { saveEndpoint: /\/listings/ });
+  const { markFieldsSaved, withoutMarkingSaved } = useUnsavedChanges(formData, { saveEndpoint: /\/listings/ });
+  const isUploading = uploadingImage || uploadingDocKeys.size > 0;
 
   // Fetch listing options on mount
   useEffect(() => {
@@ -443,106 +445,122 @@ export default function AddPropertyPage() {
   };
 
   // Cloudinary Direct Upload for Photos
+  // Photos ki taaza list (functional update + usi list ka PATCH — purani closure se hata hua photo wapas na aaye)
+  const imagesRef = useRef(formData.propertyImages);
+  imagesRef.current = formData.propertyImages;
+  const setImages = (next) => {
+    imagesRef.current = next;
+    setFormData((prev) => ({ ...prev, propertyImages: next }));
+  };
+
   const handleImageUpload = async (e) => {
     const files = Array.from(e.target.files || []);
+    const input = e.target;
     if (!files.length) return;
     if (!listingId) {
       setStepError('Please complete Step 1 first to initialize the property.');
       return;
     }
 
-    setUploadingImage(true);
     setStepError(null);
+    const pre = validateUploadFiles(files, { ...rulesFrom(null, 'images'), maxCount: MAX_LISTING_PHOTOS, current: imagesRef.current.length, noun: 'photo' });
+    if (!pre.ok) { setStepError(pre.error); input.value = ''; return; }
 
+    setUploadingImage(true);
     try {
       // 1. Get signed signature for this listing
       const sigRes = await cmpConnectApi.getListingUploadSignature(listingId, authToken);
       const sig = sigRes?.data?.images;
       if (!sig) throw new Error('Could not get upload signature.');
+      const check = validateUploadFiles(files, { ...rulesFrom(sigRes?.data, 'images'), noun: 'photo' });
+      if (!check.ok) throw new Error(check.error);
 
-      // 2. Upload files in parallel to Cloudinary
-      const uploads = files.map((file) => cmpConnectApi.uploadListingFileToCloudinary(file, sig));
-      const results = await Promise.all(uploads);
+      // 2. Upload in parallel — jo ho gayi wo rakho, fail hone wali batao
+      const results = await Promise.allSettled(files.map((file) => cmpConnectApi.uploadListingFileToCloudinary(file, sig)));
+      const { ok, failed, reason } = settledSummary(results);
+      const newPhotos = ok.map((r) => ({ url: r.url, public_id: r.public_id }));
 
-      const newPhotos = results.map((r) => ({ url: r.url, public_id: r.public_id }));
-      const updatedPhotos = [...formData.propertyImages, ...newPhotos];
-
-      setFormData((prev) => ({ ...prev, propertyImages: updatedPhotos }));
-
-      // 3. Save to listing
-      await cmpConnectApi.updateListing(listingId, { propertyImages: updatedPhotos }, authToken);
+      if (newPhotos.length) {
+        const updatedPhotos = [...imagesRef.current, ...newPhotos];
+        setImages(updatedPhotos);
+        // 3. Save to listing (sirf photos — baqi likhe fields "unsaved" hi rahen)
+        await withoutMarkingSaved(() => cmpConnectApi.updateListing(listingId, { propertyImages: updatedPhotos }, authToken));
+        markFieldsSaved({ propertyImages: updatedPhotos });
+      }
+      if (failed) {
+        setStepError(`${failed} of ${files.length} photo${files.length === 1 ? '' : 's'} failed to upload${reason ? `: ${reason}` : '.'}`);
+      }
     } catch (err) {
       console.error('[Upload error]', err);
       setStepError(err.message || 'Image upload failed.');
     } finally {
       setUploadingImage(false);
-      e.target.value = '';
+      input.value = '';
     }
   };
 
   const handleRemoveImage = async (indexToRemove) => {
-    const updatedPhotos = formData.propertyImages.filter((_, i) => i !== indexToRemove);
-    setFormData((prev) => ({ ...prev, propertyImages: updatedPhotos }));
+    if (uploadingImage) return;
+    const updatedPhotos = imagesRef.current.filter((_, i) => i !== indexToRemove);
+    setImages(updatedPhotos);
     if (listingId && authToken) {
       try {
-        await cmpConnectApi.updateListing(listingId, { propertyImages: updatedPhotos }, authToken);
+        await withoutMarkingSaved(() => cmpConnectApi.updateListing(listingId, { propertyImages: updatedPhotos }, authToken));
+        markFieldsSaved({ propertyImages: updatedPhotos });
       } catch (err) {
         console.error('[Remove image error]', err);
+        setStepError(err.message || 'Could not remove the photo.');
       }
     }
   };
 
-  // Cloudinary Direct Upload for Documents
+  // Cloudinary Direct Upload for Documents (har document apni jagah — ek saath kai upload ho sakte hain)
   const handleDocUpload = async (docKey, e) => {
     const file = e.target.files?.[0];
+    const input = e.target;
     if (!file) return;
     if (!listingId) {
       setStepError('Please complete Step 1 first to initialize the property.');
       return;
     }
 
-    setUploadingDocKey(docKey);
     setStepError(null);
+    const pre = validateUploadFiles([file], { ...rulesFrom(null, 'documents'), noun: 'document' });
+    if (!pre.ok) { setStepError(pre.error); input.value = ''; return; }
 
+    setUploadingDocKeys((prev) => new Set(prev).add(docKey));
     try {
       const sigRes = await cmpConnectApi.getListingUploadSignature(listingId, authToken);
       const sig = sigRes?.data?.docs;
       if (!sig) throw new Error('Could not get doc upload signature.');
+      const check = validateUploadFiles([file], { ...rulesFrom(sigRes?.data, 'documents'), noun: 'document' });
+      if (!check.ok) throw new Error(check.error);
 
       const uploaded = await cmpConnectApi.uploadListingFileToCloudinary(file, sig);
-      const updatedDocs = {
-        ...formData.documents,
-        [docKey]: { url: uploaded.url, public_id: uploaded.public_id, fileName: file.name }
-      };
+      const entry = { url: uploaded.url, public_id: uploaded.public_id, fileName: file.name };
 
-      setFormData((prev) => ({ ...prev, documents: updatedDocs }));
+      setFormData((prev) => ({ ...prev, documents: { ...prev.documents, [docKey]: entry } }));
 
-      await cmpConnectApi.updateListing(
-        listingId,
-        {
-          documents: {
-            [docKey]: { url: uploaded.url, public_id: uploaded.public_id, fileName: file.name }
-          }
-        },
-        authToken
-      );
+      await withoutMarkingSaved(() => cmpConnectApi.updateListing(listingId, { documents: { [docKey]: entry } }, authToken));
+      markFieldsSaved((b) => ({ documents: { ...(b.documents || {}), [docKey]: entry } }));
     } catch (err) {
       console.error('[Doc upload error]', err);
       setStepError(err.message || 'Document upload failed.');
     } finally {
-      setUploadingDocKey(null);
-      e.target.value = '';
+      setUploadingDocKeys((prev) => { const next = new Set(prev); next.delete(docKey); return next; });
+      input.value = '';
     }
   };
 
   const handleRemoveDoc = async (docKey) => {
-    const updatedDocs = { ...formData.documents };
-    delete updatedDocs[docKey];
-    setFormData((prev) => ({ ...prev, documents: updatedDocs }));
+    if (uploadingDocKeys.has(docKey)) return;
+    const dropKey = (docs) => { const next = { ...(docs || {}) }; delete next[docKey]; return next; };
+    setFormData((prev) => ({ ...prev, documents: dropKey(prev.documents) }));
 
     if (listingId && authToken) {
       try {
-        await cmpConnectApi.updateListing(listingId, { documents: { [docKey]: null } }, authToken);
+        await withoutMarkingSaved(() => cmpConnectApi.updateListing(listingId, { documents: { [docKey]: null } }, authToken));
+        markFieldsSaved((b) => ({ documents: dropKey(b.documents) }));
       } catch (err) {
         console.error('[Remove doc error]', err);
       }
@@ -791,7 +809,7 @@ export default function AddPropertyPage() {
               <li key={st.num}>
                 <button
                   type="button"
-                  disabled={isStepSaving || (st.num > 1 && !listingId)}
+                  disabled={isStepSaving || isUploading || (st.num > 1 && !listingId)}
                   onClick={() => { if (st.num !== currentStep) handleContinue(st.num); }}
                   style={{
                     width: '100%',
@@ -1141,7 +1159,11 @@ export default function AddPropertyPage() {
                   value={formData.propertyLocation}
                   locationId={formData.locationId}
                   onChange={({ locationId, propertyLocation }) =>
-                    setFormData((prev) => ({ ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '' }))}
+                    // Doosri jagah chuni → purana unit number us building ka nahi raha
+                    setFormData((prev) => ({
+                      ...prev, locationId, propertyLocation, propertyLatitude: '', propertyLongitude: '',
+                      ...(prev.locationId && prev.locationId !== locationId ? { unitNumber: '' } : {})
+                    }))}
                 />
               </div>
 
@@ -1494,6 +1516,7 @@ export default function AddPropertyPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveImage(idx)}
+                          disabled={uploadingImage}
                           style={{
                             position: 'absolute',
                             top: '4px',
@@ -1523,7 +1546,7 @@ export default function AddPropertyPage() {
                 <div style={{ display: 'grid', gap: '10px', marginTop: '6px' }}>
                   {documentList.map((doc) => {
                     const uploadedDoc = formData.documents[doc.key];
-                    const isDocUploading = uploadingDocKey === doc.key;
+                    const isDocUploading = uploadingDocKeys.has(doc.key);
 
                     return (
                       <div
@@ -1697,7 +1720,7 @@ export default function AddPropertyPage() {
             <button
               type="button"
               className="btn btn-ghost"
-              disabled={currentStep === 1 || isStepSaving}
+              disabled={currentStep === 1 || isStepSaving || isUploading}
               onClick={() => setCurrentStep((prev) => Math.max(1, prev - 1))}
             >
               <ArrowLeft size={15} />
@@ -1708,7 +1731,8 @@ export default function AddPropertyPage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={isStepSaving}
+                disabled={isStepSaving || isUploading}
+                title={isUploading ? 'Wait for the upload to finish' : undefined}
                 onClick={handleContinue}
               >
                 {isStepSaving ? (
@@ -1727,7 +1751,7 @@ export default function AddPropertyPage() {
               <button
                 type="button"
                 className="btn btn-accent"
-                disabled={isSubmitting || submitIssues.length > 0}
+                disabled={isSubmitting || isUploading || submitIssues.length > 0}
                 onClick={handleFinalSubmit}
               >
                 {isSubmitting ? (

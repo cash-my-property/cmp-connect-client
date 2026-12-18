@@ -104,6 +104,8 @@ export default function LocationPicker({
   const [browseRows, setBrowseRows] = useState([]);
   const [browseTotal, setBrowseTotal] = useState(0);
   const [browseLoading, setBrowseLoading] = useState(false);
+  const [browseError, setBrowseError] = useState(null); // { parent, trail } — retry ke liye
+  const browseSeq = useRef(0);
 
   const boxRef = useRef(null);
   const inputRef = useRef(null);
@@ -244,19 +246,25 @@ export default function LocationPicker({
   };
 
   // Browse: emirates → children (first 300 + total); trail from the row's ancestors[]
+  // Sequence guard: sirf aakhri click ka jawab lagta hai (purana slow jawab naye trail ke neeche na aaye)
   const loadChildren = useCallback(async (parent, trail) => {
+    const seq = ++browseSeq.current;
     setBrowseLoading(true);
+    setBrowseError(null);
     setBrowseTrail(trail);
     try {
       const res = await cmpConnectApi.getLocationChildren(parent?.id || undefined);
+      if (seq !== browseSeq.current) return;
       const rows = Array.isArray(res?.data) ? res.data : [];
       setBrowseRows(rows);
       setBrowseTotal(res?.total ?? rows.length);
     } catch {
+      if (seq !== browseSeq.current) return;
       setBrowseRows([]);
       setBrowseTotal(0);
+      setBrowseError({ parent, trail });
     } finally {
-      setBrowseLoading(false);
+      if (seq === browseSeq.current) setBrowseLoading(false);
     }
   }, []);
 
@@ -412,7 +420,13 @@ export default function LocationPicker({
             {browseRows.map((loc) => (
               <LocationRow key={loc.id} loc={loc} onPick={pick} onDrill={isLeaf(loc) ? null : drill} />
             ))}
-            {!browseLoading && !browseRows.length && <div className="lp-note">Nothing inside this location.</div>}
+            {!browseLoading && browseError && (
+              <div className="lp-note" role="alert">
+                Could not load these locations.{' '}
+                <button type="button" className="lp-link" onClick={() => loadChildren(browseError.parent, browseError.trail)}>Retry</button>
+              </div>
+            )}
+            {!browseLoading && !browseError && !browseRows.length && <div className="lp-note">Nothing inside this location.</div>}
           </div>
           {browseRows.length > 0 && (
             <div className="lp-note">

@@ -8,6 +8,12 @@ import { cmpConnectApi } from '../../services/cmpConnectApi';
 // GET /auth/2fa · POST /auth/2fa/app/setup → /app/enable · /email/enable · /disable · /backup-codes
 const METHOD_LABEL = { OFF: 'Off', EMAIL: 'Email code', APP: 'Authenticator app' };
 
+// Backup code bina dash ke (abcd1234) → abcd-1234; backend sirf dash wala hash milata hai
+export function normalizeTwoFactorCode(raw) {
+  const c = String(raw || '').trim().toLowerCase();
+  return /^[0-9a-f]{8}$/.test(c) ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
+}
+
 export default function MyTwoFactor({ email, onNotice }) {
   const [status, setStatus] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -89,7 +95,7 @@ export default function MyTwoFactor({ email, onNotice }) {
     setBusy('disable');
     setError('');
     try {
-      await cmpConnectApi.disableTwoFactor({ password, code: method === 'APP' ? code : undefined });
+      await cmpConnectApi.disableTwoFactor({ password, code: method === 'APP' ? normalizeTwoFactorCode(code) : undefined });
       resetForms();
       setCodes(null);
       onNotice?.('Two-factor authentication is off for your sign-in.');

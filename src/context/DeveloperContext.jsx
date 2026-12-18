@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { useApp } from './AppContext';
 import { normalizeDocuments } from '../utils/projectDocuments';
 import developerApi, { saveBlob } from '../services/developerApi';
+import cmpConnectApi from '../services/cmpConnectApi';
 import {
   mapProject, mapAvailability, mapEnquiry, mapMember, mapProfile, mapHome,
   toProjectPayload, toPartialPayload, toProfilePayload, errorCode
@@ -396,9 +397,26 @@ export function DeveloperProvider({ children }) {
       ...(member.brn ? { brn: member.brn } : {})
     });
     const newId = res?.data?.id || res?.data?._id || res?.data?.member?.id;
+    // Invite ho chuka — iske baad ki PATCH fail ho to bhi "invite fail" nahi; warning wapas do
+    let warning = '';
     if (newId && (member.projectIds?.length || member.shownToBuyers)) {
-      await developerApi.updateMember(newId, { projectIds: member.projectIds, shownToBuyers: member.shownToBuyers, ...(member.brn ? { brn: member.brn } : {}) });
+      try {
+        await developerApi.updateMember(newId, { projectIds: member.projectIds, shownToBuyers: member.shownToBuyers, ...(member.brn ? { brn: member.brn } : {}) });
+      } catch (err) {
+        warning = err?.data?.message || err?.message || 'Projects and buyer visibility could not be saved.';
+      }
     }
+    await loadTeam().catch(() => {});
+    return { warning };
+  }, [loadTeam]);
+
+  const resendMemberInvite = useCallback(async (id) => {
+    await cmpConnectApi.resendInvite(id);
+    await loadTeam().catch(() => {});
+  }, [loadTeam]);
+
+  const reactivateMember = useCallback(async (id) => {
+    await developerApi.setMemberStatus(id, 'ACTIVE');
     await loadTeam();
   }, [loadTeam]);
 
@@ -520,6 +538,8 @@ export function DeveloperProvider({ children }) {
       updateMember,
       addMember,
       removeMember,
+      resendMemberInvite,
+      reactivateMember,
 
       loadProfile,
       saveProfile,
@@ -535,7 +555,7 @@ export function DeveloperProvider({ children }) {
     liveEnquiries, liveEnquiryMeta, liveTeam, liveTeamMeta, liveProfile,
     liveHome, liveAvailability, loadProjects, loadProject, loadOptions, saveProject, updateProject, updateDocument,
     deleteProject, markSoldOut, placeProject, loadAvailability, moveUnit, loadMovements, loadEnquiries, pickUpEnquiry, updateEnquiry,
-    loadTeam, loadRoles, updateMember, addMember, removeMember, loadProfile, saveProfile, loadHome, uploadFile, exportCsv
+    loadTeam, loadRoles, updateMember, addMember, removeMember, resendMemberInvite, reactivateMember, loadProfile, saveProfile, loadHome, uploadFile, exportCsv
   ]);
 
   return <DeveloperContext.Provider value={value}>{children ?? <Outlet />}</DeveloperContext.Provider>;

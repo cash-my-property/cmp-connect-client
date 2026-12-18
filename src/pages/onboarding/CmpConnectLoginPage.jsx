@@ -136,7 +136,9 @@ export default function CmpConnectLoginPage() {
     setError('');
     setLoading(true);
     try {
-      const response = await cmpConnectApi.verifyTwoFactor({ email: twoFa.email, code });
+      // Backup code bina dash (abcd1234) → abcd-1234 (backend sirf dash wala milata hai)
+      const sendCode = /^[0-9a-f]{8}$/i.test(code) ? `${code.slice(0, 4)}-${code.slice(4)}`.toLowerCase() : code.toLowerCase();
+      const response = await cmpConnectApi.verifyTwoFactor({ email: twoFa.email, code: sendCode });
       await completeLogin(response);
     } catch (err) {
       setError(err.message || 'This code is not correct or has expired. Ask for a new one.');

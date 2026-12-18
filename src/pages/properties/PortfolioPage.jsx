@@ -16,7 +16,7 @@ import cmpConnectApi from '../../services/cmpConnectApi';
 import { publicListingUrl } from '../../utils/publicLinks';
 import CardCarousel from '../../components/common/CardCarousel';
 import { publishCostConfirm, listingWasLive, planChargesCredits } from '../../components/common/CreditCost';
-import { dubaiToday } from '../../utils/dubaiTime';
+import { dubaiToday, dubaiDateToPastIso } from '../../utils/dubaiTime';
 
 import {
   Grid,
@@ -520,7 +520,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
     if (!listing) return;
     // Aaj (Dubai) chuna ho to abhi ka waqt bhejo — sirf date UTC midnight banti hai jo raat 12-4 baje 'future' lagti
     const pickedDate = markSoldModal.closedAt || dubaiToday();
-    const closedDate = pickedDate === dubaiToday() ? new Date().toISOString() : pickedDate;
+    const closedDate = dubaiDateToPastIso(pickedDate);
     setMarkSoldModal({ isOpen: false, listing: null, closedAt: '' });
 
     const isRent = String(listing.purpose || '').toUpperCase() === 'RENT';

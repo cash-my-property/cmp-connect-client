@@ -46,12 +46,14 @@ const formatDateTime = (isoString) => {
   }
 };
 
+const NATIONALITIES = ['Emirati', 'British', 'Pakistani', 'Indian', 'Lebanese', 'French'];
+
 export default function MemberProfilePage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const membersBasePath = location.pathname.startsWith('/rto') ? '/rto/members' : '/members';
-  const { authToken, account } = useApp();
+  const { authToken, account, can } = useApp();
 
   const [isLoading, setIsLoading] = useState(true);
   const [rawMember, setRawMember] = useState(null);
@@ -75,13 +77,13 @@ export default function MemberProfilePage() {
     brn: '',
     brnExpiry: '',
     bln: '',
-    otherLicense: '',
-    otherExpiry: '',
-    // About
-    experienceSince: '2026',
-    languages: 'English',
-    nationality: 'Emirati',
-    position: 'Agent',
+    otherLicence: '',
+    otherLicenceExpiry: '',
+    // About (khaali — sirf placeholder dikhate hain, DB mein farzi values nahi likhte)
+    experienceSince: '',
+    languages: '',
+    nationality: '',
+    position: '',
     linkedin: '',
     description: '',
     descriptionAr: ''
@@ -122,9 +124,9 @@ export default function MemberProfilePage() {
       otherLicence: prof.otherLicence || '',
       otherLicenceExpiry: prof.otherLicenceExpiry ? prof.otherLicenceExpiry.split('T')[0] : '',
       experienceSince: prof.experienceSince ? String(prof.experienceSince) : '',
-      languages: Array.isArray(prof.languages) ? prof.languages.join(', ') : (prof.languages || 'English, Arabic'),
-      nationality: prof.nationality || 'Emirati',
-      position: prof.position || 'Agent',
+      languages: Array.isArray(prof.languages) ? prof.languages.join(', ') : (prof.languages || ''),
+      nationality: prof.nationality || '',
+      position: prof.position || '',
       linkedin: prof.linkedin || '',
       description: prof.description || '',
       descriptionAr: prof.descriptionAr || '',
@@ -176,78 +178,94 @@ export default function MemberProfilePage() {
     }
   }, [id, authToken, account]);
 
-  const handleSaveAccount = async (e) => {
-    e?.preventDefault();
-    const targetMemberId = id || account?.id || account?._id;
-    if (!targetMemberId) return;
+  const targetMemberId = id || account?.id || account?._id;
+  const isSelf = String(targetMemberId) === String(account?.id || account?._id);
+  const isAgency = account?.accountType === 'AGENCY';
+  // Backend #canEdit: apna har koi; doosre ka team.profile_manage + Owner nahi (zyada access wale par backend 403 deta hai)
+  const targetIsOwner = String(rawMember?.role?.key || rawMember?.roleKey || '').toUpperCase() === 'OWNER';
+  const canEditMember = rawMember?.can?.editProfile ?? (isSelf || (can('team.profile_manage') && !targetIsOwner));
+  const canRequestBrn = isAgency && can('team.verification_request') && (isSelf || can('team.profile_manage'));
+  const localUaeNumber = (v) => String(v || '').replace(/[\s-]/g, '').replace(/^(\+?971|00971)/, '').replace(/^0+/, '');
 
-    setIsSaving(true);
-    try {
-      const cleanMobile = formData.phone
-        ? `${formData.phoneCode || '+971'}${formData.phone.replace(/^0+/, '').replace(/\s+/g, '')}`
-        : undefined;
-
-      await cmpConnectApi.updateMemberAccount(
-        targetMemberId,
-        {
-          firstName: formData.firstName.trim(),
-          lastName: formData.lastName.trim() || undefined,
-          mobile: cleanMobile,
-          email: formData.email.trim().toLowerCase()
-        },
-        authToken
-      );
-      alert('Account details updated successfully.');
-    } catch (err) {
-      alert(err.message || 'Failed to update account details.');
-    } finally {
-      setIsSaving(false);
-    }
+  // Dono "core" save fail par throw karte hain — "Save all" tab hi page chhodta hai jab dono kamyab hon
+  const saveAccountCore = async () => {
+    const cleanMobile = formData.phone ? `${formData.phoneCode || '+971'}${localUaeNumber(formData.phone)}` : undefined;
+    await cmpConnectApi.updateMemberAccount(
+      targetMemberId,
+      {
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        mobile: cleanMobile,
+        email: formData.email.trim().toLowerCase(),
+        // Developer accounts: BRN yahin save hota hai (agency par BRN sirf verification request se)
+        ...(!isAgency ? { brn: formData.brn.trim() || null } : {})
+      },
+      authToken
+    );
   };
 
-  const handleSaveProfile = async (e) => {
-    e?.preventDefault();
-    const targetMemberId = id || account?.id || account?._id;
-    if (!targetMemberId) return;
-
-    setIsSaving(true);
-    try {
-      const profilePayload = {
+  const saveProfileCore = async () => {
+    const orNull = (v) => (String(v ?? '').trim() ? String(v).trim() : null);
+    const phoneOrNull = (v) => (localUaeNumber(v) ? `+971${localUaeNumber(v)}` : null);
+    await cmpConnectApi.updateMemberProfile(
+      targetMemberId,
+      {
         useAccountInfo: Boolean(usePrivateInfo),
-        publicName: formData.displayedName.trim() || undefined,
-        publicEmail: formData.publicEmail.trim() || undefined,
-        publicPhone: formData.publicNumber ? `+971${formData.publicNumber.replace(/\s+/g, '')}` : undefined,
-        whatsapp: formData.whatsapp ? `+971${formData.whatsapp.replace(/\s+/g, '')}` : undefined,
-        bln: formData.bln.trim() || undefined,
-        otherLicence: formData.otherLicence.trim() || undefined,
-        otherLicenceExpiry: formData.otherLicenceExpiry || undefined,
-        experienceSince: formData.experienceSince ? Number(formData.experienceSince) : undefined,
+        publicName: orNull(formData.displayedName),
+        publicEmail: orNull(formData.publicEmail),
+        publicPhone: phoneOrNull(formData.publicNumber),
+        whatsapp: phoneOrNull(formData.whatsapp),
+        bln: orNull(formData.bln),
+        otherLicence: orNull(formData.otherLicence),
+        otherLicenceExpiry: formData.otherLicenceExpiry || null,
+        experienceSince: formData.experienceSince ? Number(formData.experienceSince) : null,
         languages: formData.languages ? formData.languages.split(',').map((l) => l.trim()).filter(Boolean) : [],
-        nationality: formData.nationality.trim() || undefined,
-        position: formData.position.trim() || undefined,
-        linkedin: formData.linkedin.trim() || undefined,
-        description: formData.description.trim() || undefined,
-        descriptionAr: formData.descriptionAr.trim() || undefined
-      };
+        nationality: orNull(formData.nationality),
+        position: orNull(formData.position),
+        linkedin: orNull(formData.linkedin),
+        description: orNull(formData.description),
+        descriptionAr: orNull(formData.descriptionAr)
+      },
+      authToken
+    );
+  };
 
-      await cmpConnectApi.updateMemberProfile(targetMemberId, profilePayload, authToken);
-      alert('Public profile updated successfully.');
+  const runSave = async (fn, okText, failText) => {
+    if (!targetMemberId || !canEditMember) return false;
+    setIsSaving(true);
+    try {
+      await fn();
+      if (okText) alert(okText);
+      return true;
     } catch (err) {
-      alert(err.message || 'Failed to update public profile.');
+      alert(err?.message || failText);
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
+
+  const handleSaveAccount = (e) => { e?.preventDefault(); return runSave(saveAccountCore, 'Account details updated successfully.', 'Failed to update account details.'); };
+  const handleSaveProfile = (e) => { e?.preventDefault(); return runSave(saveProfileCore, 'Public profile updated successfully.', 'Failed to update public profile.'); };
 
   const handleSaveAll = async (e) => {
     e?.preventDefault();
-    setIsSaving(true);
+    const ok = await runSave(async () => { await saveAccountCore(); await saveProfileCore(); }, null, 'Could not save the changes.');
+    if (ok) navigate(membersBasePath); // fail par yahin raho, edits mehfooz
+  };
+
+  // Agency BRN: seedha save nahi hota — DLD verification request ke zariye
+  const [brnRequesting, setBrnRequesting] = useState(false);
+  const handleRequestBrn = async () => {
+    if (!formData.brn.trim()) { alert('Enter the BRN first.'); return; }
+    setBrnRequesting(true);
     try {
-      await handleSaveAccount();
-      await handleSaveProfile();
-      navigate(membersBasePath);
+      const res = await cmpConnectApi.requestMemberVerification(targetMemberId, { brn: formData.brn, brnExpiry: formData.brnExpiry || undefined }, authToken);
+      alert(res?.message || 'Verification requested. The BRN is updated once it is checked.');
+    } catch (err) {
+      alert(err?.message || 'Could not request verification.');
     } finally {
-      setIsSaving(false);
+      setBrnRequesting(false);
     }
   };
 
@@ -317,6 +335,7 @@ export default function MemberProfilePage() {
         </div>
 
         <div className="row" style={{ gap: '8px' }}>
+          {canEditMember ? (
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -326,6 +345,9 @@ export default function MemberProfilePage() {
             {isSaving ? <Loader2 size={14} className="spin" /> : <Save size={14} />}
             <span>Save all changes</span>
           </button>
+          ) : (
+            !isLoading && <span className="muted" style={{ fontSize: '13px' }}>View only: you can't edit this member's profile.</span>
+          )}
         </div>
       </div>
 
@@ -491,7 +513,7 @@ export default function MemberProfilePage() {
           </select>
         </div>
 
-        <button
+        {canEditMember && <button
           type="button"
           className="btn btn-outline btn-sm"
           style={{ marginTop: '16px' }}
@@ -500,7 +522,7 @@ export default function MemberProfilePage() {
         >
           {isSaving ? <Loader2 size={13} className="spin" /> : null}
           <span>Save account details</span>
-        </button>
+        </button>}
       </section>
 
       {/* SECTION 2: Public profile */}
@@ -704,18 +726,32 @@ export default function MemberProfilePage() {
                 <input
                   type="text"
                   value={formData.brn}
+                  readOnly={isAgency && !canRequestBrn}
                   onChange={(e) => setFormData({ ...formData, brn: e.target.value })}
                 />
               </div>
-              <div>
-                <label>BRN expiry date</label>
-                <input
-                  type="date"
-                  value={formData.brnExpiry}
-                  onChange={(e) => setFormData({ ...formData, brnExpiry: e.target.value })}
-                />
-              </div>
+              {isAgency && (
+                <div>
+                  <label>BRN expiry date</label>
+                  <input
+                    type="date"
+                    value={formData.brnExpiry}
+                    readOnly={!canRequestBrn}
+                    onChange={(e) => setFormData({ ...formData, brnExpiry: e.target.value })}
+                  />
+                </div>
+              )}
             </div>
+            {isAgency && (
+              <p className="muted" style={{ fontSize: '12.5px', margin: '8px 0 0' }}>
+                The BRN is saved only after it is verified against the DLD list.{' '}
+                {canRequestBrn ? (
+                  <button type="button" className="btn btn-outline btn-sm" style={{ marginLeft: 6 }} onClick={handleRequestBrn} disabled={brnRequesting || !formData.brn.trim()}>
+                    {brnRequesting ? 'Requesting…' : 'Request verification'}
+                  </button>
+                ) : 'Ask a manager to request verification.'}
+              </p>
+            )}
 
             {/* About Me */}
             <h3 style={{ fontSize: '14.5px', margin: '22px 0 10px', fontWeight: 700 }}>
@@ -728,20 +764,17 @@ export default function MemberProfilePage() {
                   value={formData.experienceSince}
                   onChange={(e) => setFormData({ ...formData, experienceSince: e.target.value })}
                 >
-                  <option value="2026">2026</option>
-                  <option value="2025">2025</option>
-                  <option value="2024">2024</option>
-                  <option value="2023">2023</option>
-                  <option value="2022">2022</option>
-                  <option value="2020">2020</option>
-                  <option value="2018">2018</option>
-                  <option value="2015">2015</option>
+                  <option value="">Not set</option>
+                  {Array.from({ length: new Date().getFullYear() - 1950 + 1 }, (_, i) => String(new Date().getFullYear() - i)).map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
                 </select>
               </div>
               <div>
                 <label>Spoken languages</label>
                 <input
                   type="text"
+                  placeholder="English, Arabic"
                   value={formData.languages}
                   onChange={(e) => setFormData({ ...formData, languages: e.target.value })}
                 />
@@ -752,6 +785,10 @@ export default function MemberProfilePage() {
                   value={formData.nationality}
                   onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}
                 >
+                  <option value="">Not set</option>
+                  {formData.nationality && !NATIONALITIES.includes(formData.nationality) && (
+                    <option value={formData.nationality}>{formData.nationality}</option>
+                  )}
                   <option value="Emirati">Emirati</option>
                   <option value="British">British</option>
                   <option value="Pakistani">Pakistani</option>
@@ -764,6 +801,7 @@ export default function MemberProfilePage() {
                 <label>Position</label>
                 <input
                   type="text"
+                  placeholder="Agent"
                   value={formData.position}
                   onChange={(e) => setFormData({ ...formData, position: e.target.value })}
                 />
@@ -787,7 +825,7 @@ export default function MemberProfilePage() {
               </div>
             </div>
 
-            <button
+            {canEditMember && <button
               type="button"
               className="btn btn-primary btn-sm"
               style={{ marginTop: '20px' }}
@@ -796,7 +834,7 @@ export default function MemberProfilePage() {
             >
               {isSaving ? <Loader2 size={14} className="spin" /> : null}
               <span>Save public profile</span>
-            </button>
+            </button>}
           </div>
         )}
       </section>

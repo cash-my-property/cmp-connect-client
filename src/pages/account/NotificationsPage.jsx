@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from '../../components/common/Feedback';
 import { SkeletonList } from '../../components/common/Skeleton';
 import { useNavigate } from 'react-router-dom';
@@ -99,22 +99,42 @@ export default function NotificationsPage() {
 
   const notifications = liveItems;
 
-  // page=1 → replace, warna append (Load more)
-  const loadLive = useCallback(async (page = 1) => {
+  // page=1 → replace, warna append (Load more). { merge: true } (real-time) → naye upar jorro, baaki loaded pages rakho.
+  // replaceGen: replace ke baad koi purana append/merge jawab na lage; reqSeq: loading sirf aakhri request band kare.
+  const replaceGenRef = useRef(0);
+  const reqSeqRef = useRef(0);
+  const loadLive = useCallback(async (page = 1, { merge = false } = {}) => {
     if (!authToken) return;
+    const replace = page === 1 && !merge;
+    if (replace) replaceGenRef.current += 1;
+    const gen = replaceGenRef.current;
+    const seq = ++reqSeqRef.current;
     setLiveLoading(true);
     setLiveError(null);
+    const dedupe = (list) => { const seen = new Set(); return list.filter((n) => (seen.has(n.id) ? false : seen.add(n.id))); };
     try {
       const res = await cmpConnectApi.listNotifications({ page, limit: LIVE_PAGE_LIMIT }, authToken);
+      if (gen !== replaceGenRef.current) return; // beech mein poori list dobara aa gayi
       const rows = (Array.isArray(res?.data) ? res.data : []).map(mapLiveNotification);
-      setLiveItems((prev) => (page === 1 ? rows : [...prev, ...rows]));
       setLiveUnread(Number(res?.unread) || 0);
-      setLivePage(Number(res?.pagination?.page) || page);
-      setLivePages(Number(res?.pagination?.pages) || 1);
+      if (replace) {
+        setLiveItems(dedupe(rows));
+        setLivePage(1);
+        setLivePages(Number(res?.pagination?.pages) || 1);
+      } else if (merge) {
+        // Naye items upar; pehle se loaded pages wahi rahen (livePage nahi badalta)
+        setLiveItems((prev) => dedupe([...rows, ...prev]));
+        setLivePages((p) => Math.max(p, Number(res?.pagination?.pages) || 1));
+      } else {
+        setLiveItems((prev) => dedupe([...prev, ...rows]));
+        setLivePage((p) => Math.max(p, Number(res?.pagination?.page) || page));
+        setLivePages(Number(res?.pagination?.pages) || 1);
+      }
     } catch (err) {
+      if (gen !== replaceGenRef.current) return;
       setLiveError(err?.message || 'Could not load notifications.');
     } finally {
-      setLiveLoading(false);
+      if (seq === reqSeqRef.current) setLiveLoading(false);
     }
   }, [authToken]);
 
@@ -122,7 +142,8 @@ export default function NotificationsPage() {
     loadLive(1);
   }, [loadLive]);
   // Real-time: nayi notification / reconnect → pehla page dobara
-  useRealtime(['notification:new', RT_RESYNC], () => loadLive(1));
+  useRealtime('notification:new', () => loadLive(1, { merge: true }));
+  useRealtime(RT_RESYNC, () => loadLive(1));
 
   // Prefs tab khule tab load karo (live only)
   useEffect(() => {

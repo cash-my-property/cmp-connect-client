@@ -14,15 +14,11 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
-import { dubaiToday, toDubaiParts } from '../../utils/dubaiTime';
+import { dubaiToday, toDubaiParts, dubaiDateToPastIso } from '../../utils/dubaiTime';
 
 // Form ki date (Dubai) → API value. Date-only ko backend UTC midnight samajhta hai aur "> now" check karta hai,
 // is liye aaj = abhi ka waqt; purani date = us din Dubai dopahar (din nahi badalta)
-function dealDateIso(date) {
-  if (!date) return date;
-  if (date === dubaiToday()) return new Date().toISOString();
-  return new Date(`${date}T12:00:00+04:00`).toISOString();
-}
+const dealDateIso = dubaiDateToPastIso;
 
 // Backend markSold sirf yahi statuses band karta hai
 const CLOSABLE_STATUSES = ['LIVE', 'UNPUBLISHED', 'EXPIRED'];
@@ -113,13 +109,18 @@ export default function RecordDealModal({
         const byId = String((by && typeof by === 'object' ? by.id || by._id : by) || l.agentId || '');
         return !myId || !byId || byId === myId;
       };
-      cmpConnectApi.listListings({ limit: 100 })
-        .then((res) => {
-          if (Array.isArray(res?.data)) {
-            setAvailableListings(res.data.filter((l) => CLOSABLE_STATUSES.includes(l.status) && isMine(l)));
-          }
-        })
-        .catch(() => {});
+      // Server par hi apni listings (agentId) — company ki pehli 100 mein dhoondne se apni chhoot jati thi
+      (async () => {
+        const all = [];
+        for (let page = 1; page <= 10; page += 1) {
+          const res = await cmpConnectApi.listListings({ limit: 100, page, ...(myId ? { agentId: myId } : {}) });
+          const rows = Array.isArray(res?.data) ? res.data : [];
+          all.push(...rows);
+          const total = Number(res?.pagination?.total ?? 0);
+          if (rows.length < 100 || all.length >= total) break;
+        }
+        setAvailableListings(all.filter((l) => CLOSABLE_STATUSES.includes(l.status) && isMine(l)));
+      })().catch(() => {});
     }
   }, [isOpen, listing, initialData, account]);
 

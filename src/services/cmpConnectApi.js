@@ -254,9 +254,19 @@ async function apiRequest(endpoint, options = {}) {
       throw err;
     }
 
+    // 200 magar HTML (proxy / SPA fallback) → kamyabi nahi; warna page khaali "sab theek" dikhata
+    if (typeof data === 'string' && /^\s*</.test(data)) {
+      const err = new Error('The server sent an unexpected response. Please try again in a moment.');
+      err.status = response.status;
+      err.rawMessage = data.slice(0, 200);
+      err.data = null;
+      throw err;
+    }
+
     // Kuch save hua (form / listing / RTO / project) → "unsaved changes" wale page apni baseline taaza karen
+    // body bhi detail mein: page dekh sake ke kya save hua (sirf photo upload ≠ poora form)
     if (method !== 'GET' && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('cmp:saved', { detail: { endpoint: endpoint.split('?')[0], method } }));
+      window.dispatchEvent(new CustomEvent('cmp:saved', { detail: { endpoint: endpoint.split('?')[0], method, body: typeof options.body === 'string' ? options.body : null } }));
     }
 
     return data;

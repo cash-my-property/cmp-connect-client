@@ -112,10 +112,15 @@ export default function EntriesPage() {
   const [loadMoreError, setLoadMoreError] = useState('');
   // Har fetch ka id — sirf taaza jawab lagta hai (filter badla / refresh aur Load more takraye to purana chhod do)
   const entriesReqRef = useRef(0);
+  const moreInFlightRef = useRef(false);
+  const scheduleRefreshRef = useRef(null);
   const fetchEntries = useCallback(
     async (silent = false, { more = false } = {}) => {
+      // Load more chal raha ho to chupka refresh baad mein (warna Load more ka jawab phenk diya jata)
+      if (silent && !more && moreInFlightRef.current) { scheduleRefreshRef.current?.(); return; }
       const reqId = ++entriesReqRef.current;
       const isLatest = () => reqId === entriesReqRef.current;
+      if (more) moreInFlightRef.current = true;
       if (more) { setLoadingMore(true); setLoadMoreError(''); }
       else if (!silent) setIsLoading(true);
       else setIsRefreshing(true);
@@ -169,6 +174,7 @@ export default function EntriesPage() {
             : err.message || 'Failed to load entries from server.'
         );
       } finally {
+        if (more) moreInFlightRef.current = false;
         if (isLatest()) {
           setIsLoading(false);
           setIsRefreshing(false);
@@ -184,12 +190,18 @@ export default function EntriesPage() {
   }, [fetchEntries]);
   // Real-time: nayi offer / status badla → list chupke se taaza
   // Live auction mein offers ki barish: 1.5s mein ek hi refresh (har offer par saare pages nahi)
+  // Timer hamesha taaza fetchEntries chalaye (filter badla ho to naya filter — purana closure nahi)
   const rtTimerRef = useRef(null);
-  useRealtime(['rto:offer', 'rto:status', RT_RESYNC], () => {
+  const fetchEntriesRef = useRef(fetchEntries);
+  fetchEntriesRef.current = fetchEntries;
+  const scheduleRefresh = useCallback(() => {
     clearTimeout(rtTimerRef.current);
-    rtTimerRef.current = setTimeout(() => fetchEntries(true), 1500);
-  });
-  useEffect(() => () => clearTimeout(rtTimerRef.current), []);
+    rtTimerRef.current = setTimeout(() => fetchEntriesRef.current(true), 1500);
+  }, []);
+  scheduleRefreshRef.current = scheduleRefresh;
+  useRealtime(['rto:offer', 'rto:status', RT_RESYNC], scheduleRefresh);
+  // Filter badla → pending chupka refresh bekaar (naya load khud chal raha hai)
+  useEffect(() => () => clearTimeout(rtTimerRef.current), [fetchEntries]);
 
   // Periodic ticker for live countdowns
   const [, setTick] = useState(0);

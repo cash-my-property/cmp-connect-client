@@ -40,7 +40,7 @@ function Switch({ checked, onChange, disabled, label }) {
 export default function DeveloperTeamPage() {
   const {
     isLive, team, teamSummary, assignableProjects, projectName, loadTeam, loadRoles, roles,
-    updateMember, addMember, removeMember, companyName
+    updateMember, addMember, removeMember, resendMemberInvite, reactivateMember, companyName
   } = useDeveloper();
   const { account } = useApp();
   const { loading, error, reload } = useLoad(async () => { await loadTeam(); await loadRoles(); });
@@ -102,10 +102,12 @@ export default function DeveloperTeamPage() {
     setSaving(true);
     try {
       if (d.isNew) {
-        await addMember(isLive
+        const out = await addMember(isLive
           ? { firstName: d.firstName.trim(), lastName: d.lastName.trim(), email: d.email.trim(), mobile: d.mobile.trim(), roleId: d.roleId, brn: brn || undefined, projectIds: d.projectIds, shownToBuyers: d.shownToBuyers }
           : { ...d, isNew: undefined, name: d.name.trim(), email: d.email.trim(), brn: brn.toUpperCase() });
-        setNotice({ tone: 'success', text: `Invite sent to ${d.email.trim()}.` });
+        setNotice(out?.warning
+          ? { tone: 'danger', text: `Invite sent to ${d.email.trim()}, but some details weren't saved: ${out.warning} Use Edit to try again.` }
+          : { tone: 'success', text: `Invite sent to ${d.email.trim()}.` });
       } else {
         await updateMember(d.id, isLive
           ? { brn: brn || null, projectIds: d.projectIds, shownToBuyers: d.shownToBuyers, languages: d.languages }
@@ -129,6 +131,30 @@ export default function DeveloperTeamPage() {
     try {
       await removeMember(m.id);
       setNotice({ tone: 'success', text: `${m.name} ${isLive ? 'deactivated' : 'removed'}.` });
+    } catch (err) {
+      setNotice({ tone: 'danger', text: errorMessage(err) });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const onResend = async (m) => {
+    setBusy(m.id);
+    try {
+      await resendMemberInvite(m.id);
+      setNotice({ tone: 'success', text: `Invite resent to ${m.email}.` });
+    } catch (err) {
+      setNotice({ tone: 'danger', text: errorMessage(err) });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const onReactivate = async (m) => {
+    setBusy(m.id);
+    try {
+      await reactivateMember(m.id);
+      setNotice({ tone: 'success', text: `${m.name} reactivated.` });
     } catch (err) {
       setNotice({ tone: 'danger', text: errorMessage(err) });
     } finally {
@@ -303,10 +329,16 @@ export default function DeveloperTeamPage() {
                   <td>
                     <div className="row" style={{ gap: 6 }}>
                       <button type="button" className="btn btn-outline btn-sm" onClick={() => openEdit(m)}>Edit</button>
+                      {isLive && m.status === 'Invited' && (
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy === m.id} onClick={() => onResend(m)}>Resend invite</button>
+                      )}
                       {!isOwner(m) && m.status !== 'Inactive' && (
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy === m.id} onClick={() => onRemove(m)}>
                           {isLive ? 'Deactivate' : 'Remove'}
                         </button>
+                      )}
+                      {isLive && !isOwner(m) && m.status === 'Inactive' && (
+                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy === m.id} onClick={() => onReactivate(m)}>Reactivate</button>
                       )}
                     </div>
                   </td>

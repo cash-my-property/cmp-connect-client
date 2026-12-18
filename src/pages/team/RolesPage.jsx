@@ -66,6 +66,9 @@ export default function RolesPage() {
 
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [editingRoleId, setEditingRoleId] = useState(null);
+  // Edit: role ki asli permissions + woh jo editor ke paas nahi (backend aisi list par 403 deta hai)
+  const [editingOriginalPerms, setEditingOriginalPerms] = useState([]);
+  const [editingOutOfReach, setEditingOutOfReach] = useState([]);
   const [roleForm, setRoleForm] = useState({
     name: '',
     description: '',
@@ -110,6 +113,8 @@ export default function RolesPage() {
       baseRoleKey: role.baseRoleKey || 'AGENT',
       permissions: role.permissions || []
     });
+    setEditingOriginalPerms(role.permissions || []);
+    setEditingOutOfReach((role.permissions || []).filter((p) => !userHasPerm(p)));
     setEditingRoleId(role.id);
     setRoleModalError(null);
     setIsRoleModalOpen(true);
@@ -128,6 +133,7 @@ export default function RolesPage() {
 
   const togglePermission = (permKey) => {
     if (!userHasPerm(permKey)) return;
+    if (editingRoleId && editingOutOfReach.length) return; // permissions locked (naam/description badal sakte hain)
     setRoleForm((prev) => {
       const has = prev.permissions.includes(permKey);
       return {
@@ -155,7 +161,11 @@ export default function RolesPage() {
           {
             name: roleForm.name.trim(),
             description: roleForm.description.trim(),
-            permissions: roleForm.permissions
+            // Permissions sirf tab bhejo jab badli hon aur sab editor ke bas mein hon (warna rename bhi 403)
+            ...(!editingOutOfReach.length &&
+            (roleForm.permissions.length !== editingOriginalPerms.length || roleForm.permissions.some((p) => !editingOriginalPerms.includes(p)))
+              ? { permissions: roleForm.permissions }
+              : {})
           },
           authToken
         );
@@ -444,6 +454,12 @@ export default function RolesPage() {
               </button>
             </div>
 
+            {editingRoleId && editingOutOfReach.length > 0 && (
+              <p className="muted" style={{ fontSize: '13px', margin: '0 0 12px' }}>
+                This role has permissions you don't have, so you can rename it or change its description, but not its permissions.
+              </p>
+            )}
+
             {roleModalError && (
               <div
                 className="card"
@@ -558,7 +574,7 @@ export default function RolesPage() {
                                 <input
                                   type="checkbox"
                                   checked={isChecked}
-                                  disabled={!isAllowed}
+                                  disabled={!isAllowed || (Boolean(editingRoleId) && editingOutOfReach.length > 0)}
                                   onChange={() => togglePermission(p.key)}
                                 />
                                 <span>{p.label}</span>

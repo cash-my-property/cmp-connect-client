@@ -33,6 +33,30 @@ export default function useUnsavedChanges(value, { ready = true, saveEndpoint = 
     setTimeout(take, 500);
   }, []);
 
+  // Sirf kuch fields save huye (jaise photo upload ka PATCH) → baseline mein sirf wahi badlo,
+  // baqi likhe hue (save na huye) fields "unsaved" hi rahen
+  const markFieldsSaved = useCallback((fields) => {
+    if (baseline.current == null || !fields) return;
+    try {
+      const base = JSON.parse(baseline.current);
+      // fields = object, ya (savedBaseline) => object (jaise ek document key)
+      const patch = typeof fields === 'function' ? fields(base) : fields;
+      baseline.current = snap({ ...base, ...patch });
+      force((n) => n + 1);
+    } catch { /* baseline JSON nahi — chhod do */ }
+  }, []);
+
+  // Is kaam ke dauran aane wale cmp:saved ko poora "saved" na maano (upload / remove jaise partial PATCH)
+  const suppressRef = useRef(0);
+  const withoutMarkingSaved = useCallback(async (fn) => {
+    suppressRef.current += 1;
+    try {
+      return await fn();
+    } finally {
+      suppressRef.current -= 1;
+    }
+  }, []);
+
   const dirty = Boolean(enabled && ready && baseline.current != null && snap(value) !== baseline.current);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -41,6 +65,7 @@ export default function useUnsavedChanges(value, { ready = true, saveEndpoint = 
   useEffect(() => {
     if (!saveEndpoint) return undefined;
     const on = (e) => {
+      if (suppressRef.current > 0) return;
       const ep = e.detail?.endpoint || '';
       if (saveEndpoint instanceof RegExp ? saveEndpoint.test(ep) : ep.includes(saveEndpoint)) markClean();
     };
@@ -89,5 +114,5 @@ export default function useUnsavedChanges(value, { ready = true, saveEndpoint = 
     return () => document.removeEventListener('click', on, true);
   }, [navigate]);
 
-  return { dirty, markClean };
+  return { dirty, markClean, markFieldsSaved, withoutMarkingSaved };
 }

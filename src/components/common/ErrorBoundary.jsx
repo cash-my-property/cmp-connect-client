@@ -16,6 +16,13 @@ export default class ErrorBoundary extends React.Component {
     this.setState({ errorInfo });
   }
 
+  // resetKey badle (route change) → error saaf, naya page normal chale
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null, errorInfo: null });
+    }
+  }
+
   handleReload = () => {
     window.location.reload();
   };
@@ -64,10 +71,13 @@ export default class ErrorBoundary extends React.Component {
               Something went wrong loading this view
             </h2>
             <p className="muted" style={{ margin: '0 0 16px', fontSize: '14px', lineHeight: 1.5 }}>
-              {this.state.error?.message || 'An unexpected error occurred while rendering this page.'}
+              {/* Asli error / stack sirf development mein — users ko code ki tafseel nahi */}
+              {import.meta.env.DEV && this.state.error?.message
+                ? this.state.error.message
+                : 'An unexpected error occurred on this page. Try reloading, or go to another page from the menu.'}
             </p>
 
-            {this.state.errorInfo && (
+            {import.meta.env.DEV && this.state.errorInfo && (
               <details
                 style={{
                   textAlign: 'start',

@@ -54,3 +54,15 @@ export function formatDubaiDate(value, opts = {}) {
   if (isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-GB', { timeZone: DUBAI_TZ, day: 'numeric', month: 'short', year: 'numeric', ...opts });
 }
+
+// Deal / close date (date input) → ISO the backend accepts ("future nahi").
+// Aaj: 10 min pehle (device ki ghari thori aage ho to bhi), magar aaj ki Dubai date se peeche nahi.
+// Pichli date: us din Dubai dopahar 12 baje.
+export function dubaiDateToPastIso(date) {
+  if (!date) return date;
+  if (date === dubaiToday()) {
+    const dayStart = new Date(`${date}T00:00:01+04:00`).getTime();
+    return new Date(Math.max(dayStart, Date.now() - 10 * 60 * 1000)).toISOString();
+  }
+  return new Date(`${date}T12:00:00+04:00`).toISOString();
+}

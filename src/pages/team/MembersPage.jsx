@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import usePersistentState from '../../hooks/usePersistentState';
-import { toast } from '../../components/common/Feedback';
+import { toast, confirmDialog } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
@@ -27,7 +27,8 @@ import { cmpConnectApi } from '../../services/cmpConnectApi';
 import { assignableRoles } from '../../utils/permissions';
 import Avatar from '../../components/ui/Avatar';
 
-const PHONE_CODES = ['+971', '+966', '+974', '+44', '+91', '+92'];
+// Backend phoneRule sirf UAE numbers maanta hai
+const PHONE_CODES = ['+971'];
 const splitPhone = (full) => {
   if (!full) return { code: '+971', number: '' };
   const str = String(full).trim();
@@ -652,6 +653,7 @@ export default function MembersPage() {
     try {
       await cmpConnectApi.resendInvite(member.id, authToken);
       showNotice(`Invite resent to ${member.email}.`);
+      fetchMembers(); // "expired" wali halat taaza ho
     } catch (err) {
       showNotice(err.message || 'Failed to resend invite.', true);
     }
@@ -687,6 +689,7 @@ export default function MembersPage() {
   // Handle Status Toggle (Deactivate / Reactivate)
   const handleToggleStatus = async (member, targetStatus) => {
     setActiveActionMenuId(null);
+    if (targetStatus === 'INACTIVE' && !(await confirmDialog(`Deactivate ${member.fullName || member.name || 'this member'}? They are signed out everywhere and can't log in until reactivated.`))) return;
     try {
       const res = await cmpConnectApi.setMemberStatus(member.id, targetStatus, authToken);
       const updated = res?.data;
@@ -1160,7 +1163,7 @@ export default function MembersPage() {
                               )}
 
                               {/* Request BRN verification */}
-                              {isAgency && m.verificationStatus !== 'VERIFIED' && m.verificationStatus !== 'PENDING' && can('team.verification_request') && (
+                              {isAgency && m.verificationStatus !== 'VERIFIED' && m.verificationStatus !== 'PENDING' && can('team.verification_request') && can('team.profile_manage') && (
                                 <button
                                   type="button"
                                   className="menu-item"
@@ -1380,7 +1383,8 @@ export default function MembersPage() {
                       value={splitPhone(inviteForm.mobile).number}
                       onChange={(e) => {
                         const { code } = splitPhone(inviteForm.mobile);
-                        const raw = e.target.value.replace(/\D/g, '').slice(0, 10);
+                        // 050… likha to shuru ka 0 hatao (+9710… backend reject karta hai)
+                        const raw = e.target.value.replace(/\D/g, '').replace(/^(971|0+)/, '').slice(0, 9);
                         setInviteForm((prev) => ({ ...prev, mobile: `${code}${raw}` }));
                       }}
                       required

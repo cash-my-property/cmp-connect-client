@@ -593,7 +593,8 @@ function useDraft(value) {
     setDraft(JSON.parse(serialized));
     setDirty(false);
   }, [serialized]);
-  return [draft, (v) => { setDraft(v); setDirty(true); }, dirty, () => { setDraft(JSON.parse(serialized)); setDirty(false); }];
+  // Setter function bhi le sakta hai (prev => ...) — upload ke baad purani draft se overwrite na ho
+  return [draft, (v) => { setDraft((prev) => (typeof v === 'function' ? v(prev) : v)); setDirty(true); }, dirty, () => { setDraft(JSON.parse(serialized)); setDirty(false); }];
 }
 
 function SaveRow({ dirty, saving, onSave, onReset, message }) {
@@ -642,9 +643,9 @@ function PhotosTab({ project, updateProject, uploadFile, canEdit = true }) {
       <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <PhotoManager
           photos={media.photos}
-          onChange={(photos) => { setMessage(null); setMedia({ ...media, photos }); }}
+          onChange={(photos) => { setMessage(null); setMedia((prev) => ({ ...prev, photos })); }}
           brochure={media.brochure}
-          onBrochure={(brochure) => { setMessage(null); setMedia({ ...media, brochure }); }}
+          onBrochure={(brochure) => { setMessage(null); setMedia((prev) => ({ ...prev, brochure })); }}
           upload={uploadFile}
         />
       </fieldset>
@@ -681,7 +682,7 @@ function DocumentsTab({ project, updateProject, uploadFile, canEdit = true }) {
         <ProjectDocumentsEditor
           documents={docs}
           upload={uploadFile}
-          onChange={(key, patch) => { setMessage(null); setDocs({ ...docs, [key]: { ...docs[key], ...patch } }); }}
+          onChange={(key, patch) => { setMessage(null); setDocs((prev) => ({ ...prev, [key]: { ...(prev?.[key] || {}), ...patch } })); }}
         />
       </fieldset>
       {canEdit && <SaveRow dirty={dirty} saving={saving} onSave={save} onReset={reset} message={message} />}
