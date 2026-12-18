@@ -161,16 +161,22 @@ export default function DetailsStage({
           {isDeveloper ? (
             <div className="field half">
               <label htmlFor="f-developer_kind">Developer type</label>
+              {/* Record mein ho to wahi (sirf dikhane ko) — yeh step isay save nahi karta; documents isi se tay hote hain */}
               <select
                 id="f-developer_kind"
                 value={details.developerType || ''}
                 onChange={(e) => handleChange('developerType', e.target.value)}
-                required
+                disabled={Boolean(details.developerTypeFromRecord)}
               >
-                <option value="" disabled>Select…</option>
+                <option value="">Select…</option>
                 <option value="Master developer">Master developer</option>
                 <option value="Sub developer">Sub developer</option>
               </select>
+              <span className="hint">
+                {details.developerTypeFromRecord
+                  ? 'From your registration. Contact CMP if this is wrong.'
+                  : 'Used to show which documents you need.'}
+              </span>
             </div>
           ) : (
             <div className="field half">
@@ -179,14 +185,14 @@ export default function DetailsStage({
                 id="f-company_kind"
                 value={details.companyType || ''}
                 onChange={(e) => handleChange('companyType', e.target.value)}
-                required
               >
-                <option value="" disabled>Select…</option>
+                <option value="">Select…</option>
                 <option value="Real estate brokerage">Real estate brokerage</option>
                 <option value="Property management">Property management</option>
                 <option value="Holiday homes operator">Holiday homes operator</option>
                 <option value="Other">Other</option>
               </select>
+              <span className="hint">Optional. Helps us check your licence activity.</span>
             </div>
           )}
 
@@ -495,9 +501,8 @@ export default function DetailsStage({
               id="f-signatory_is_owner"
               value={details.signatoryIsOwner || ''}
               onChange={(e) => handleChange('signatoryIsOwner', e.target.value)}
-              required
             >
-              <option value="" disabled>Select…</option>
+              <option value="">Select…</option>
               <option value="Yes">Yes</option>
               <option value="No">No</option>
             </select>

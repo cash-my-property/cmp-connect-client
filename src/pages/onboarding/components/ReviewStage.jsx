@@ -220,7 +220,7 @@ export default function ReviewStage({
           </div>
           <div>
             <dt>Is the signatory the owner or a listed manager?</dt>
-            <dd>{details.signatoryIsOwner || 'Yes'}</dd>
+            <dd>{details.signatoryIsOwner || 'Not answered'}</dd>
           </div>
         </dl>
       </section>

@@ -2,8 +2,7 @@ import React from 'react';
 
 export default function SubmittedStage({
   documents,
-  onChangeDocument,
-  onDemoApprove
+  onChangeDocument
 }) {
   const uploadedDocs = Object.entries(documents).filter(([_, info]) => Boolean(info));
 
@@ -67,22 +66,22 @@ export default function SubmittedStage({
         We check your trade licence, RERA ORN and licence activity against the official records, then activate your account.
       </div>
 
-      <div className="btn-row">
-        <button
-          type="button"
-          className="btn btn-outline"
-          onClick={onChangeDocument}
-        >
-          Change a document
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={onDemoApprove}
-        >
-          Demo: mark as approved
-        </button>
-      </div>
+      {/* Submit ke baad upload link band ho jata hai — badlav CMP ke zariye. "Approved" sirf jab backend bataye (koi demo button nahi) */}
+      {onChangeDocument ? (
+        <div className="btn-row">
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={onChangeDocument}
+          >
+            Change a document
+          </button>
+        </div>
+      ) : (
+        <p className="muted" style={{ marginTop: 16 }}>
+          Need to change a document? Contact CMP and we will send you a new link.
+        </p>
+      )}
     </div>
   );
 }

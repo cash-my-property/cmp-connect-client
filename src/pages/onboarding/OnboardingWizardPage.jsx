@@ -9,6 +9,25 @@ import SubmittedStage from './components/SubmittedStage';
 import VerifiedStage from './components/VerifiedStage';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
 
+// Backend detail path → form ki key (CONNECT_DETAIL_FIELDS, cmp-server utils/cmpConnectRules.js)
+const PATH_TO_KEY = {
+  signatoryFullName: 'signatoryName',
+  'firstProject.name': 'projectName',
+  'firstProject.community': 'projectCommunity',
+  'firstProject.reraProjectNumber': 'projectRegistrationNumber',
+  'firstProject.units': 'projectUnits',
+  'firstProject.expectedHandover': 'projectHandover',
+  'firstProject.escrowBank': 'escrowBank',
+  'firstProject.escrowAccountNumber': 'escrowNumber'
+};
+const keyOf = (path) => PATH_TO_KEY[path] || path;
+const COMMON_PATHS = ['tradeLicenceNumber', 'signatoryFullName', 'trnNumber', 'officeAddress', 'officialEmail', 'officialPhone', 'website', 'signatoryDesignation'];
+const DETAIL_FIELDS = {
+  AGENCY: [...COMMON_PATHS, 'numberOfAgents'].map((p) => [p, keyOf(p)]),
+  DEVELOPER: [...COMMON_PATHS, 'dldDeveloperNumber', 'firstProject.name', 'firstProject.community', 'firstProject.reraProjectNumber', 'firstProject.units', 'firstProject.expectedHandover', 'firstProject.escrowBank', 'firstProject.escrowAccountNumber'].map((p) => [p, keyOf(p)])
+};
+const LINK_USED_MESSAGE = 'This link has already been used or replaced. If you already submitted your documents, CMP is reviewing them — you’ll get an email. Need to change something? Contact CMP.';
+
 export default function OnboardingWizardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -21,8 +40,15 @@ export default function OnboardingWizardPage() {
   const [accountType, setAccountType] = useState(initialType);
   // Token ke record se type aa gaya → badalna mana (warna loaded record khali ho kar overwrite hota)
   const [typeFromRecord, setTypeFromRecord] = useState(false);
-  const [currentStage, setCurrentStage] = useState(paramStage >= 2 && paramStage <= 6 ? paramStage : 2);
+  // 5 (submitted) / 6 (verified) sirf backend ke status ya asli submit se — URL ?stage= se nahi
+  const [currentStage, setCurrentStage] = useState(paramStage >= 2 && paramStage <= 4 ? paramStage : 2);
   const [apiFeedback, setApiFeedback] = useState('');
+  // Link ka masla (token nahi / istemal ho chuka / expire) → kuch save nahi hota, saaf batao
+  const [linkProblem, setLinkProblem] = useState(tokenParam ? '' : 'This page only works from the link in your registration email. Open that link to continue your registration.');
+  // Record se aayi values (form key → value): save par sirf badli hui bhejo, khali ki hui bhi ('' → backend null)
+  const loadedRef = React.useRef({});
+  // Record ke documents (backend ke optional / when flags) aur developer type
+  const [recordDocs, setRecordDocs] = useState(null);
   const [isApiLoading, setIsApiLoading] = useState(false);
 
   // Agency form initial state
@@ -111,34 +137,23 @@ export default function OnboardingWizardPage() {
 
         const data = res.data;
         if (data.type) { setAccountType(data.type); setTypeFromRecord(true); }
-        setApiFeedback(`Connected to live backend. Application: ${data.code || data.companyName}`);
+        setApiFeedback(`Application ${data.code || data.companyName || ''} loaded.`);
+        if (Array.isArray(data.docs)) setRecordDocs(data.docs);
 
         // Update details from server fields
         if (Array.isArray(data.fields)) {
           setDetails(prev => {
             const updated = { ...prev };
+            const loaded = {};
             data.fields.forEach(f => {
-              if (f.path && f.value !== null && f.value !== undefined) {
-                if (f.path.includes('.')) {
-                  const [parent, child] = f.path.split('.');
-                  if (parent === 'firstProject') {
-                    if (child === 'name') updated.projectName = f.value;
-                    if (child === 'community') updated.projectCommunity = f.value;
-                    if (child === 'reraProjectNumber') updated.projectRegistrationNumber = f.value;
-                    if (child === 'units') updated.projectUnits = f.value;
-                    if (child === 'expectedHandover') updated.projectHandover = f.value;
-                    if (child === 'escrowBank') updated.escrowBank = f.value;
-                    if (child === 'escrowAccountNumber') updated.escrowNumber = f.value;
-                  }
-                } else if (f.path === 'signatoryIsOwner') {
-                  // Backend boolean → form ka Yes/No; record ka jawab DocumentsStage ko bhi
-                  updated.signatoryIsOwner = f.value === true || f.value === 'Yes' ? 'Yes' : 'No';
-                  updated.signatoryIsOwnerFromRecord = f.value === true || f.value === 'Yes';
-                } else {
-                  updated[f.path] = f.value;
-                }
-              }
+              const key = PATH_TO_KEY[f.path] || f.path;
+              const v = f.value === null || f.value === undefined ? '' : String(f.value);
+              loaded[key] = v;
+              if (v !== '') updated[key] = v;
             });
+            loadedRef.current = loaded;
+            // Record ka developer type (dikhane ke liye — details step isay save nahi karta)
+            if (data.developerType) { updated.developerType = data.developerType; updated.developerTypeFromRecord = true; }
             if (data.companyName) updated.companyName = data.companyName;
             if (data.emirate) updated.emirate = data.emirate;
             if (data.orn) updated.reraOrnNumber = data.orn;
@@ -172,7 +187,13 @@ export default function OnboardingWizardPage() {
         }
       } catch (err) {
         console.warn('Could not load live portal data via token:', err.message);
-        setApiFeedback('Running in offline / local draft mode.');
+        // 404: submit ke baad link band ho jata hai (ya naya link aa gaya) — pakka nahi pata kaunsa, is liye dono batao
+        setLinkProblem(err?.status === 404
+          ? LINK_USED_MESSAGE
+          : err?.status === 409 || err?.status === 410
+            ? err.message
+            : 'We could not open your application right now. Please try again in a moment.');
+        setApiFeedback('');
       } finally {
         if (isMounted) setIsApiLoading(false);
       }
@@ -195,7 +216,7 @@ export default function OnboardingWizardPage() {
   };
 
   // API #5: Save Details step to backend
-  const handleDetailsContinue = async () => {
+  const handleDetailsContinue = async ({ stay = false } = {}) => {
     // Units: khali = bhejo hi nahi; diya ho to 1 se kam nahi (backend min 1)
     const unitsRaw = String(details.projectUnits ?? '').trim();
     const units = unitsRaw === '' ? null : Number(unitsRaw);
@@ -203,39 +224,34 @@ export default function OnboardingWizardPage() {
       setApiFeedback('Number of units must be a whole number of at least 1, or leave it empty for now.');
       return;
     }
-    if (token) {
+    if (linkProblem || !token) {
+      setApiFeedback(linkProblem || 'Open this page from the link in your registration email to save your details.');
+      return;
+    }
+    {
       try {
         setIsApiLoading(true);
-        const payload = {
-          tradeLicenceNumber: details.tradeLicenceNumber,
-          trnNumber: details.trnNumber,
-          officeAddress: details.officeAddress,
-          officialEmail: details.officialEmail,
-          officialPhone: details.officialPhone,
-          website: details.website,
-          signatoryFullName: details.signatoryName,
-          signatoryDesignation: details.signatoryDesignation,
-          // signatoryIsOwner: backend details mein save nahi karta (registration ka jawab chalta hai) — bhejna bekaar
-          ...(accountType === 'AGENCY' && {
-            numberOfAgents: details.numberOfAgents
-          }),
-          ...(accountType === 'DEVELOPER' && {
-            'firstProject.name': details.projectName,
-            'firstProject.community': details.projectCommunity,
-            'firstProject.reraProjectNumber': details.projectRegistrationNumber,
-            ...(units !== null ? { 'firstProject.units': units } : {}),
-            'firstProject.expectedHandover': details.projectHandover,
-            'firstProject.escrowBank': details.escrowBank,
-            'firstProject.escrowAccountNumber': details.escrowNumber
-          })
-        };
-        // Khali values na bhejo — backend '' ko null kar deta hai aur record ki asli value mit jati
-        Object.keys(payload).forEach((k) => {
-          const v = payload[k];
-          if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) delete payload[k];
+        // Sirf woh fields jo record ke mukable badli hain. Khali ki hui field '' jati hai (backend null karta = saaf),
+        // jo kabhi bhari hi nahi thi aur khali hai woh nahi jati (record ki value na mite)
+        const payload = {};
+        (DETAIL_FIELDS[accountType] || []).forEach(([path, key]) => {
+          const cur = String(details[key] ?? '').trim();
+          const was = String(loadedRef.current[key] ?? '').trim();
+          if (cur === was) return;
+          if (path === 'firstProject.units') payload[path] = cur === '' ? null : units;
+          else payload[path] = cur;
         });
+        if (!Object.keys(payload).length) {
+          setApiFeedback('No changes to save.');
+          if (!stay) setCurrentStage(3);
+          return;
+        }
         await cmpConnectApi.saveDetails(token, payload);
-        setApiFeedback('Details saved.');
+        // Jo save hua woh ab naya "loaded"
+        (DETAIL_FIELDS[accountType] || []).forEach(([path, key]) => {
+          if (path in payload) loadedRef.current = { ...loadedRef.current, [key]: String(details[key] ?? '').trim() };
+        });
+        setApiFeedback(stay ? 'Details saved. Open the same email link any time to continue.' : 'Details saved.');
       } catch (err) {
         // Stay on this step so the applicant can fix what the server rejected
         setApiFeedback(`Details not saved: ${err.message || 'please check the form and try again.'}`);
@@ -244,16 +260,17 @@ export default function OnboardingWizardPage() {
         setIsApiLoading(false);
       }
     }
-    setCurrentStage(3);
+    if (!stay) setCurrentStage(3);
   };
 
   // API #6: Upload document (single file multipart)
   const handleUploadFile = async (docKey, fileData) => {
-    // Demo (no token): show the file straight away
-    if (!token || !fileData.fileObject) {
-      setDocuments(prev => ({ ...prev, [docKey]: fileData }));
+    // Link ke bina kuch upload nahi hota — dikhawa "uploaded" nahi
+    if (linkProblem || !token) {
+      setApiFeedback(linkProblem || 'Open this page from the link in your registration email to upload documents.');
       return;
     }
+    if (!fileData.fileObject) return;
 
     // Real application: the file only counts as uploaded once the server has it
     try {
@@ -279,7 +296,12 @@ export default function OnboardingWizardPage() {
 
   // API #7: Submit documents for review
   const handleSubmitReview = async () => {
-    if (token) {
+    // Link ke bina "submitted" ka dawa nahi
+    if (linkProblem || !token) {
+      setApiFeedback(linkProblem || 'Open this page from the link in your registration email to submit.');
+      return;
+    }
+    {
       try {
         setIsApiLoading(true);
         await cmpConnectApi.submit(token);
@@ -318,6 +340,12 @@ export default function OnboardingWizardPage() {
       ]}
     >
       <div className="reg-card wide">
+        {linkProblem && (
+          <div className="note" role="alert" style={{ marginBottom: 16 }}>
+            {linkProblem}
+          </div>
+        )}
+
         {/* API Status Feedback */}
         {apiFeedback && (
           <div
@@ -380,7 +408,7 @@ export default function OnboardingWizardPage() {
             details={details}
             onChange={setDetails}
             onContinue={handleDetailsContinue}
-            onSaveLater={() => alert('Registration draft saved! You can resume any time by signing in.')}
+            onSaveLater={async () => { await handleDetailsContinue({ stay: true }); }}
           />
         )}
 
@@ -389,6 +417,7 @@ export default function OnboardingWizardPage() {
             accountType={accountType}
             details={details}
             documents={documents}
+            recordDocs={recordDocs}
             onUploadFile={handleUploadFile}
             onRemoveFile={handleRemoveFile}
             onContinue={() => setCurrentStage(4)}
@@ -407,11 +436,10 @@ export default function OnboardingWizardPage() {
           />
         )}
 
+        {/* Submit ke baad backend upload link band kar deta hai — documents badalna CMP ke zariye */}
         {currentStage === 5 && (
           <SubmittedStage
             documents={documents}
-            onChangeDocument={() => setCurrentStage(3)}
-            onDemoApprove={() => setCurrentStage(6)}
           />
         )}
 

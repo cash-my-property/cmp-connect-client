@@ -109,9 +109,12 @@ export default function UploadPortalPage() {
         // 404 or other errors
         setScreenState({
           kind: 'warn',
-          title: 'This link cannot be opened',
+          title: err.status === 404 ? 'This link is no longer active' : 'This link cannot be opened',
           lines: [
-            err.message || 'This link is not valid or has been replaced by a newer one.',
+            // Submit ke baad backend link band kar deta hai (404) — pakka nahi ke submit hua ya naya link aaya, is liye dono
+            err.status === 404
+              ? 'This link has already been used or replaced. If you already submitted your documents, CMP is reviewing them — you’ll get an email. Need to change something? Contact CMP.'
+              : err.message || 'This link could not be opened. Please try again in a moment.',
             <span key="c">
               <a href="mailto:info@cmpdubai.com">info@cmpdubai.com</a> · <a href="tel:+971502402661">+971 50 240 2661</a>
             </span>
@@ -315,10 +318,23 @@ export default function UploadPortalPage() {
       const raw = String(err?.data?.message || err?.rawMessage || err?.message || '');
       const m = raw.match(/documents? missing:\s*(.+)/i);
       if (m) {
-        const names = m[1].split(/,|;| and /i).map((x) => x.trim().replace(/\.$/, '').toLowerCase()).filter(Boolean);
-        const keys = visibleDocs
-          .filter((d) => names.some((n) => String(d.label || '').toLowerCase() === n || String(d.label || '').toLowerCase().includes(n) || n.includes(String(d.label || '').toLowerCase())))
-          .map((d) => d.key);
+        // Labels mein khud comma hai ("Emirates ID, front") — comma par todna galat docs laal karta tha.
+        // Poore label dhoondo, lambe pehle, aur mila hua hissa hata do ("Owner Emirates ID, front" ke andar
+        // "Emirates ID, front" dobara na mile)
+        let list = `, ${m[1].trim().replace(/\.$/, '')},`.toLowerCase();
+        const keys = [];
+        [...visibleDocs]
+          .sort((a, b) => String(b.label || '').length - String(a.label || '').length)
+          .forEach((d) => {
+            const label = String(d.label || '').toLowerCase();
+            if (!label) return;
+            const needle = `, ${label},`;
+            const at = list.indexOf(needle);
+            if (at >= 0) {
+              keys.push(d.key);
+              list = list.slice(0, at) + ',' + list.slice(at + needle.length - 1);
+            }
+          });
         setMissingKeys(keys);
         if (keys[0]) setTimeout(() => document.getElementById(`doc-${keys[0]}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
       }

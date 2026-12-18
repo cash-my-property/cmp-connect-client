@@ -4,6 +4,7 @@ export default function DocumentsStage({
   accountType,
   details,
   documents,
+  recordDocs,
   onUploadFile,
   onRemoveFile,
   onContinue,
@@ -51,6 +52,14 @@ export default function DocumentsStage({
     ] : []),
     { key: 'subscriptionContract', label: 'Signed subscription contract', hint: 'Download it, sign and stamp it, then upload the PDF.', group: 'signatory' }
   ];
+
+  // Record ke backend flags (optional) maloom hon to wahi chalen — warna frontend ki list
+  if (Array.isArray(recordDocs) && recordDocs.length) {
+    const optionalByKey = new Map(recordDocs.map((d) => [d.key, Boolean(d.optional)]));
+    [companyDocDefs, projectDocDefs, signatoryDocDefs].forEach((list) => list.forEach((d) => {
+      if (optionalByKey.has(d.key) && !d.conditional) d.optional = optionalByKey.get(d.key);
+    }));
+  }
 
   const allApplicable = [...companyDocDefs, ...projectDocDefs, ...signatoryDocDefs];
   // conditional (POA jab pata nahi) ginti mein nahi — magar "sab ho gaya" ka dawa bhi nahi
