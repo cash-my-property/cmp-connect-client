@@ -15,6 +15,10 @@ export default function DocumentsStage({
   const isAbuDhabi = details.emirate === 'Abu Dhabi';
   const hasTrn = Boolean(details.trnNumber && details.trnNumber.trim());
   const isSignatoryNotOwner = details.signatoryIsOwner === 'No';
+  // Backend ne record se bataya ke signatory owner hai → POA docs bilkul nahi. Warna ("Yes" ya na-maloom):
+  // backend registration wali value par chalta hai, jo yahan nahi aati → dikhao, "agar owner nahi" ke saath
+  const recordSaysOwner = details.signatoryIsOwnerFromRecord === true;
+  const poaConditional = !isSignatoryNotOwner && !recordSaysOwner;
   const isSubDeveloper = isDeveloper && details.developerType === 'Sub developer';
 
   // Filter doc items
@@ -40,16 +44,18 @@ export default function DocumentsStage({
     { key: 'emiratesIdFront', label: 'Emirates ID, front', hint: 'The signatory’s Emirates ID, front side.', group: 'signatory' },
     { key: 'emiratesIdBack', label: 'Emirates ID, back', hint: 'The same card, back side.', group: 'signatory' },
     { key: 'passport', label: 'Passport copy', hint: 'Photo page, in date.', group: 'signatory' },
-    ...(isSignatoryNotOwner ? [
-      { key: 'powerOfAttorney', label: 'Power of attorney', hint: 'Needed because the signatory is not the owner or a listed manager.', group: 'signatory' },
-      { key: 'ownerEmiratesIdFront', label: 'Owner Emirates ID, front', hint: 'Emirates ID of the owner who gave the power of attorney, front side.', group: 'signatory' },
-      { key: 'ownerEmiratesIdBack', label: 'Owner Emirates ID, back', hint: 'The same card, back side.', group: 'signatory' }
+    ...(isSignatoryNotOwner || poaConditional ? [
+      { key: 'powerOfAttorney', label: 'Power of attorney', hint: poaConditional ? 'Required if the signatory is not the owner or a listed manager.' : 'Needed because the signatory is not the owner or a listed manager.', group: 'signatory', conditional: poaConditional },
+      { key: 'ownerEmiratesIdFront', label: 'Owner Emirates ID, front', hint: poaConditional ? 'Required if the signatory is not the owner: the owner who gave the power of attorney, front side.' : 'Emirates ID of the owner who gave the power of attorney, front side.', group: 'signatory', conditional: poaConditional },
+      { key: 'ownerEmiratesIdBack', label: 'Owner Emirates ID, back', hint: poaConditional ? 'Required if the signatory is not the owner: the same card, back side.' : 'The same card, back side.', group: 'signatory', conditional: poaConditional }
     ] : []),
     { key: 'subscriptionContract', label: 'Signed subscription contract', hint: 'Download it, sign and stamp it, then upload the PDF.', group: 'signatory' }
   ];
 
   const allApplicable = [...companyDocDefs, ...projectDocDefs, ...signatoryDocDefs];
-  const requiredDocs = allApplicable.filter(d => !d.optional);
+  // conditional (POA jab pata nahi) ginti mein nahi — magar "sab ho gaya" ka dawa bhi nahi
+  const requiredDocs = allApplicable.filter(d => !d.optional && !d.conditional);
+  const conditionalMissing = allApplicable.filter(d => d.conditional && !documents[d.key]).length;
   const uploadedRequired = requiredDocs.filter(d => Boolean(documents[d.key]));
   const missingCount = requiredDocs.length - uploadedRequired.length;
 
@@ -92,7 +98,7 @@ export default function DocumentsStage({
 
         <div className="doc-main">
           <strong>
-            {doc.label} {doc.optional && <span className="faint">(optional)</span>}
+            {doc.label} {doc.optional && <span className="faint">(optional)</span>}{doc.conditional && <span className="faint">(if the signatory is not the owner)</span>}
           </strong>
           <span className="muted">{doc.hint}</span>
           {isUploaded && (
@@ -159,7 +165,7 @@ export default function DocumentsStage({
     <div>
       <h2>Your documents</h2>
       <p className="sub">
-        Original PDFs or clear scans, not screenshots. Each file up to 10 MB. {missingCount > 0 ? `${missingCount} still needed.` : 'All required documents are in.'}
+        Original PDFs or clear scans, not screenshots. Each file up to 10 MB. {missingCount > 0 ? `${missingCount} still needed.` : conditionalMissing > 0 ? 'Upload the power of attorney documents too if the signatory is not the owner.' : 'All required documents are in.'}
       </p>
 
       {/* Company documents */}

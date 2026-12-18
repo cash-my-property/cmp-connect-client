@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Building,
@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { formatAED } from '../../utils';
 import cmpConnectApi from '../../services/cmpConnectApi';
+import { formatDubaiDate } from '../../utils/dubaiTime';
+import useDialogKeys from './useDialogKeys';
 
 export default function ViewClaimModal({
   isOpen,
@@ -43,6 +45,10 @@ export default function ViewClaimModal({
       })
       .finally(() => setLoading(false));
   }, [isOpen, dealId, initialDeal]);
+
+  // Escape band kare; khulte hi focus modal ke andar (sirf dekhne wala — poochhna nahi)
+  const panelRef = useRef(null);
+  const requestClose = useDialogKeys({ isOpen: isOpen && Boolean(deal), onClose, panelRef });
 
   if (!isOpen || !deal) return null;
 
@@ -152,6 +158,7 @@ export default function ViewClaimModal({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby="view-claim-title"
       style={{
         position: 'fixed',
         inset: 0,
@@ -162,9 +169,10 @@ export default function ViewClaimModal({
         padding: '20px',
         overflowY: 'auto'
       }}
-      onClick={onClose}
+      onClick={requestClose}
     >
       <div
+        ref={panelRef}
         className="card"
         style={{
           width: 'min(640px, 95vw)',
@@ -191,7 +199,7 @@ export default function ViewClaimModal({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'var(--cmp-text, #fff)' }}>
+            <h2 id="view-claim-title" style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'var(--cmp-text, #fff)' }}>
               Closed Deal Details
             </h2>
             {getStatusBadge()}
@@ -323,7 +331,7 @@ export default function ViewClaimModal({
                 Completion Date:
               </span>
               <span style={{ fontSize: '14px', color: 'var(--cmp-text, #fff)', fontWeight: 600 }}>
-                {deal.transactionDate ? new Date(deal.transactionDate).toLocaleDateString() : deal.closedAt ? new Date(deal.closedAt).toLocaleDateString() : '—'}
+                {formatDubaiDate(deal.transactionDate || deal.closedAt) || '—'}
               </span>
             </div>
           </div>
@@ -461,7 +469,7 @@ export default function ViewClaimModal({
                         {att.status === 'REJECTED' || att.status === 'SENT_BACK' ? 'Sent back' : att.status}
                       </span>
                       <span style={{ color: 'var(--cmp-text-faint, #52665e)' }}>
-                        {att.submittedAt ? new Date(att.submittedAt).toLocaleDateString() : ''}
+                        {formatDubaiDate(att.submittedAt)}
                       </span>
                     </div>
                     {att.reviewNote && (

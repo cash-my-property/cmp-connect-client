@@ -1698,7 +1698,7 @@ export default function AddPropertyPage() {
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <span className="badge badge-brand">{formData.listingPurpose} · {formData.propertyCategory}</span>
                   <span style={{ fontWeight: 800, fontSize: '16px', color: 'var(--cmp-brand)' }}>
-                    AED {Number(formData.propertyPrice || 0).toLocaleString()}
+                    AED {Number(formData.propertyPrice || 0).toLocaleString('en-US')}
                   </span>
                 </div>
                 <strong style={{ fontSize: '16px' }}>{formData.propertyTitle || 'Untitled Property'}</strong>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { cmpConnectApi } from '../../services/cmpConnectApi';
@@ -174,10 +174,14 @@ export default function LiveDeskPage() {
   const selectedLot = lots.find((l) => l.id === selectedLotId) || lots[0] || null;
 
   // Fetch offer history for selected row & refresh every 30s alongside desk
+  // Sirf abhi chuni hui lot ka jawab lagao (lot badli aur purana jawab baad mein aaya to chhod do)
+  const selectedIdRef = useRef(null);
+  selectedIdRef.current = selectedLot?.id || null;
   const fetchSelectedBids = useCallback(async (propId) => {
     if (!propId) return;
     try {
       const res = await cmpConnectApi.getRtoPropertyBids(propId, token);
+      if (String(propId) !== String(selectedIdRef.current)) return;
       setSelectedLiveBids(res?.data || res);
     } catch {
       // Keep previous bids on error
@@ -185,10 +189,9 @@ export default function LiveDeskPage() {
   }, [token]);
 
   useEffect(() => {
-    if (!selectedLot?.id) {
-      setSelectedLiveBids(null);
-      return;
-    }
+    // Nayi lot: pichli lot ki offers foran hatao (naya jawab aane tak)
+    setSelectedLiveBids(null);
+    if (!selectedLot?.id) return;
     fetchSelectedBids(selectedLot.id);
     const bidsTimer = setInterval(() => {
       fetchSelectedBids(selectedLot.id);
@@ -405,7 +408,7 @@ export default function LiveDeskPage() {
                       </td>
                       <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                         {lot.highestOffer != null && lot.highestOffer > 0
-                          ? `AED ${Number(lot.highestOffer).toLocaleString()}`
+                          ? `AED ${Number(lot.highestOffer).toLocaleString('en-US')}`
                           : 'No offers yet'}
                       </td>
                       <td>{lot.offersCount ?? 0}</td>
@@ -468,11 +471,11 @@ export default function LiveDeskPage() {
               <p className="muted" style={{ margin: 0, fontSize: '12px' }}>Highest offer</p>
               <p style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 800, color: 'var(--cmp-brand)' }}>
                 {selectedLot.highestOffer != null && selectedLot.highestOffer > 0
-                  ? `AED ${Number(selectedLot.highestOffer).toLocaleString()}`
+                  ? `AED ${Number(selectedLot.highestOffer).toLocaleString('en-US')}`
                   : 'No offers yet'}
               </p>
               <p className="muted" style={{ margin: '6px 0 0', fontSize: '12px' }}>
-                Starting price AED {Number(selectedLot.startingPrice || 0).toLocaleString()}
+                Starting price AED {Number(selectedLot.startingPrice || 0).toLocaleString('en-US')}
               </p>
             </div>
 
@@ -523,7 +526,7 @@ export default function LiveDeskPage() {
                     }}
                   >
                     <span className="muted">{h.buyer}</span>
-                    <span style={{ fontWeight: 700 }}>AED {Number(h.amount).toLocaleString()}</span>
+                    <span style={{ fontWeight: 700 }}>AED {Number(h.amount).toLocaleString('en-US')}</span>
                     <span className="faint">{h.time}</span>
                   </li>
                 ))}

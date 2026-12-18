@@ -42,7 +42,7 @@ function StatusBadges({ def, doc }) {
       <Badge variant={def.required ? 'brand' : 'neutral'}>{def.required ? 'Required' : 'If it applies'}</Badge>
       <Badge variant={status.variant}>{status.label}</Badge>
       {ex === 'expired' && <Badge variant="danger">Ran out {Math.abs(d)} {Math.abs(d) === 1 ? 'day' : 'days'} ago</Badge>}
-      {ex === 'soon' && <Badge variant="warning">Runs out in {d} {d === 1 ? 'day' : 'days'}</Badge>}
+      {ex === 'soon' && <Badge variant="warning">{d === 0 ? 'Runs out today' : `Runs out in ${d} ${d === 1 ? 'day' : 'days'}`}</Badge>}
     </span>
   );
 }

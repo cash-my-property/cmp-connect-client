@@ -236,7 +236,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
             const days = daysUntil(project.documents[d.key].expiresOn);
             return (
               <span key={d.key} style={{ display: 'block' }}>
-                <strong>{d.label}</strong> {days < 0 ? `ran out ${Math.abs(days)} days ago — adverts under it have to stop.` : `runs out in ${days} days.`}{' '}
+                <strong>{d.label}</strong> {days < 0 ? `ran out ${Math.abs(days)} days ago — adverts under it have to stop.` : days === 0 ? 'runs out today.' : `runs out in ${days} ${days === 1 ? 'day' : 'days'}.`}{' '}
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTab('documents')}>Upload the renewed permit</button>
               </span>
             );

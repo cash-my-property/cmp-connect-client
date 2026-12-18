@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import usePersistentState from '../../hooks/usePersistentState';
 import { toast } from '../../components/common/Feedback';
 import { SkeletonTable } from '../../components/common/Skeleton';
-import { NavLink, useSearchParams } from 'react-router-dom';
+import { NavLink, useSearchParams, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import {
@@ -76,8 +76,10 @@ export default function EnquiriesPage() {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   // Ctrl K se dobara chuna (page pehle se khula) → naya ?q= search mein
+  // location.key: wahi client dobara chuna (URL same) to bhi naya navigation → search reset
   const urlQ = searchParams.get('q');
-  React.useEffect(() => { if (urlQ != null) setSearch(urlQ); }, [urlQ]);
+  const navKey = useLocation().key;
+  React.useEffect(() => { if (urlQ != null) setSearch(urlQ); }, [urlQ, navKey]);
   // Kaun poochh raha hai: '' sab · DIRECT buyer/owner khud · AGENT doosri agency ka agent
   const [source, setSource] = usePersistentState('enquiries.source', '');
   const [copiedId, setCopiedId] = useState(null);

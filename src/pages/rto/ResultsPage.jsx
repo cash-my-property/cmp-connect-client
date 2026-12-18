@@ -59,8 +59,8 @@ export default function ResultsPage() {
           closedDate: closedAtRaw
             ? new Date(closedAtRaw).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
             : '—',
-          startingPrice: startVal ? `AED ${Number(startVal).toLocaleString()}` : '—',
-          closingPrice: isSold && soldVal ? `AED ${Number(soldVal).toLocaleString()}` : '—',
+          startingPrice: startVal ? `AED ${Number(startVal).toLocaleString('en-US')}` : '—',
+          closingPrice: isSold && soldVal ? `AED ${Number(soldVal).toLocaleString('en-US')}` : '—',
           againstStart: item.againstStart != null ? item.againstStart : null,
           rawSoldPrice: isSold && soldVal ? Number(soldVal) : 0,
           offersCount: item.auction?.offers ?? item.auction?.totalBids ?? 0
@@ -95,8 +95,8 @@ export default function ResultsPage() {
               closedDate: item.updatedAt
                 ? new Date(item.updatedAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
                 : '—',
-              startingPrice: startVal ? `AED ${Number(startVal).toLocaleString()}` : '—',
-              closingPrice: isSold && soldVal ? `AED ${Number(soldVal).toLocaleString()}` : '—',
+              startingPrice: startVal ? `AED ${Number(startVal).toLocaleString('en-US')}` : '—',
+              closingPrice: isSold && soldVal ? `AED ${Number(soldVal).toLocaleString('en-US')}` : '—',
               againstStart,
               rawSoldPrice: isSold ? Number(soldVal) : 0,
               offersCount: item.auction?.offers || item.auction?.totalBids || 0
@@ -139,7 +139,7 @@ export default function ResultsPage() {
     : '—';
 
   const soldValueDisplay = serverStats?.soldValue != null && serverStats.soldValue > 0
-    ? `AED ${Number(serverStats.soldValue).toLocaleString()}`
+    ? `AED ${Number(serverStats.soldValue).toLocaleString('en-US')}`
     : 'AED 0';
 
   const getOutcomeBadge = (outcome) => {

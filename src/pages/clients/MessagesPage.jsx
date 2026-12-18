@@ -88,11 +88,19 @@ export default function MessagesPage() {
   const bodyRef = useRef(null);
   const stickBottom = useRef(true);
 
+  // Sirf abhi khule thread ka jawab lagao — A ka der se aaya jawab B ke route par na dikhe
+  // (reply routeId par jata hai, to galat buyer dikh kar galat ko jawab chala jata)
+  const openThreadRef = useRef(null);
+  const threadReqRef = useRef(0);
   const loadThread = useCallback(async (id, { quiet = false } = {}) => {
     if (!id) return;
+    openThreadRef.current = String(id);
+    const reqId = ++threadReqRef.current;
+    const stale = () => reqId !== threadReqRef.current || openThreadRef.current !== String(id);
     if (!quiet) setThread({ loading: true, error: '', data: null, messages: [], pagination: null });
     try {
       const res = await cmpConnectApi.getConversation(id, { limit: 50 }, { _silent: true });
+      if (stale()) return;
       const d = res?.data || null;
       setThread((s) => {
         // Poll par purane (load earlier) messages na khoen
@@ -104,6 +112,7 @@ export default function MessagesPage() {
       setList((s) => ({ ...s, rows: s.rows.map((r) => (r.id === id ? { ...r, unread: 0 } : r)) }));
       notifyChanged();
     } catch (err) {
+      if (stale()) return;
       if (!quiet) setThread({ loading: false, error: err?.status === 404 ? 'This conversation was not found, or it is assigned to someone else.' : err?.message || 'Could not open the conversation.', data: null, messages: [], pagination: null });
     }
   }, []);
@@ -161,6 +170,7 @@ export default function MessagesPage() {
     setOlderBusy(true);
     try {
       const res = await cmpConnectApi.getConversation(routeId, { limit: p.limit || 50, page: (p.page || 1) + 1 }, { _silent: true });
+      if (openThreadRef.current !== String(routeId)) return; // beech mein doosra thread khul gaya
       const older = Array.isArray(res?.data?.messages) ? res.data.messages : [];
       stickBottom.current = false;
       setThread((s) => ({ ...s, messages: [...older.filter((m) => !s.messages.some((x) => x.id === m.id)), ...s.messages], pagination: res?.data?.pagination || s.pagination }));

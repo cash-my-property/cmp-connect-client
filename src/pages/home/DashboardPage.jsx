@@ -314,7 +314,11 @@ export default function DashboardPage() {
           </span>
         </NavLink>
 
-        <NavLink to="/growth/insights" className="card kpi-tile">
+        {/* Insights sirf Owner/Director/Admin ke paas — baqi (leads.view) ko Enquiries list par */}
+        <NavLink
+          to={can('insights.leads_view') || can('insights.listings_view') ? '/growth/insights' : can('leads.view') ? '/clients/enquiries' : '/'}
+          className="card kpi-tile"
+        >
           <span className="kpi-icon">
             <Phone size={18} />
           </span>

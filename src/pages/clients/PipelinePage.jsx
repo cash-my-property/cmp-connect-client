@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import usePersistentState from '../../hooks/usePersistentState';
 import { SkeletonCards } from '../../components/common/Skeleton';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useDebounce } from '../../hooks';
 import cmpConnectApi from '../../services/cmpConnectApi';
@@ -55,8 +55,10 @@ export default function PipelinePage() {
   const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
   // Ctrl K se dobara chuna (page pehle se khula) → naya ?q= search mein
+  // location.key: wahi client dobara chuna (URL same) to bhi naya navigation → search reset
   const urlQ = searchParams.get('q');
-  React.useEffect(() => { if (urlQ != null) setSearchQuery(urlQ); }, [urlQ]);
+  const navKey = useLocation().key;
+  React.useEffect(() => { if (urlQ != null) setSearchQuery(urlQ); }, [urlQ, navKey]);
   const debouncedSearch = useDebounce(searchQuery, 200);
 
   const [selectedAgent, setSelectedAgent] = usePersistentState('pipeline.agent', 'All agents');

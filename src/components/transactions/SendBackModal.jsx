@@ -1,11 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, AlertTriangle, Loader2 } from 'lucide-react';
 import cmpConnectApi from '../../services/cmpConnectApi';
+import useDialogKeys from './useDialogKeys';
 
 export default function SendBackModal({ isOpen, onClose, deal, onSuccess }) {
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Naya deal khula → purani wajah saaf
+  useEffect(() => { if (isOpen) { setReason(''); setError(null); } }, [isOpen, deal?.id]);
+  const panelRef = useRef(null);
+  const requestClose = useDialogKeys({ isOpen: isOpen && Boolean(deal), onClose, isDirty: reason.trim().length > 0, busy: loading, panelRef });
 
   if (!isOpen || !deal) return null;
 
@@ -38,6 +43,7 @@ export default function SendBackModal({ isOpen, onClose, deal, onSuccess }) {
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby="send-back-title"
       style={{
         position: 'fixed',
         inset: 0,
@@ -47,9 +53,10 @@ export default function SendBackModal({ isOpen, onClose, deal, onSuccess }) {
         zIndex: 1000,
         padding: '20px'
       }}
-      onClick={onClose}
+      onClick={requestClose}
     >
       <div
+        ref={panelRef}
         className="card"
         style={{
           width: 'min(500px, 95vw)',
@@ -87,7 +94,7 @@ export default function SendBackModal({ isOpen, onClose, deal, onSuccess }) {
               <AlertTriangle size={18} />
             </div>
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--cmp-text, #fff)' }}>
+              <h3 id="send-back-title" style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--cmp-text, #fff)' }}>
                 Send back to agent
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--cmp-text-muted, #8ea399)' }}>
@@ -98,7 +105,7 @@ export default function SendBackModal({ isOpen, onClose, deal, onSuccess }) {
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close modal"
             style={{ width: '32px', height: '32px', padding: 0 }}
           >
@@ -160,7 +167,7 @@ export default function SendBackModal({ isOpen, onClose, deal, onSuccess }) {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-            <button type="button" className="btn btn-outline btn-sm" onClick={onClose} disabled={loading}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={requestClose} disabled={loading}>
               Cancel
             </button>
             <button

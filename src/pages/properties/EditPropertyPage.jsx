@@ -1987,7 +1987,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                   {formData.propertyBuiltUpArea && getFieldRule('propertyBuiltUpArea') !== 'forbidden' ? ` · BUA: ${formData.propertyBuiltUpArea} ${formData.propertyAreaUnit}` : ''}
                 </p>
                 <p style={{ margin: '8px 0 0', fontWeight: 800, color: 'var(--cmp-brand)', fontSize: '16px' }}>
-                  AED {Number(formData.propertyPrice || 0).toLocaleString()}
+                  AED {Number(formData.propertyPrice || 0).toLocaleString('en-US')}
                 </p>
               </div>
             </div>

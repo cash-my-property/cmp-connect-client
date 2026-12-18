@@ -187,7 +187,7 @@ export default function ArchivePage() {
       ? `AED ${trim(num / 1_000_000_000)}B`
       : num >= 1_000_000
         ? `AED ${trim(num / 1_000_000)}M`
-        : `AED ${num.toLocaleString()}`;
+        : `AED ${num.toLocaleString('en-US')}`;
 
     if (rentalPeriod) {
       const periodMap = {

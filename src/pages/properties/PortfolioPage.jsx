@@ -58,6 +58,12 @@ import {
 } from 'lucide-react';
 
 const PORTFOLIO_PAGE_SIZE = 50;
+const SQM_TO_SQFT = 10.7639;
+// Listing ka area sqft mein (backend areaUnit 'sqm' bhi bhej sakta hai)
+function areaInSqft(l) {
+  const raw = Number(l.area ?? l.areaSqft ?? 0) || 0;
+  return String(l.areaUnit || '').toLowerCase() === 'sqm' ? raw * SQM_TO_SQFT : raw;
+}
 const STATUS_TABS = [
   { label: 'All', key: 'all' },
   { label: 'Live', key: 'LIVE' },
@@ -173,9 +179,20 @@ export default function PortfolioPage() {
     if (st === 'REJECTED') {
       list.push({ key: 'rejected', label: 'Fix what was rejected and resubmit', kind: 'edit' });
     }
-    const days = l.expiresAt ? Math.max(0, Math.ceil((new Date(l.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : l.expiresInDays;
+    const msLeft = l.expiresAt ? new Date(l.expiresAt).getTime() - Date.now() : NaN;
+    const days = l.expiresAt && !Number.isNaN(msLeft)
+      ? (msLeft < 0 ? -Math.ceil(-msLeft / 86400000) : Math.ceil(msLeft / 86400000))
+      : l.expiresInDays;
     if (st === 'LIVE' && days != null && days <= 20) {
-      list.push({ key: 'expiry', label: `Expires in ${days} days: publish again soon`, kind: 'renew' });
+      list.push({
+        key: 'expiry',
+        label: days < 0
+          ? `Expired ${-days} day${days === -1 ? '' : 's'} ago: publish again`
+          : days === 0
+            ? 'Expires today: publish again soon'
+            : `Expires in ${days} day${days === 1 ? '' : 's'}: publish again soon`,
+        kind: 'renew'
+      });
     }
     const q = l.qualityScore || 0;
     if (q < 70) {
@@ -306,8 +323,9 @@ export default function PortfolioPage() {
       }
       if (f.priceMin && Number(l.price || 0) < Number(f.priceMin)) return false;
       if (f.priceMax && Number(l.price || 0) > Number(f.priceMax)) return false;
-      if (f.areaMin && Number(l.area || l.areaSqft || 0) < Number(f.areaMin)) return false;
-      if (f.areaMax && Number(l.area || l.areaSqft || 0) > Number(f.areaMax)) return false;
+      // Filter sqft mein hai; sqm wali listing ko sqft mein badal kar milao
+      if (f.areaMin && areaInSqft(l) < Number(f.areaMin)) return false;
+      if (f.areaMax && areaInSqft(l) > Number(f.areaMax)) return false;
       if (f.beds) {
         const b = String(l.bedrooms ?? l.beds ?? '');
         if (f.beds === 'studio' && b !== '0' && b !== 'Studio') return false;
@@ -637,7 +655,15 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
   const getDaysUntilExpiry = (expiresAt) => {
     if (!expiresAt) return null;
     const diff = new Date(expiresAt).getTime() - Date.now();
-    return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+    if (Number.isNaN(diff)) return null;
+    // Guzar chuki ho to manfi din (-1 = kal se kam pehle) — 0 par clamp nahi, warna 'Expires in 0 days' dikhta
+    return diff < 0 ? -Math.ceil(-diff / 86400000) : Math.ceil(diff / 86400000);
+  };
+  const expiryLabel = (dl, short = false) => {
+    if (dl == null) return '';
+    if (dl < 0) return short ? `Expired ${-dl}d ago` : `Expired ${-dl} day${dl === -1 ? '' : 's'} ago`;
+    if (dl === 0) return short ? 'Expiring today' : 'Expires today';
+    return short ? `${dl}d left` : `Expires in ${dl}d`;
   };
 
   // Helper to format price label
@@ -650,7 +676,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
       ? `AED ${trim(num / 1_000_000_000)}B`
       : num >= 1_000_000
         ? `AED ${trim(num / 1_000_000)}M`
-        : `AED ${num.toLocaleString()}`;
+        : `AED ${num.toLocaleString('en-US')}`;
 
     if (rentalPeriod) {
       const periodMap = {
@@ -1396,8 +1422,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                         }}
                       >
                         {(() => {
-                          const dl = getDaysUntilExpiry(listing.expiresAt);
-                          return dl === 0 ? 'Expires today' : `Expires in ${dl}d`;
+                          return expiryLabel(getDaysUntilExpiry(listing.expiresAt));
                         })()}
                       </span>
                     )}
@@ -1925,7 +1950,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                     {area && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 500, flexShrink: 0 }}>
                         <Maximize2 size={13} style={{ color: 'var(--cmp-text-faint)' }} />
-                        <span>{Number(area).toLocaleString()} sqft</span>
+                        <span>{Number(area).toLocaleString('en-US')} {isLiveProp ? (listing.areaUnit || 'sqft') : 'sqft'}</span>
                       </span>
                     )}
 
@@ -2254,7 +2279,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                         </span>
                         {daysLeft !== null && (
                           <span className="faint" style={{ fontSize: '11px' }}>
-                            {daysLeft === 0 ? 'Expiring today' : `${daysLeft}d left`}
+                            {expiryLabel(daysLeft, true)}
                           </span>
                         )}
                         {status === 'EXPIRED' && (

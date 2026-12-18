@@ -10,6 +10,7 @@ import { CreditCostNote } from '../../components/common/CreditCost';
 import { RT_RESYNC, useRealtime } from '../../services/realtime';
 import { rateOf, fmtDate, hasPlacement } from '../../utils/billing';
 import { toDubaiParts, dubaiIso, dubaiToday, formatDubaiDateTime } from '../../utils/dubaiTime';
+import useDialogKeys from '../../components/transactions/useDialogKeys';
 import {
   ArrowLeft,
   Clock,
@@ -92,6 +93,9 @@ export default function RtoDetailPage() {
   // Modal khula ho to refresh (polling / socket) user ka likha form na mitaye
   const fixOpenRef = useRef(false);
   useEffect(() => { fixOpenRef.current = isFixModalOpen; }, [isFixModalOpen]);
+  // Escape / backdrop / X: form badla ho to pehle poochho (khulte waqt ka snapshot se milao)
+  const fixSnapshotRef = useRef('');
+  const fixPanelRef = useRef(null);
   // Form bharte waqt ka "offers open" — sirf badla ho to dobara bhejo
   const fixStartRef = useRef({ date: '', time: '' });
   const [fixForm, setFixForm] = useState({
@@ -104,6 +108,18 @@ export default function RtoDetailPage() {
     auctionOpenDate: '',
     auctionOpenTime: '10:00',
     auctionDurationDays: 7
+  });
+  // Khulte waqt ka form yaad rakho; band karte waqt farq ho to poochho
+  useEffect(() => {
+    if (isFixModalOpen) fixSnapshotRef.current = JSON.stringify(fixForm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFixModalOpen]);
+  const requestFixClose = useDialogKeys({
+    isOpen: isFixModalOpen,
+    onClose: () => setIsFixModalOpen(false),
+    isDirty: isFixModalOpen && !fixSuccess && JSON.stringify(fixForm) !== fixSnapshotRef.current,
+    busy: fixSubmitting,
+    panelRef: fixPanelRef
   });
 
   const token = authToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('cmp_connect_auth_token') : null);
@@ -1524,6 +1540,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="rto-fix-title"
+          onClick={requestFixClose}
           style={{
             position: 'fixed',
             inset: 0,
@@ -1536,6 +1554,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
           }}
         >
           <div
+            ref={fixPanelRef}
+            onClick={(e) => e.stopPropagation()}
             className="card"
             style={{
               width: '100%',
@@ -1548,7 +1568,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
           >
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
-                <h2 style={{ fontSize: '18px', margin: 0, fontWeight: 700 }}>
+                <h2 id="rto-fix-title" style={{ fontSize: '18px', margin: 0, fontWeight: 700 }}>
                   {status === 'AGENCY_REVIEW' ? 'Edit Property Details' : 'Fix & Resend Property'}
                 </h2>
                 <p className="faint" style={{ margin: '2px 0 0', fontSize: '12.5px' }}>
@@ -1560,7 +1580,8 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => setIsFixModalOpen(false)}
+                onClick={requestFixClose}
+                aria-label="Close"
               >
                 <X size={18} />
               </button>
@@ -1758,7 +1779,7 @@ This uses ${r?.credits != null ? Number(r.credits).toLocaleString('en-US') : 'th
                 <button
                   type="button"
                   className="btn btn-outline"
-                  onClick={() => setIsFixModalOpen(false)}
+                  onClick={requestFixClose}
                   disabled={fixSubmitting || fixSuccess}
                 >
                   Cancel

@@ -163,10 +163,11 @@ export default function DetailsStage({
               <label htmlFor="f-developer_kind">Developer type</label>
               <select
                 id="f-developer_kind"
-                value={details.developerType || 'Master developer'}
+                value={details.developerType || ''}
                 onChange={(e) => handleChange('developerType', e.target.value)}
                 required
               >
+                <option value="" disabled>Select…</option>
                 <option value="Master developer">Master developer</option>
                 <option value="Sub developer">Sub developer</option>
               </select>
@@ -176,10 +177,11 @@ export default function DetailsStage({
               <label htmlFor="f-company_kind">Company type</label>
               <select
                 id="f-company_kind"
-                value={details.companyType || 'Real estate brokerage'}
+                value={details.companyType || ''}
                 onChange={(e) => handleChange('companyType', e.target.value)}
                 required
               >
+                <option value="" disabled>Select…</option>
                 <option value="Real estate brokerage">Real estate brokerage</option>
                 <option value="Property management">Property management</option>
                 <option value="Holiday homes operator">Holiday homes operator</option>
@@ -192,10 +194,11 @@ export default function DetailsStage({
             <label htmlFor="f-city">Emirate</label>
             <select
               id="f-city"
-              value={details.emirate || 'Dubai'}
+              value={details.emirate || ''}
               onChange={(e) => handleChange('emirate', e.target.value)}
               required
             >
+              <option value="" disabled>Select…</option>
               <option value="Dubai">Dubai</option>
               <option value="Abu Dhabi">Abu Dhabi</option>
               <option value="Sharjah">Sharjah</option>
@@ -224,7 +227,8 @@ export default function DetailsStage({
                 id="f-licence_state"
                 name="tradeLicenceStatus"
                 type="text"
-                value={details.tradeLicenceStatus || 'Active'}
+                value={details.tradeLicenceStatus || ''}
+                placeholder="Checked by CMP after you submit"
                 readOnly
                 style={{
                   backgroundColor: 'var(--cmp-surface-sunken, #f8fafc)',
@@ -304,10 +308,11 @@ export default function DetailsStage({
               <label htmlFor="f-agents">Number of agents</label>
               <select
                 id="f-agents"
-                value={details.numberOfAgents || '6 to 20'}
+                value={details.numberOfAgents || ''}
                 onChange={(e) => handleChange('numberOfAgents', e.target.value)}
                 required
               >
+                <option value="" disabled>Select…</option>
                 <option value="1 to 5">1 to 5</option>
                 <option value="6 to 20">6 to 20</option>
                 <option value="21 to 50">21 to 50</option>
@@ -375,7 +380,8 @@ export default function DetailsStage({
               <input
                 id="f-project_name"
                 type="text"
-                value={details.projectName || 'Aurora Heights'}
+                value={details.projectName || ''}
+                placeholder="e.g. Aurora Heights"
                 onChange={(e) => handleChange('projectName', e.target.value)}
                 required
               />
@@ -386,7 +392,8 @@ export default function DetailsStage({
               <input
                 id="f-project_community"
                 type="text"
-                value={details.projectCommunity || 'Dubai Hills Estate'}
+                value={details.projectCommunity || ''}
+                placeholder="e.g. Dubai Hills Estate"
                 onChange={(e) => handleChange('projectCommunity', e.target.value)}
                 required
               />
@@ -397,7 +404,8 @@ export default function DetailsStage({
               <input
                 id="f-project_registration_number"
                 type="text"
-                value={details.projectRegistrationNumber || 'RERA-P-7781'}
+                value={details.projectRegistrationNumber || ''}
+                placeholder="e.g. RERA-P-7781"
                 onChange={(e) => handleChange('projectRegistrationNumber', e.target.value)}
                 required
               />
@@ -419,7 +427,8 @@ export default function DetailsStage({
               <input
                 id="f-project_handover"
                 type="text"
-                value={details.projectHandover || 'Q4 2028'}
+                value={details.projectHandover || ''}
+                placeholder="e.g. Q4 2028"
                 onChange={(e) => handleChange('projectHandover', e.target.value)}
                 required
               />
@@ -431,7 +440,8 @@ export default function DetailsStage({
               <input
                 id="f-escrow_bank"
                 type="text"
-                value={details.escrowBank || 'Emirates NBD'}
+                value={details.escrowBank || ''}
+                placeholder="e.g. Emirates NBD"
                 onChange={(e) => handleChange('escrowBank', e.target.value)}
                 required
               />
@@ -442,7 +452,8 @@ export default function DetailsStage({
               <input
                 id="f-escrow_number"
                 type="text"
-                value={details.escrowNumber || 'AE07 0331 2345 6789 0123 456'}
+                value={details.escrowNumber || ''}
+                placeholder="e.g. AE07 0331 2345 6789 0123 456"
                 onChange={(e) => handleChange('escrowNumber', e.target.value)}
                 required
               />
@@ -482,14 +493,15 @@ export default function DetailsStage({
             <label htmlFor="f-signatory_is_owner">Is the signatory the owner or a listed manager?</label>
             <select
               id="f-signatory_is_owner"
-              value={details.signatoryIsOwner || 'Yes'}
+              value={details.signatoryIsOwner || ''}
               onChange={(e) => handleChange('signatoryIsOwner', e.target.value)}
               required
             >
+              <option value="" disabled>Select…</option>
               <option value="Yes">Yes</option>
               <option value="No">No</option>
             </select>
-            <span className="hint">If not, we need a power of attorney.</span>
+            <span className="hint">Used to show which documents you need. If not, we need a power of attorney.</span>
           </div>
         </div>
       </section>

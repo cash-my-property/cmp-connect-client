@@ -494,7 +494,7 @@ export default function HubBar() {
                 title={hasCredits && days != null ? `Credits expire in ${days} days` : 'Wallet coming soon'}
               >
                 <Coins size={16} style={{ color: 'var(--cmp-accent)' }} />
-                <strong>{hasCredits ? Number(credits || 0).toLocaleString() : '—'}</strong>
+                <strong>{hasCredits ? Number(credits || 0).toLocaleString('en-US') : '—'}</strong>
                 <span className="faint" style={{ fontSize: '12px' }}>
                   credits{hasCredits && days != null ? ` · ${days}d` : ''}
                 </span>

@@ -382,7 +382,7 @@ function TeamContent() {
 
                         <td style={{ fontWeight: 700, fontSize: '13.5px', whiteSpace: 'nowrap' }}>
                           {rto.soldValue != null
-                            ? `AED ${Number(rto.soldValue).toLocaleString()}`
+                            ? `AED ${Number(rto.soldValue).toLocaleString('en-US')}`
                             : '—'}
                         </td>
                       </tr>

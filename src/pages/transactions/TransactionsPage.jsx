@@ -83,9 +83,9 @@ const TransactionRow = memo(function TransactionRow({
   const agent = item.agent || {};
 
   const displayPrice = item.finalPrice
-    ? `AED ${Number(item.finalPrice).toLocaleString()}`
+    ? `AED ${Number(item.finalPrice).toLocaleString('en-US')}`
     : listing.askingPrice
-    ? `AED ${Number(listing.askingPrice).toLocaleString()}`
+    ? `AED ${Number(listing.askingPrice).toLocaleString('en-US')}`
     : item.priceDisplay || '—';
 
   const offeringLabel =
@@ -196,7 +196,7 @@ const TransactionRow = memo(function TransactionRow({
             {(listing.area || item.sqft) && (
               <span className="row" style={{ gap: '4px' }}>
                 <Maximize2 size={15} style={{ flexShrink: 0 }} />
-                {listing.area ? `${Number(listing.area).toLocaleString()} ${listing.areaUnit || 'sqft'}` : item.sqft}
+                {listing.area ? `${Number(listing.area).toLocaleString('en-US')} ${listing.areaUnit || 'sqft'}` : item.sqft}
               </span>
             )}
           </p>

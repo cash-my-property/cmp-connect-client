@@ -1,5 +1,6 @@
 // Developer project ke documents — kya chahiye, kaunsa number uspe se aata hai, kab expire hota hai.
 // Go-live rule: saare "required" documents haath mein (file + number + valid expiry) hon tabhi review ke liye ja sakta hai.
+import { dubaiToday } from './dubaiTime';
 
 export const EXPIRY_WARNING_DAYS = 45;
 
@@ -124,11 +125,15 @@ export function normalizeDocuments(project) {
   return docs;
 }
 
+// Dubai calendar ke din: aaj expire = 0 (aaj tak valid), kal expire hua = -1 (expired).
+// Pehle Math.ceil kal wale ko -0 deta tha → expired document valid gina jata.
 export const daysUntil = (iso) => {
   if (!iso) return null;
-  const end = new Date(`${iso}T23:59:59`);
-  if (Number.isNaN(end.getTime())) return null;
-  return Math.ceil((end.getTime() - Date.now()) / 86400000);
+  const day = String(iso).slice(0, 10);
+  const exp = Date.parse(`${day}T00:00:00Z`);
+  const today = Date.parse(`${dubaiToday()}T00:00:00Z`);
+  if (Number.isNaN(exp) || Number.isNaN(today)) return null;
+  return Math.round((exp - today) / 86400000);
 };
 
 // Expiry state: null (no expiry) | 'missing' | 'expired' | 'soon' | 'ok'

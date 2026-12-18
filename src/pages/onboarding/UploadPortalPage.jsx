@@ -164,11 +164,11 @@ export default function UploadPortalPage() {
       .map((doc) => {
         const applies = docApplies(doc, portalData);
         if (applies !== 'maybe') return applies ? doc : null;
-        // Pata nahi → dikhao magar submit na roko; backend zaroorat ho to batayega
+        // Pata nahi → dikhao, ginti/submit na roko (owner ke liye zaroori nahi); backend zaroorat ho to batayega
         return {
           ...doc,
-          optional: true,
-          hint: `Only if the signatory is not the owner or a listed manager. ${doc.hint || ''}`.trim()
+          conditional: true,
+          hint: 'Required if the signatory is not the owner or a listed manager.'
         };
       })
       .filter(Boolean);
@@ -182,7 +182,7 @@ export default function UploadPortalPage() {
   const isReadyToSubmit = useMemo(() => {
     if (visibleDocs.length === 0 || isExpired) return false;
     return visibleDocs
-      .filter((d) => !d.optional)
+      .filter((d) => !d.optional && !d.conditional)
       .every((d) => d.uploaded && d.uploaded.status !== 'REJECTED');
   }, [visibleDocs, isExpired]);
 
@@ -191,11 +191,17 @@ export default function UploadPortalPage() {
   }, [visibleDocs]);
 
   const requiredCount = useMemo(() => {
-    return visibleDocs.filter((d) => !d.optional).length;
+    return visibleDocs.filter((d) => !d.optional && !d.conditional).length;
   }, [visibleDocs]);
+  const conditionalMissing = useMemo(
+    () => visibleDocs.filter((d) => d.conditional && !(d.uploaded && d.uploaded.status !== 'REJECTED')).length,
+    [visibleDocs]
+  );
+  // Submit par backend "Documents missing: …" → woh docs laal + unki taraf scroll
+  const [missingKeys, setMissingKeys] = useState([]);
 
   const uploadedRequiredCount = useMemo(() => {
-    return visibleDocs.filter((d) => !d.optional && d.uploaded && d.uploaded.status !== 'REJECTED').length;
+    return visibleDocs.filter((d) => !d.optional && !d.conditional && d.uploaded && d.uploaded.status !== 'REJECTED').length;
   }, [visibleDocs]);
 
   const pct = useMemo(() => {
@@ -292,6 +298,7 @@ export default function UploadPortalPage() {
 
     setIsSubmitting(true);
     setSubmitError('');
+    setMissingKeys([]);
 
     try {
       await cmpConnectApi.submit(token);
@@ -305,6 +312,16 @@ export default function UploadPortalPage() {
       });
     } catch (err) {
       setSubmitError(err.message || 'Submission failed. Please ensure all documents are uploaded.');
+      const raw = String(err?.data?.message || err?.rawMessage || err?.message || '');
+      const m = raw.match(/documents? missing:\s*(.+)/i);
+      if (m) {
+        const names = m[1].split(/,|;| and /i).map((x) => x.trim().replace(/\.$/, '').toLowerCase()).filter(Boolean);
+        const keys = visibleDocs
+          .filter((d) => names.some((n) => String(d.label || '').toLowerCase() === n || String(d.label || '').toLowerCase().includes(n) || n.includes(String(d.label || '').toLowerCase())))
+          .map((d) => d.key);
+        setMissingKeys(keys);
+        if (keys[0]) setTimeout(() => document.getElementById(`doc-${keys[0]}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -492,7 +509,8 @@ export default function UploadPortalPage() {
                   return (
                     <div
                       key={doc.key}
-                      className={`doc ${isUploaded ? 'done' : ''} ${isRejected ? 'rejected' : ''}`}
+                      id={`doc-${doc.key}`}
+                      className={`doc ${isUploaded ? 'done' : ''} ${isRejected || (missingKeys.includes(doc.key) && !isUploaded) ? 'rejected' : ''}`}
                     >
                       <div className="doc-icon">
                         {isUploaded ? (
@@ -518,6 +536,7 @@ export default function UploadPortalPage() {
                       <div className="doc-body">
                         <div className="doc-title">
                           {doc.label} {doc.optional && <span className="opt">(Optional)</span>}
+                          {doc.conditional && <span className="opt">(if the signatory is not the owner)</span>}
                         </div>
                         {doc.hint && <div className="doc-hint">{doc.hint}</div>}
                         {isUploaded && doc.uploaded?.fileName && (
@@ -580,7 +599,9 @@ export default function UploadPortalPage() {
             {submitError ? (
               submitError
             ) : isReadyToSubmit ? (
-              'All required documents uploaded. Ready to submit.'
+              conditionalMissing > 0
+                ? 'Required documents uploaded. Upload the power of attorney documents too if the signatory is not the owner.'
+                : 'All required documents uploaded. Ready to submit.'
             ) : (
               `${missingCount} required document${missingCount === 1 ? '' : 's'} remaining to upload.`
             )}

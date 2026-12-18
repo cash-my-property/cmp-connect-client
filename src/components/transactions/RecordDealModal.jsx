@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   UploadCloud,
@@ -15,6 +15,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import cmpConnectApi from '../../services/cmpConnectApi';
 import { dubaiToday, toDubaiParts, dubaiDateToPastIso } from '../../utils/dubaiTime';
+import useDialogKeys from './useDialogKeys';
 
 // Form ki date (Dubai) → API value. Date-only ko backend UTC midnight samajhta hai aur "> now" check karta hai,
 // is liye aaj = abhi ka waqt; purani date = us din Dubai dopahar (din nahi badalta)
@@ -123,6 +124,12 @@ export default function RecordDealModal({
       })().catch(() => {});
     }
   }, [isOpen, listing, initialData, account]);
+
+  // Escape / backdrop / X: adhoora form ho to pehle poochho; khulte hi pehla field focus
+  const [touched, setTouched] = useState(false);
+  useEffect(() => { if (isOpen) setTouched(false); }, [isOpen]);
+  const panelRef = useRef(null);
+  const requestClose = useDialogKeys({ isOpen, onClose, isDirty: touched, busy: loading || isUploadingProof, panelRef });
 
   if (!isOpen) return null;
 
@@ -258,6 +265,7 @@ export default function RecordDealModal({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby="record-deal-title"
       style={{
         position: 'fixed',
         inset: 0,
@@ -268,9 +276,10 @@ export default function RecordDealModal({
         padding: '20px',
         overflowY: 'auto'
       }}
-      onClick={onClose}
+      onClick={requestClose}
     >
       <div
+        ref={panelRef}
         className="card"
         style={{
           width: 'min(620px, 95vw)',
@@ -297,7 +306,7 @@ export default function RecordDealModal({
           }}
         >
           <div>
-            <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'var(--cmp-text, #fff)' }}>
+            <h2 id="record-deal-title" style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'var(--cmp-text, #fff)' }}>
               {isSentBack ? 'Submit contract again' : 'Submit contract'}
             </h2>
             <p style={{ margin: '3px 0 0', fontSize: '13px', color: 'var(--cmp-text-muted, #8ea399)' }}>
@@ -307,7 +316,7 @@ export default function RecordDealModal({
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close modal"
             style={{ width: '32px', height: '32px', padding: 0 }}
           >
@@ -316,7 +325,7 @@ export default function RecordDealModal({
         </div>
 
         {/* Modal Body */}
-        <form onSubmit={handleSubmit} style={{ padding: '20px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleSubmit} onChange={() => setTouched(true)} style={{ padding: '20px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {error && (
             <div
               style={{
@@ -691,7 +700,7 @@ export default function RecordDealModal({
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={loading || isUploadingProof}
             >
               Cancel

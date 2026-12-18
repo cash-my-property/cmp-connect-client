@@ -19,6 +19,8 @@ export default function OnboardingWizardPage() {
 
   const [token, setToken] = useState(tokenParam);
   const [accountType, setAccountType] = useState(initialType);
+  // Token ke record se type aa gaya → badalna mana (warna loaded record khali ho kar overwrite hota)
+  const [typeFromRecord, setTypeFromRecord] = useState(false);
   const [currentStage, setCurrentStage] = useState(paramStage >= 2 && paramStage <= 6 ? paramStage : 2);
   const [apiFeedback, setApiFeedback] = useState('');
   const [isApiLoading, setIsApiLoading] = useState(false);
@@ -108,7 +110,7 @@ export default function OnboardingWizardPage() {
         if (!isMounted || !res?.data) return;
 
         const data = res.data;
-        setAccountType(data.type);
+        if (data.type) { setAccountType(data.type); setTypeFromRecord(true); }
         setApiFeedback(`Connected to live backend. Application: ${data.code || data.companyName}`);
 
         // Update details from server fields
@@ -128,6 +130,10 @@ export default function OnboardingWizardPage() {
                     if (child === 'escrowBank') updated.escrowBank = f.value;
                     if (child === 'escrowAccountNumber') updated.escrowNumber = f.value;
                   }
+                } else if (f.path === 'signatoryIsOwner') {
+                  // Backend boolean → form ka Yes/No; record ka jawab DocumentsStage ko bhi
+                  updated.signatoryIsOwner = f.value === true || f.value === 'Yes' ? 'Yes' : 'No';
+                  updated.signatoryIsOwnerFromRecord = f.value === true || f.value === 'Yes';
                 } else {
                   updated[f.path] = f.value;
                 }
@@ -178,10 +184,14 @@ export default function OnboardingWizardPage() {
 
   // Handle switching account type
   const handleSwitchType = (type) => {
-    if (type === accountType) return;
+    if (type === accountType || typeFromRecord) return;
     setAccountType(type);
-    // Khali form (pehle demo log 'Layla Haddad' waghera bhar jate the aur Continue par asli record mein save hote)
-    setDetails(blankOf(type === 'DEVELOPER' ? developerInitial : agencyInitial));
+    // Naye type ke fields; jo dono mein hain (naam, email, signatory…) unki bhari hui value rehti hai — koi demo value nahi
+    setDetails((prev) => {
+      const next = blankOf(type === 'DEVELOPER' ? developerInitial : agencyInitial);
+      Object.keys(next).forEach((k) => { if (prev[k] !== undefined && prev[k] !== '') next[k] = prev[k]; });
+      return next;
+    });
   };
 
   // API #5: Save Details step to backend
@@ -219,6 +229,11 @@ export default function OnboardingWizardPage() {
             'firstProject.escrowAccountNumber': details.escrowNumber
           })
         };
+        // Khali values na bhejo — backend '' ko null kar deta hai aur record ki asli value mit jati
+        Object.keys(payload).forEach((k) => {
+          const v = payload[k];
+          if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) delete payload[k];
+        });
         await cmpConnectApi.saveDetails(token, payload);
         setApiFeedback('Details saved.');
       } catch (err) {
@@ -289,7 +304,7 @@ export default function OnboardingWizardPage() {
     return accountType === 'DEVELOPER' ? 67 : 72;
   }, [currentStage, accountType]);
 
-  const companyDisplayName = details.companyName || (accountType === 'DEVELOPER' ? 'Aurora Developments' : 'CMP Prime Real Estate');
+  const companyDisplayName = details.companyName || 'Your company';
 
   return (
     <OnboardingLayout
@@ -330,7 +345,7 @@ export default function OnboardingWizardPage() {
         />
 
         {/* Account Type Switcher */}
-        {currentStage <= 3 && (
+        {currentStage <= 3 && !typeFromRecord && (
           <div className="type-switch">
             <span className="faint">Registering as</span>
             <div role="group" aria-label="What you are registering">

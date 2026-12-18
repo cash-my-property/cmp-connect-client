@@ -113,7 +113,7 @@ export default function EntriesPage() {
   // Har fetch ka id — sirf taaza jawab lagta hai (filter badla / refresh aur Load more takraye to purana chhod do)
   const entriesReqRef = useRef(0);
   const moreInFlightRef = useRef(false);
-  const silentInFlightRef = useRef(false);
+  const silentInFlightRef = useRef(0); // ginti: kai chupke refresh ek saath
   const needRefreshRef = useRef(false);
   const scheduleRefreshRef = useRef(null);
   const fetchEntries = useCallback(
@@ -121,11 +121,11 @@ export default function EntriesPage() {
       // Load more chal raha ho to chupka refresh baad mein (warna Load more ka jawab phenk diya jata)
       if (silent && !more && moreInFlightRef.current) { scheduleRefreshRef.current?.(); return; }
       // Chupka refresh chal raha tha aur Load more ne usay purana kar diya → Load more ke baad dobara refresh
-      if (more && silentInFlightRef.current) needRefreshRef.current = true;
+      if (more && silentInFlightRef.current > 0) needRefreshRef.current = true;
       const reqId = ++entriesReqRef.current;
       const isLatest = () => reqId === entriesReqRef.current;
       if (more) moreInFlightRef.current = true;
-      else if (silent) silentInFlightRef.current = true;
+      else if (silent) silentInFlightRef.current += 1;
       if (more) { setLoadingMore(true); setLoadMoreError(''); }
       else if (!silent) setIsLoading(true);
       else setIsRefreshing(true);
@@ -182,7 +182,7 @@ export default function EntriesPage() {
         if (more) {
           moreInFlightRef.current = false;
           if (needRefreshRef.current) { needRefreshRef.current = false; scheduleRefreshRef.current?.(); }
-        } else if (silent) silentInFlightRef.current = false;
+        } else if (silent) silentInFlightRef.current = Math.max(0, silentInFlightRef.current - 1);
         if (isLatest()) {
           setIsLoading(false);
           setIsRefreshing(false);
