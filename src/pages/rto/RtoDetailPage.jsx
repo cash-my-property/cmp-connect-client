@@ -109,14 +109,14 @@ export default function RtoDetailPage() {
     auctionOpenTime: '10:00',
     auctionDurationDays: 7
   });
-  // Khulte waqt ka form yaad rakho; band karte waqt farq ho to poochho
-  useEffect(() => {
-    if (isFixModalOpen) fixSnapshotRef.current = JSON.stringify(fixForm);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFixModalOpen]);
+  // Khulte waqt ka form yaad rakho (isi render mein, effect ke baad nahi — warna pehli dafa hi "Discard?" aata)
+  const fixWasOpenRef = useRef(false);
+  if (isFixModalOpen && !fixWasOpenRef.current) fixSnapshotRef.current = JSON.stringify(fixForm);
+  fixWasOpenRef.current = isFixModalOpen;
   const requestFixClose = useDialogKeys({
     isOpen: isFixModalOpen,
-    onClose: () => setIsFixModalOpen(false),
+    // Discard → form wapas khulte waqt jaisa (agli dafa purani adhoori edit na dikhe)
+    onClose: () => { if (fixSnapshotRef.current) setFixForm(JSON.parse(fixSnapshotRef.current)); setIsFixModalOpen(false); },
     isDirty: isFixModalOpen && !fixSuccess && JSON.stringify(fixForm) !== fixSnapshotRef.current,
     busy: fixSubmitting,
     panelRef: fixPanelRef

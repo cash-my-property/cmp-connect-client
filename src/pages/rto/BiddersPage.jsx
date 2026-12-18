@@ -118,6 +118,9 @@ const LIVE_DOC_LINKS = [
   ['undertakingLetter', 'Undertaking']
 ];
 
+// Company-wide 'ready to return' band (upar note dekho)
+const ALLOW_COMPANY_WIDE_CHEQUE_RETURN = false;
+
 export default function BiddersPage() {
   const { authToken, can } = useApp();
   // Wahi page teen raston par: /rto/offers, /rto/bidders, /rto/cheques (cheque ki nazar se)
@@ -620,7 +623,9 @@ export default function BiddersPage() {
         </>
         )}
 
-        {canManageCheques && counts.chequeReceived > 0 && (
+        {/* Band: API na auction ki halat deta hai na winner — company ke SAARE held cheques (live auctions aur jeetne wale ka bhi) wapsi par lag jate.
+            Backend property-wise + auction khatam hone ki shart de to dobara kholo. Har row ka apna action chalta hai. */}
+        {ALLOW_COMPANY_WIDE_CHEQUE_RETURN && canManageCheques && counts.chequeReceived > 0 && (
           <button
             type="button"
             className="btn btn-primary btn-sm"

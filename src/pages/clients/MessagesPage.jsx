@@ -113,7 +113,10 @@ export default function MessagesPage() {
       notifyChanged();
     } catch (err) {
       if (stale()) return;
-      if (!quiet) setThread({ loading: false, error: err?.status === 404 ? 'This conversation was not found, or it is assigned to someone else.' : err?.message || 'Could not open the conversation.', data: null, messages: [], pagination: null });
+      const failed = { loading: false, error: err?.status === 404 ? 'This conversation was not found, or it is assigned to someone else.' : err?.message || 'Could not open the conversation.', data: null, messages: [], pagination: null };
+      // Chupka load ne pehla (poora) load purana kar diya ho aur thread abhi khula hi na ho → error dikhao, spinner par na atke
+      if (!quiet) setThread(failed);
+      else setThread((s) => (s.loading || !s.data ? failed : s));
     }
   }, []);
 

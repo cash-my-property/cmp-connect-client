@@ -373,7 +373,9 @@ export default function PortfolioPage() {
       await fetchLiveListings({ keep: true });
     } catch (err) {
       console.error('[Action error]', err);
-      setFeedbackMessage({ type: 'error', text: err.message || 'Action failed.' });
+      // 402 credits kam → Wallet ka raasta bhi do
+      const short = err?.status === 402 || err?.data?.code === 'INSUFFICIENT_CREDITS';
+      setFeedbackMessage({ type: 'error', text: err.message || 'Action failed.', link: short ? { to: '/wallet', label: 'Add credits' } : null });
     } finally {
       setActionLoadingId(null);
     }
@@ -416,7 +418,12 @@ export default function PortfolioPage() {
     );
   };
 
-  const handleApprove = (listing) => {
+  // Approve bhi pehli dafa live karta hai → backend credits kaat-ta hai; publish ki tarah pehle batao
+  const handleApprove = async (listing) => {
+    setActionLoadingId(listing.id);
+    const ask = await publishCostConfirm(listing, { hasActivePlan, isPaymentOverdue, walletBalance });
+    setActionLoadingId(null);
+    if (ask && !await confirmDialog({ title: 'Approve this listing?', message: ask.replace(/ Publish now\?$/, ' It goes live when you approve it.'), confirmLabel: 'Approve' })) return;
     runListingAction(
       listing.id,
       () => cmpConnectApi.approveListing(listing.id, authToken),
